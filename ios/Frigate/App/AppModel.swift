@@ -61,6 +61,10 @@ final class ServerConnection: Identifiable {
     var go2rtcStreams: Set<String>?
     var stats: FrigateStats?
     var summary: ReviewSummary?
+    /// What Frigate noticed needs attention (Frigate 0.19, admins); nil on older servers.
+    var notices: [FrigateNotice]?
+    /// GenAI can describe review items on request (Frigate 0.19 with a descriptions provider).
+    var describesReviewsOnRequest = false
     /// Labels of objects currently being tracked, per camera: from Frigate's websocket while it
     /// is connected (at once, as the web UI), else from the last poll of in-progress events.
     var activeObjects: [String: [String]] {
@@ -503,6 +507,10 @@ final class ServerConnection: Identifiable {
         } else if topic == "model_state", let payload = (msg["payload"] as? String)?.data(using: .utf8),
                   let states = try? JSONSerialization.jsonObject(with: payload) as? [String: String] {
             modelStates.merge(states) { $1 }
+        } else if topic == "notices", isAdmin, let payload = (msg["payload"] as? String)?.data(using: .utf8),
+                  let list = try? JSONDecoder().decode([FrigateNotice].self, from: payload) {
+            // Frigate sends the whole active list after every change.
+            if list != notices { notices = list }
         } else if topic == "profile/state", let payload = msg["payload"] as? String {
             activeProfile = payload == "none" || payload.isEmpty ? nil : payload
         } else if topic.hasSuffix("/notifications/suspended"), let payload = msg["payload"] as? String {
@@ -543,15 +551,18 @@ final class ServerConnection: Identifiable {
                 config = fresh
                 configLoaded = Date()
                 if let streams = try? await client.go2rtcStreams() { go2rtcStreams = streams }
+                if isAdmin && client.serves019 { describesReviewsOnRequest = await client.describesReviewsOnRequest() }
             }
         }
         async let statsReq = try? client.stats()
         async let summaryReq = try? client.reviewSummary()
+        let wantsNotices = isAdmin && client.serves019
+        async let noticesReq = wantsNotices ? try? client.notices() : nil
         // Tracked objects come over the websocket; poll them only while it is not connected.
         let pollObjects = !feedLive
         async let activeReq = pollObjects ? try? client.activeEvents() : nil
         async let recentReq = try? client.reviews(after: Date().addingTimeInterval(-86400), limit: 200)
-        let (s, sum, active, recent) = await (statsReq, summaryReq, activeReq, recentReq)
+        let (s, sum, active, recent, ntc) = await (statsReq, summaryReq, activeReq, recentReq, noticesReq)
         // A cancelled refresh (view went away) says nothing about the server.
         if Task.isCancelled { return }
 
@@ -568,6 +579,7 @@ final class ServerConnection: Identifiable {
         startActivityFeed()
         if let s { stats = s }
         if let sum { summary = sum }
+        if let ntc, ntc != notices { notices = ntc }
         if let active {
             var map: [String: [String]] = [:]
             for e in active where map[e.camera]?.contains(e.label) != true {

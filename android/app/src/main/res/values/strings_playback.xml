@@ -123,4 +123,17 @@
     <string name="playback_new_case">New case</string>
     <string name="playback_case_name">Case name</string>
     <string name="playback_case_footer">Cases group exports, as in Frigate\'s Exports.</string>
+    <string name="quality_auto">Auto</string>
+    <string name="quality_original">Original</string>
+    <string name="quality_low">Low</string>
+    <string name="playback_quality">Quality</string>
+    <string name="playback_quality_auto_detail">Original, low quality on a slow connection</string>
+    <string name="playback_low_quality_note">Playing low quality (limited bandwidth)</string>
+    <string name="playback_no_audio">No audio</string>
+    <string name="playback_audio">Audio</string>
+    <string name="playback_audio_codec_rate">%1$s %2$s kHz</string>
+    <string name="playback_audio_rate">%1$s kHz audio</string>
+    <string name="playback_export_quality_auto">Uses the main stream and falls back to the lower quality sub stream where main is not available.</string>
+    <string name="playback_export_quality_main">Exports only the original quality main stream. Time ranges where the main stream is not available will be missing.</string>
+    <string name="playback_export_quality_sub">Exports only the lower quality sub stream. Time ranges where the sub stream is not available will be missing.</string>
 </resources>

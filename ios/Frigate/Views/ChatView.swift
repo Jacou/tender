@@ -13,6 +13,17 @@ final class ChatSession {
     }
 
     private(set) var chain: [[String: Any]] = []
+    /// A tool that changes something in Frigate, waiting for the user's yes or no (Frigate 0.19).
+    struct PendingCall: Identifiable {
+        let id: String
+        let name: String
+        let arguments: [(key: String, value: String)]
+    }
+    private(set) var pending: [PendingCall] = []
+    /// Answers given so far to `pending`, by call id: true is approved.
+    private(set) var decisions: [String: Bool] = [:]
+    /// Every answer given in this conversation, to label the tools line.
+    private var resolved: [String: Bool] = [:]
     /// Answer text arriving while Frigate streams.
     private(set) var streaming = ""
     private(set) var busy = false
@@ -35,6 +46,17 @@ final class ChatSession {
                 }
             case "assistant":
                 if let calls = msg["tool_calls"] as? [[String: Any]], !calls.isEmpty {
+                    // Waiting for approval: the card shows these, not the tools line.
+                    let ids = calls.compactMap { $0["id"] as? String }
+                    if ids.contains(where: { id in pending.contains { $0.id == id } }) { continue }
+                    if let id = ids.first, let ok = resolved[id] {
+                        let names = calls.compactMap { ($0["function"] as? [String: Any])?["name"] as? String }
+                        out.append(Line(id: i, kind: .tools, text: names.map(Self.toolName).joined(separator: ", ") + " · " + (ok ? L("Approved") : L("Rejected"))))
+                        if !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            out.append(Line(id: i * 1000 + 1, kind: .assistant, text: content))
+                        }
+                        continue
+                    }
                     let names = calls.compactMap { ($0["function"] as? [String: Any])?["name"] as? String }
                     // "Get live context ×7" instead of the same name seven times.
                     var order: [String] = []
@@ -60,13 +82,29 @@ final class ChatSession {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !busy else { return }
         chain.append(["role": "user", "content": question])
+        run(client: client, decisions: nil)
+    }
+
+    /// Answers one pending tool call; once all have an answer, the conversation goes on.
+    func decide(_ id: String, approve: Bool, client: FrigateClient) {
+        guard pending.contains(where: { $0.id == id }) else { return }
+        decisions[id] = approve
+        guard pending.allSatisfy({ decisions[$0.id] != nil }) else { return }
+        let answers = decisions.mapValues { $0 ? "approve" : "reject" }
+        resolved.merge(decisions) { $1 }
+        pending = []
+        decisions = [:]
+        run(client: client, decisions: answers)
+    }
+
+    private func run(client: FrigateClient, decisions answers: [String: String]?) {
         let messages = chain
         busy = true
         error = nil
         streaming = ""
         task = Task {
             do {
-                for try await event in client.chat(messages: messages) {
+                for try await event in client.chat(messages: messages, toolDecisions: answers) {
                     switch event["type"] as? String {
                     case "content":
                         streaming += event["delta"] as? String ?? ""
@@ -74,6 +112,14 @@ final class ChatSession {
                         if let list = event["messages"] as? [[String: Any]] {
                             chain = list
                             streaming = ""
+                        }
+                    case "approval_required":
+                        let calls = event["tool_calls"] as? [[String: Any]] ?? []
+                        pending = calls.compactMap { call in
+                            guard let id = call["id"] as? String, let name = call["name"] as? String else { return nil }
+                            let args = (call["arguments"] as? [String: Any] ?? [:]).sorted { $0.key < $1.key }
+                                .map { (key: $0.key, value: "\($0.value)") }
+                            return PendingCall(id: id, name: name, arguments: args)
                         }
                     case "error":
                         error = event["error"] as? String ?? L("Something went wrong")
@@ -100,6 +146,9 @@ final class ChatSession {
     func reset() {
         task?.cancel()
         chain = []
+        pending = []
+        decisions = [:]
+        resolved = [:]
         streaming = ""
         error = nil
         busy = false
@@ -227,6 +276,9 @@ struct ChatView: View {
                     ForEach(session.lines) { line in
                         ChatLineView(line: line)
                     }
+                    ForEach(session.pending) { call in
+                        approvalCard(call, session: session)
+                    }
                     if session.busy {
                         if session.streaming.isEmpty {
                             HStack(spacing: 8) {
@@ -254,9 +306,55 @@ struct ChatView: View {
         }
     }
 
+    /// Frigate 0.19 asks before a tool changes something (a camera on or off, a watch).
+    private func approvalCard(_ call: ChatSession.PendingCall, session: ChatSession) -> some View {
+        let decided = session.decisions[call.id]
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Approve \(ChatSession.toolName(call.name))?").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+            Text("This action changes something in Frigate. Review the details before approving.")
+                .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
+            if !call.arguments.isEmpty {
+                Text(call.arguments.map { "\($0.key): \($0.value)" }.joined(separator: "\n"))
+                    .font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+            }
+            if let decided {
+                Label(decided ? L("Approved") : L("Rejected"), systemImage: decided ? "checkmark" : "xmark")
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textSecondary)
+            } else {
+                HStack(spacing: 8) {
+                    Button { decide(call, approve: false, session: session) } label: {
+                        Text("Reject").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.destructive)
+                            .frame(maxWidth: .infinity).frame(height: 38)
+                            .background(Theme.control, in: RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.controlBorder, lineWidth: 1))
+                    }
+                    Button { decide(call, approve: true, session: session) } label: {
+                        Text("Approve").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onColor)
+                            .frame(maxWidth: .infinity).frame(height: 38)
+                            .background(Theme.accent, in: RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(12)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.warning.opacity(0.7), lineWidth: 1))
+    }
+
+    private func decide(_ call: ChatSession.PendingCall, approve: Bool, session: ChatSession) {
+        guard let client = conn?.client else { return }
+        session.decide(call.id, approve: approve, client: client)
+    }
+
     private func inputBar(session: ChatSession, conn: ServerConnection) -> some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Ask a question…", text: $input, axis: .vertical)
+            TextField(session.pending.isEmpty ? L("Ask a question…") : L("Approve or reject the pending action to continue"),
+                      text: $input, axis: .vertical)
+                .disabled(!session.pending.isEmpty)
                 .lineLimit(1...5)
                 .focused($inputFocused)
                 .submitLabel(.send)

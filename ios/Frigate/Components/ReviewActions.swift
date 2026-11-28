@@ -55,6 +55,28 @@ final class ReviewActions {
         }
     }
 
+    /// GenAI can describe this item on request, as in Frigate's review actions: admins, a
+    /// finished item, GenAI review descriptions on for its camera, and a provider for them.
+    func canDescribe(_ r: ReviewItem, serverID: UUID) -> Bool {
+        guard let c = conn(serverID), c.isAdmin, c.describesReviewsOnRequest, r.endTime != nil else { return false }
+        return c.config?.cameras[r.camera]?.describesReviews == true
+    }
+
+    func describe(_ r: ReviewItem, serverID: UUID) {
+        guard let client = conn(serverID)?.client else { return }
+        Task {
+            exporter.state = .working(L("Requesting a description…"))
+            do {
+                try await client.requestReviewDescription(r.id)
+                exporter.state = .done(L("A GenAI description has been requested for this review item."))
+            } catch {
+                exporter.state = .failed(L("Failed to request description: \(error.localizedDescription)"))
+            }
+            try? await Task.sleep(for: .seconds(2.5))
+            if case .working = exporter.state {} else { exporter.state = .idle }
+        }
+    }
+
     func delete(_ r: ReviewItem, serverID: UUID) async {
         guard let c = conn(serverID), let client = c.client else { return }
         // The item stays until Frigate confirms; the pill at the top shows it is being deleted.
@@ -86,6 +108,11 @@ struct ReviewItemMenu: View {
         }
         Button { actions.shareClip(item, serverID: serverID) } label: {
             Label("Share", systemImage: "square.and.arrow.up")
+        }
+        if actions.canDescribe(item, serverID: serverID) {
+            Button { actions.describe(item, serverID: serverID) } label: {
+                Label("Generate description", systemImage: "sparkles")
+            }
         }
         // Deleting is for admins, as in Frigate.
         if actions.isAdmin(serverID) {

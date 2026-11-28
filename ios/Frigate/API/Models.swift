@@ -92,7 +92,7 @@ struct CameraConfig: Decodable {
     /// On in the config file (Frigate 0.16+): only then can it be switched on at runtime.
     var enabledInConfig: Bool?
     var detect: Detect?
-    var record: Toggle?
+    var record: Record?
     var audio: Toggle?
     var live: Live?
     var ui: UI?
@@ -108,6 +108,25 @@ struct CameraConfig: Decodable {
     /// The names in `live.streams` in Frigate's order: the first is the stream live view opens with.
     var liveOrder: [String]?
     var objects: Objects?
+    var review: Review?
+
+    /// Recording, and (Frigate 0.19) whether a second, lower quality stream is recorded too.
+    struct Record: Decodable {
+        var enabled: Bool?
+        var enabledInConfig: Bool?
+        var sub: Toggle?
+        enum CodingKeys: String, CodingKey {
+            case enabled, sub
+            case enabledInConfig = "enabled_in_config"
+        }
+    }
+    /// Records the sub stream next to the main one (Frigate 0.19's `record.sub`): playback and
+    /// exports then offer a quality choice, as in Frigate's History.
+    var recordsSubStream: Bool { record?.sub?.enabled == true }
+
+    /// Only what the app reads: whether GenAI describes this camera's review items.
+    struct Review: Decodable { var genai: Toggle? }
+    var describesReviews: Bool { review?.genai?.enabled == true }
 
     /// Only what the app reads: whether GenAI describes this camera's objects.
     struct Objects: Decodable {
@@ -143,7 +162,7 @@ struct CameraConfig: Decodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case name, enabled, detect, record, audio, live, ui, zones, onvif, ffmpeg, lpr, notifications, type, objects
+        case name, enabled, detect, record, audio, live, ui, zones, onvif, ffmpeg, lpr, notifications, type, objects, review
         case friendlyName = "friendly_name"
         case enabledInConfig = "enabled_in_config"
     }
@@ -508,6 +527,135 @@ struct TimelineEntry: Decodable, Hashable {
         case "external": return L("\(label) (external)")
         default: return "\(label): \(classType.replacingOccurrences(of: "_", with: " "))"
         }
+    }
+}
+
+/// Something Frigate noticed that needs attention (Frigate 0.19's System › Health › Notices).
+struct FrigateNotice: Decodable, Identifiable, Equatable {
+    var id: String
+    var kind: String
+    var severity: String
+    var category: String?
+    /// The camera, for camera notices.
+    var scope: String?
+    var params: [String: Param]?
+    var firstSeen: Double
+    var lastSeen: Double
+    var count: Int
+    /// Can be hidden until it happens again; otherwise only muted for good.
+    var acknowledgeable: Bool
+    var acknowledgedAt: Double?
+    var mutedAt: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, severity, category, scope, params, count, acknowledgeable
+        case firstSeen = "first_seen"; case lastSeen = "last_seen"
+        case acknowledgedAt = "acknowledged_at"; case mutedAt = "muted_at"
+    }
+
+    var isHidden: Bool { acknowledgedAt != nil || mutedAt != nil }
+
+    enum Param: Decodable, Equatable {
+        case string(String), number(Double), bool(Bool), other
+        init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer()
+            if let b = try? c.decode(Bool.self) { self = .bool(b) }
+            else if let n = try? c.decode(Double.self) { self = .number(n) }
+            else if let s = try? c.decode(String.self) { self = .string(s) }
+            else { self = .other }
+        }
+    }
+
+    private func param(_ key: String) -> String {
+        switch params?[key] {
+        case .string(let s)?: return s
+        case .number(let n)?: return n.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(n)) : String(format: "%.1f", n)
+        case .bool(let b)?: return b ? "true" : "false"
+        default: return "?"
+        }
+    }
+
+    /// Frigate's wording for the notice; nil for kinds this app does not know, which are left
+    /// out as Frigate's web UI does.
+    var text: String? {
+        switch kind {
+        case "detector_stuck": return L("Detector \(param("detector")) was restarted after it stopped responding")
+        case "model_download_failed": return L("Downloading \(param("file")) for \(param("model")) failed: \(param("error"))")
+        case "skipped_detections": return L("Detection could not keep up and skipped \(param("pct"))% of frames for over a minute")
+        case "ffmpeg_high_cpu": return L("FFmpeg CPU usage is high (\(param("cpu"))% average)")
+        case "detect_high_cpu": return L("Detection CPU usage is high (\(param("cpu"))% average)")
+        case "shm_too_low": return L("/dev/shm allocation (\(param("total")) MB) should be increased to at least \(param("min")) MB")
+        case "object_processing_behind":
+            return L("Tracked object processing could not keep up, so camera frames were dropped. Check CPU utilization, and whether CPU limits or pinning on the container or VM are leaving Frigate too little CPU")
+        case "failed_login": return count == 1 ? L("Failed login attempt for \(param("user"))") : L("Failed login attempts for \(param("user"))")
+        case "update_available": return L("Frigate \(param("version")) is available")
+        case "analytics_prompt": return L("Consider sharing anonymous usage statistics to help the developers improve Frigate")
+        default: return nil
+        }
+    }
+}
+
+/// Which recordings exist in a time range, per stream (Frigate 0.19, `/recordings/coverage`).
+struct RecordingCoverage: Decodable {
+    struct Span: Decodable {
+        var startTime: Double; var endTime: Double; var streams: [String]
+        enum CodingKeys: String, CodingKey { case streams; case startTime = "start_time"; case endTime = "end_time" }
+    }
+    struct Stream: Decodable {
+        var videoCodec: String?; var audioCodec: String?; var audioRate: Double?; var hasAudio: Bool?; var bitrate: Double?
+        enum CodingKeys: String, CodingKey {
+            case bitrate
+            case videoCodec = "video_codec"; case audioCodec = "audio_codec"; case audioRate = "audio_rate"; case hasAudio = "has_audio"
+        }
+    }
+    var spans: [Span] = []
+    var streams: [String: Stream] = [:]
+    /// The segments each way of playing plays, in order: "auto" (main, gaps filled with sub),
+    /// "main" and "sub". The player's timeline must follow the one it plays.
+    var timelines: [String: [RecordingSegment]]?
+
+    /// Spans with only the low quality stream (the main recordings are gone, or were never made).
+    var subOnly: [Span] { spans.filter { !$0.streams.contains("main") } }
+    var hasSub: Bool { spans.contains { $0.streams.contains("sub") } }
+
+    /// "H.265 · AAC 16 kHz", "H.264 · No audio": what a stream holds, as Frigate's quality menu shows.
+    func summary(_ stream: String) -> String? {
+        guard let s = streams[stream] else { return nil }
+        let video = s.videoCodec.map { c -> String in
+            switch c.lowercased() { case "hevc", "h265": return "H.265"; case "h264": return "H.264"; default: return c.uppercased() }
+        }
+        var audio = L("No audio")
+        if s.hasAudio == true {
+            let codec = s.audioCodec?.uppercased()
+            let rate = s.audioRate.map { $0 >= 1000 ? $0 / 1000 : $0 }.map { String(format: $0.truncatingRemainder(dividingBy: 1) == 0 ? "%.0f" : "%.1f", $0) }
+            switch (codec, rate) {
+            case let (c?, r?): audio = L("\(c) \(r) kHz")
+            case let (nil, r?): audio = L("\(r) kHz audio")
+            case let (c?, nil): audio = c
+            default: audio = L("Audio")
+            }
+        }
+        return [video, audio].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// How recordings play when a camera records its sub stream too, as in Frigate's History.
+enum RecordingQuality: String, CaseIterable {
+    /// The main stream, with the sub stream where main is gone; low quality when the
+    /// connection cannot keep up.
+    case auto
+    /// Only the main stream.
+    case main
+    /// Only the sub stream.
+    case sub
+
+    var title: String {
+        switch self { case .auto: return L("Auto"); case .main: return L("Original"); case .sub: return L("Low") }
+    }
+    /// The chosen quality, for every camera (Frigate keeps one choice too).
+    static var current: RecordingQuality {
+        get { RecordingQuality(rawValue: UserDefaults.standard.string(forKey: "recordingQuality") ?? "") ?? .auto }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "recordingQuality") }
     }
 }
 

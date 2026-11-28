@@ -365,6 +365,8 @@ struct ToggleRow: View {
     let title: String
     var subtitle: String? = nil
     let isOn: Bool
+    /// Waiting for the server: a spinner beside the switch, which does not react meanwhile.
+    var pending = false
     let set: (Bool) -> Void
 
     var body: some View {
@@ -377,6 +379,7 @@ struct ToggleRow: View {
                     }
                 }
                 Spacer()
+                if pending { ProgressView().controlSize(.small) }
                 Toggle("", isOn: .constant(isOn))
                     // A switch on the Mac too, where a toggle is a checkbox by default.
                     .toggleStyle(.switch)
@@ -388,6 +391,7 @@ struct ToggleRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(pending)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isToggle)
         .accessibilityValue(isOn ? L("On") : L("Off"))

@@ -462,6 +462,11 @@ fun PlaybackTimeline(
     segments: List<RecordingSegment> = emptyList(),
     onScrubCancel: () -> Unit = {},
     compact: Boolean = false,
+    /**
+     * The main stream's recordings when some of `map` is only low quality (Frigate 0.19's sub
+     * stream): those rows get a grey line instead of a blue one.
+     */
+    mainMap: RecordingMap? = null,
 ) {
     val colors = timelineColors(false)
     val painters = rememberLabelPainters(reviews)
@@ -582,7 +587,11 @@ fun PlaybackTimeline(
                 val alpha = min(1f, max(0.25f, edge))
                 val recorded = map.hasRecording(rowStart, rowEnd)
                 // Blue line along the left edge where video was recorded, so gaps are visible.
-                if (recorded) drawRect(colors.accent.copy(alpha = 0.7f * alpha), Offset(gutter - 7.dp.toPx(), rowY), Size(3.dp.toPx(), rowH))
+                if (recorded) {
+                    val lowOnly = mainMap?.let { !it.hasRecording(rowStart, rowEnd) } ?: false
+                    drawRect(if (lowOnly) colors.textSecondary.copy(alpha = 0.45f * alpha) else colors.accent.copy(alpha = 0.7f * alpha),
+                        Offset(gutter - 7.dp.toPx(), rowY), Size(3.dp.toPx(), rowH))
+                }
                 // Bar width follows the motion in this row; events add their label colour and a tint.
                 val level = if (usesSegments) segmentMotion(segments, rowStart, rowEnd) * segmentFactor
                 else maxMotionOverlapping(motion, rowStart, rowEnd)

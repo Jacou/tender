@@ -938,6 +938,12 @@ struct SystemStatusView: View {
     @State private var cameraStorage: [CameraStorage]?
     /// Frigate could not add up the recordings (or this user may not ask): the section stays away.
     @State private var cameraStorageFailed = false
+    /// Acknowledged and muted notices, shown on request (Frigate 0.19).
+    @State private var hiddenNotices: [FrigateNotice] = []
+    @State private var showHiddenNotices = false
+    /// "<id>|<action>" while Frigate handles a notice button.
+    @State private var noticeBusy: String?
+    @State private var noticeError: String?
 
     private var conn: ServerConnection? { model.connection(for: serverID) }
 
@@ -945,6 +951,9 @@ struct SystemStatusView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 ScreenTitle(text: L("System status"), showsBack: true).padding(.top, 8)
+                if let conn, conn.isAdmin, let notices = conn.notices {
+                    noticesSection(conn, notices)
+                }
                 if let conn, let stats = conn.stats {
                     SectionLabel(text: L("Cameras")).padding(.top, 6)
                     VStack(spacing: 0) {
@@ -1043,6 +1052,153 @@ struct SystemStatusView: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
+    }
+
+    // MARK: Notices (Frigate 0.19's Health)
+
+    @ViewBuilder
+    private func noticesSection(_ conn: ServerConnection, _ notices: [FrigateNotice]) -> some View {
+        let shown = notices.filter { $0.text != nil && !$0.isHidden }
+        let hidden = hiddenNotices.filter { $0.text != nil && !shown.map(\.id).contains($0.id) }
+        HStack {
+            SectionLabel(text: shown.isEmpty ? L("Notices") : L("Notices · \(shown.count)"))
+            if !hidden.isEmpty {
+                Button(showHiddenNotices ? L("Hide hidden") : L("Hidden (\(hidden.count))")) {
+                    withAnimation(.easeOut(duration: 0.2)) { showHiddenNotices.toggle() }
+                }
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.accent)
+                .fixedSize()
+            }
+        }
+        .padding(.top, 6)
+        .task { await loadHiddenNotices(conn) }
+        if let noticeError {
+            Text(noticeError).font(.system(size: 13)).foregroundStyle(Theme.destructive).padding(.horizontal, 4)
+        }
+        VStack(spacing: 0) {
+            if shown.isEmpty {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.onColor)
+                        .frame(width: 22, height: 22).background(Theme.online, in: Circle())
+                    Text("Your Frigate installation is healthy").font(.system(size: 15)).foregroundStyle(Theme.text)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+            }
+            ForEach(Array(shown.enumerated()), id: \.element.id) { i, n in
+                if i > 0 { Divider().overlay(Theme.cardBorder) }
+                noticeRow(conn, n, hidden: false)
+            }
+            if showHiddenNotices {
+                ForEach(hidden) { n in
+                    Divider().overlay(Theme.cardBorder)
+                    noticeRow(conn, n, hidden: true).opacity(0.75)
+                }
+            }
+        }
+        .card(radius: 12)
+    }
+
+    private func noticeRow(_ conn: ServerConnection, _ n: FrigateNotice, hidden: Bool) -> some View {
+        let color: Color = n.severity == "error" ? Theme.recording : n.severity == "warning" ? Theme.warning : Theme.accent
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: n.severity == "info" ? "info" : "exclamationmark")
+                .font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.onColor)
+                .frame(width: 22, height: 22).background(color, in: Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                Text(noticeScope(conn, n)).font(.system(size: 11, weight: .semibold)).kerning(0.4)
+                    .foregroundStyle(Theme.textSecondary)
+                Text(n.text ?? "").font(.system(size: 14)).foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(noticeMeta(n)).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                HStack(spacing: 8) {
+                    if hidden {
+                        noticeButton(L("Show again"), n, "show", conn)
+                    } else {
+                        if n.acknowledgeable { noticeButton(L("Acknowledge"), n, "ack", conn) }
+                        noticeButton(L("Mute notice"), n, "mute", conn)
+                    }
+                }
+                .padding(.top, 4)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+    }
+
+    /// The camera for camera notices, else the kind of thing it is about.
+    private func noticeScope(_ conn: ServerConnection, _ n: FrigateNotice) -> String {
+        if n.category == "camera", let cam = n.scope {
+            return (conn.config?.cameras[cam]?.displayName ?? FrigateFormat.prettyName(cam)).uppercased()
+        }
+        switch n.category {
+        case "detector": return L("Detector").uppercased()
+        case "model": return L("Model").uppercased()
+        default: return L("System").uppercased()
+        }
+    }
+
+    private func noticeMeta(_ n: FrigateNotice) -> String {
+        func at(_ t: Double) -> String {
+            let d = Date(timeIntervalSince1970: t)
+            return Calendar.current.isDateInToday(d) ? FrigateFormat.time(d) : d.formatted(date: .abbreviated, time: .shortened)
+        }
+        if let m = n.mutedAt { return L("Muted \(at(m))") }
+        if let a = n.acknowledgedAt { return L("Acknowledged \(at(a))") }
+        if n.count > 1 { return L("Last occurred \(at(n.lastSeen)) · \(n.count) times since \(at(n.firstSeen))") }
+        return L("Occurred \(at(n.firstSeen))")
+    }
+
+    private func noticeButton(_ title: String, _ n: FrigateNotice, _ action: String, _ conn: ServerConnection) -> some View {
+        let busy = noticeBusy == "\(n.id)|\(action)"
+        return Button { Task { await handleNotice(n, action, conn) } } label: {
+            HStack(spacing: 6) {
+                if busy { ProgressView().controlSize(.mini) }
+                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 12).frame(height: 30)
+            .background(Theme.control, in: Capsule())
+            .overlay(Capsule().stroke(Theme.controlBorder, lineWidth: 1))
+            .fixedSize()
+        }
+        .buttonStyle(.plain)
+        .disabled(noticeBusy != nil)
+    }
+
+    private func handleNotice(_ n: FrigateNotice, _ action: String, _ conn: ServerConnection) async {
+        guard let client = conn.client else { return }
+        noticeBusy = "\(n.id)|\(action)"
+        noticeError = nil
+        defer { noticeBusy = nil }
+        do {
+            switch action {
+            case "ack": try await client.acknowledgeNotice(n.id)
+            case "mute": try await client.muteNotice(n.id)
+            default: try await client.unhideNotice(n.id)
+            }
+            // At once, without waiting for Frigate's websocket.
+            if action == "show" {
+                hiddenNotices.removeAll { $0.id == n.id }
+                var back = n
+                back.acknowledgedAt = nil
+                back.mutedAt = nil
+                if conn.notices?.contains(where: { $0.id == n.id }) != true { conn.notices = (conn.notices ?? []) + [back] }
+            } else {
+                conn.notices?.removeAll { $0.id == n.id }
+            }
+            if let fresh = try? await client.notices() { conn.notices = fresh }
+            await loadHiddenNotices(conn)
+        } catch {
+            noticeError = error.localizedDescription
+        }
+    }
+
+    private func loadHiddenNotices(_ conn: ServerConnection) async {
+        guard let all = try? await conn.client?.notices(hidden: true) else { return }
+        hiddenNotices = all.filter(\.isHidden)
+        if hiddenNotices.isEmpty { showHiddenNotices = false }
     }
 
     private func cameraRow(_ conn: ServerConnection, _ name: String, _ s: FrigateStats.CameraStats) -> some View {
@@ -1152,5 +1308,111 @@ struct AddUserSheet: View {
         .presentationBackground(Theme.card)
         .fittedSheet()
         .onAppear { nameFocused = true }
+    }
+}
+
+
+// MARK: - Telemetry (Frigate 0.19)
+
+/// Frigate's opt-in anonymous usage report: once a day, off until switched on.
+struct TelemetryView: View {
+    let serverID: UUID
+    @Environment(AppModel.self) private var model
+    @State private var on: Bool?
+    @State private var saving = false
+    @State private var error: String?
+
+    private var client: FrigateClient? { model.connection(for: serverID)?.client }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                ScreenTitle(text: L("Telemetry"), showsBack: true).padding(.top, 8)
+                if let on {
+                    VStack(spacing: 0) {
+                        ToggleRow(title: L("Share anonymous analytics"),
+                                  subtitle: L("Send one anonymous usage report a day to help the Frigate maintainers decide what to support. Nothing is sent until this is on."),
+                                  isOn: on, pending: saving) { new in Task { await save(new) } }
+                            .padding(.horizontal, 14).padding(.vertical, 6)
+                        Divider().overlay(Theme.cardBorder)
+                        NavigationLink { TelemetryReportView(serverID: serverID) } label: {
+                            SettingsRow(icon: "doc.text.magnifyingglass", tint: Theme.accent, title: L("Preview the report"))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .card(radius: 12)
+                    if let error {
+                        Text(error).font(.system(size: 13)).foregroundStyle(Theme.destructive).padding(.horizontal, 4)
+                    }
+                    Text("Frigate sends this report once a day while sharing is on. It never includes camera names, zones, labels, or addresses.")
+                        .font(.system(size: 12)).foregroundStyle(Theme.textSecondary).padding(.horizontal, 4)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+                }
+            }
+            .padding(.horizontal, 16).readableWidth().padding(.bottom, 24)
+        }
+        .screenBackground()
+        .toolbar(.hidden, for: .navigationBar)
+        .task {
+            let telemetry = (try? await client?.rawConfig())?["telemetry"] as? [String: Any]
+            on = telemetry?["analytics"] as? Bool ?? false
+        }
+    }
+
+    private func save(_ new: Bool) async {
+        guard let client else { return }
+        saving = true
+        error = nil
+        defer { saving = false }
+        do {
+            // No restart needed: Frigate picks it up through the config/telemetry topic.
+            try await client.setConfig(["telemetry": ["analytics": new]], requiresRestart: false, updateTopic: "config/telemetry")
+            on = new
+            await model.connection(for: serverID)?.refresh(reloadConfig: true)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// What the next usage report holds, exactly as Frigate would send it.
+struct TelemetryReportView: View {
+    let serverID: UUID
+    @Environment(AppModel.self) private var model
+    @State private var report: String?
+    @State private var failed = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                ScreenTitle(text: L("Preview the report"), showsBack: true).padding(.top, 8)
+                if let report {
+                    Text(report)
+                        .font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.text)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .card(radius: 12)
+                } else if failed {
+                    Text("Unable to build the preview").font(.system(size: 14)).foregroundStyle(Theme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+                }
+            }
+            .padding(.horizontal, 16).readableWidth().padding(.bottom, 24)
+        }
+        .screenBackground()
+        .toolbar(.hidden, for: .navigationBar)
+        .task {
+            guard let data = try? await model.connection(for: serverID)?.client?.data("api/analytics/preview"),
+                  let obj = try? JSONSerialization.jsonObject(with: data),
+                  let pretty = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys]) else {
+                failed = true
+                return
+            }
+            report = String(decoding: pretty, as: UTF8.self)
+        }
     }
 }

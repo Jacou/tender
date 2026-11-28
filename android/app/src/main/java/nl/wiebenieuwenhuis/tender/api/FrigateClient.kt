@@ -208,18 +208,23 @@ class FrigateClient(val baseUrl: HttpUrl) {
     fun exportThumbnailUrl(export: FrigateExport): String? =
         export.thumbPath.takeIf { it.isNotEmpty() }?.let { urlString(FrigateExport.servedPath(it)) }
 
-    /** Asks Frigate to export a span of recordings; it makes the file in the background. */
-    suspend fun startExport(camera: String, start: Double, end: Double, name: String, caseId: String? = null) {
+    /**
+     * Asks Frigate to export a span of recordings; it makes the file in the background.
+     * `stream`: "auto", "main" or "sub" for cameras that record their sub stream (Frigate 0.19).
+     */
+    suspend fun startExport(camera: String, start: Double, end: Double, name: String, caseId: String? = null, stream: String? = null) {
         val body = mutableMapOf<String, Any?>("playback" to "realtime", "source" to "recordings", "name" to name)
         if (caseId != null) body["export_case_id"] = caseId
+        if (stream != null) body["stream"] = stream
         post("api/export/$camera/start/${floor(start).toLong()}/end/${ceil(end).toLong()}", body)
     }
 
     /** Exports from several cameras at once, all in one case (Frigate 0.18 and later). */
-    suspend fun startExports(items: List<ExportItem>, caseId: String?, newCaseName: String?): Int {
+    suspend fun startExports(items: List<ExportItem>, caseId: String?, newCaseName: String?, stream: String? = null): Int {
         val body = mutableMapOf<String, Any?>("items" to items.map {
             mapOf("camera" to it.camera, "start_time" to floor(it.start), "end_time" to ceil(it.end), "friendly_name" to it.name)
         })
+        if (stream != null) body["stream"] = stream
         if (caseId != null) body["export_case_id"] = caseId else if (newCaseName != null) body["new_case_name"] = newCaseName
         val data = post("api/exports/batch", body)
         val queued = runCatching { FrigateJson.parseToJsonElement(data.decodeToString())["export_ids"].arr()?.size }.getOrNull() ?: items.size
@@ -408,9 +413,12 @@ class FrigateClient(val baseUrl: HttpUrl) {
     /** Frigate's review preview: an animated picture of a review item. */
     fun reviewPreviewUrl(review: ReviewItem): String = urlString("api/review/${review.id}/preview", mapOf("format" to "mp4"))
 
-    /** HLS playlist for a recording range. */
-    fun vodUrl(camera: String, start: Double, end: Double): String =
-        urlString("vod/$camera/start/${floor(start).toLong()}/end/${ceil(end).toLong()}/index.m3u8")
+    /**
+     * HLS playlist for a recording range. `stream`: "main" or "sub" plays only that stream
+     * (Frigate 0.19); null plays main with gaps filled by sub, which is all older servers have.
+     */
+    fun vodUrl(camera: String, start: Double, end: Double, stream: String? = null): String =
+        urlString("vod/$camera${stream?.let { "/$it" } ?: ""}/start/${floor(start).toLong()}/end/${ceil(end).toLong()}/index.m3u8")
 
     /** A short clip (an event, an object) to play; Frigate 0.17+ cuts `/vod/clip` at each segment, which starts faster. */
     fun clipVodUrl(camera: String, start: Double, end: Double): String =
@@ -419,6 +427,9 @@ class FrigateClient(val baseUrl: HttpUrl) {
 
     /** Cases for exports came with Frigate 0.18. */
     val servesCases: Boolean get() = Format.versionAtLeast(version, 0, 18)
+
+    /** Notices, telemetry and on-demand review descriptions came with Frigate 0.19. */
+    val serves019: Boolean get() = Format.versionAtLeast(version, 0, 19)
 
     fun clipUrl(camera: String, start: Double, end: Double): String =
         urlString("api/$camera/start/${floor(start).toLong()}/end/${ceil(end).toLong()}/clip.mp4")
@@ -465,9 +476,15 @@ class FrigateClient(val baseUrl: HttpUrl) {
         }
     }
 
-    /** Streams a chat answer from Frigate's GenAI chat (/api/chat/completion, newline-delimited JSON). */
-    fun chat(messages: List<Any?>): Flow<JsonElement> = flow {
-        val body = jsonOf(mapOf("messages" to messages, "stream" to true)).toString().toRequestBody(JSON_TYPE)
+    /**
+     * Streams a chat answer from Frigate's GenAI chat (/api/chat/completion, newline-delimited JSON).
+     * `toolDecisions`: "approve" or "reject" per tool call id, answering Frigate 0.19's approval
+     * request for tools that change something.
+     */
+    fun chat(messages: List<Any?>, toolDecisions: Map<String, String>? = null): Flow<JsonElement> = flow {
+        val payload = mutableMapOf<String, Any?>("messages" to messages, "stream" to true)
+        if (toolDecisions != null) payload["tool_decisions"] = toolDecisions
+        val body = jsonOf(payload).toString().toRequestBody(JSON_TYPE)
         val req = Request.Builder().url(url("api/chat/completion")).header("X-CSRF-TOKEN", "1").post(body).build()
         Http.withTimeout(180).newCall(req).await().use { res ->
             if (!res.isSuccessful) {

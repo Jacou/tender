@@ -26,6 +26,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -105,6 +107,8 @@ fun NavGraphBuilder.settingsDestinations() {
     composable<MqttRoute> { MqttScreen(it.toRoute()) }
     composable<CameraOrderRoute> { CameraOrderScreen(it.toRoute()) }
     composable<SystemStatusRoute> { SystemStatusScreen(it.toRoute()) }
+    composable<TelemetryRoute> { TelemetryScreen(it.toRoute()) }
+    composable<TelemetryReportRoute> { TelemetryReportScreen(it.toRoute()) }
 }
 
 // MARK: - Server
@@ -193,8 +197,21 @@ fun ServerSettingsScreen(route: ServerSettingsRoute) {
                     SettingsRow(Icons.Outlined.AccountCircle, stringResource(R.string.settings_users)) { nav.navigate(UsersRoute(serverId)) }
                     RowDivider()
                 }
-                SettingsRow(Icons.Outlined.Speed, stringResource(R.string.settings_system_status)) { nav.navigate(SystemStatusRoute(serverId)) }
+                // Frigate 0.19's notices: how many need attention.
+                val notices = conn.shownNotices().size
+                SettingsRow(Icons.Outlined.Speed, stringResource(R.string.settings_system_status),
+                    if (notices == 0) "" else pluralStringResource(R.plurals.notices_n, notices, notices),
+                    tint = if (notices > 0) Palette.status.warning else MaterialTheme.colorScheme.primary) { nav.navigate(SystemStatusRoute(serverId)) }
                 RowDivider()
+                // Frigate 0.19's opt-in usage report (0.18 has a telemetry section too, without "analytics").
+                val analytics = config["telemetry"]["analytics"]
+                if (isAdmin && analytics != null) {
+                    SettingsRow(Icons.Outlined.BarChart, stringResource(R.string.settings_telemetry),
+                        stringResource(if (analytics.bool() == true) R.string.settings_on else R.string.settings_off)) {
+                        nav.navigate(TelemetryRoute(serverId))
+                    }
+                    RowDivider()
+                }
                 SettingsRow(Icons.Outlined.SettingsInputAntenna, "MQTT",
                     stringResource(if (config["mqtt"]["enabled"].bool() == true) R.string.settings_on else R.string.settings_off)) {
                     nav.navigate(MqttRoute(serverId))

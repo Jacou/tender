@@ -71,7 +71,9 @@ final class FrigateClient: @unchecked Sendable {
 
     /// Streams a chat answer from Frigate's GenAI chat (/api/chat/completion, newline-delimited JSON).
     /// `messages` is the conversation as Frigate returned it last time, plus the new user message.
-    func chat(messages: [[String: Any]]) -> AsyncThrowingStream<[String: Any], Error> {
+    /// `toolDecisions`: "approve" or "reject" per tool call id, answering Frigate 0.19's
+    /// approval request for tools that change something.
+    func chat(messages: [[String: Any]], toolDecisions: [String: String]? = nil) -> AsyncThrowingStream<[String: Any], Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -80,7 +82,9 @@ final class FrigateClient: @unchecked Sendable {
                     req.timeoutInterval = 180
                     req.setValue("application/json", forHTTPHeaderField: "Content-Type")
                     req.setValue("1", forHTTPHeaderField: "X-CSRF-TOKEN")
-                    req.httpBody = try JSONSerialization.data(withJSONObject: ["messages": messages, "stream": true])
+                    var body: [String: Any] = ["messages": messages, "stream": true]
+                    if let toolDecisions { body["tool_decisions"] = toolDecisions }
+                    req.httpBody = try JSONSerialization.data(withJSONObject: body)
                     let (bytes, response) = try await session.bytes(for: req)
                     if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                         var body = Data()
@@ -222,9 +226,11 @@ final class FrigateClient: @unchecked Sendable {
 
     /// Asks Frigate to export a span of recordings; it makes the file in the background.
     /// `caseID`: file it in that case (Frigate 0.18 and later).
-    func startExport(camera: String, start: Double, end: Double, name: String, caseID: String? = nil) async throws {
+    /// `stream`: "auto", "main" or "sub" for cameras that record their sub stream (Frigate 0.19).
+    func startExport(camera: String, start: Double, end: Double, name: String, caseID: String? = nil, stream: String? = nil) async throws {
         var body: [String: Any] = ["playback": "realtime", "source": "recordings", "name": name]
         if let caseID { body["export_case_id"] = caseID }
+        if let stream { body["stream"] = stream }
         try await post("api/export/\(camera)/start/\(Int(start.rounded(.down)))/end/\(Int(end.rounded(.up)))", json: body)
     }
 
@@ -234,10 +240,11 @@ final class FrigateClient: @unchecked Sendable {
     /// named `newCaseName` (Frigate 0.18 and later). Returns how many were queued; throws when
     /// none were.
     @discardableResult
-    func startExports(_ items: [ExportItem], caseID: String?, newCaseName: String?) async throws -> Int {
+    func startExports(_ items: [ExportItem], caseID: String?, newCaseName: String?, stream: String? = nil) async throws -> Int {
         var body: [String: Any] = ["items": items.map {
             ["camera": $0.camera, "start_time": $0.start.rounded(.down), "end_time": $0.end.rounded(.up), "friendly_name": $0.name]
         }]
+        if let stream { body["stream"] = stream }
         if let caseID { body["export_case_id"] = caseID } else if let newCaseName { body["new_case_name"] = newCaseName }
         let data = try await post("api/exports/batch", json: body)
         struct Response: Decodable { var exportIDs: [String]; enum CodingKeys: String, CodingKey { case exportIDs = "export_ids" } }
@@ -613,9 +620,19 @@ final class FrigateClient: @unchecked Sendable {
 
     /// HLS playlist for a recording range, routed through the local proxy so HEVC plays.
     /// `playlistStart`: seconds in where the player begins, without loading what comes before.
-    func vodURL(camera: String, start: Double, end: Double, playlistStart: Double? = nil) -> URL {
-        HLSProxy.shared.url(for: url("vod/\(camera)/start/\(Int(start.rounded(.down)))/end/\(Int(end.rounded(.up)))/index.m3u8"),
-                            playlistStart: playlistStart)
+    /// `stream`: "main" or "sub" plays only that stream (Frigate 0.19); nil plays main with
+    /// gaps filled by sub, which is all older servers have.
+    func vodURL(camera: String, start: Double, end: Double, playlistStart: Double? = nil, stream: String? = nil) -> URL {
+        let pinned = stream.map { "/\($0)" } ?? ""
+        return HLSProxy.shared.url(for: url("vod/\(camera)\(pinned)/start/\(Int(start.rounded(.down)))/end/\(Int(end.rounded(.up)))/index.m3u8"),
+                                   playlistStart: playlistStart)
+    }
+
+    /// Which recordings exist per stream, with the segments each way of playing plays
+    /// (Frigate 0.19, for cameras that record their sub stream).
+    func recordingCoverage(camera: String, after: Double, before: Double) async throws -> RecordingCoverage {
+        try await get(RecordingCoverage.self, "api/\(camera)/recordings/coverage",
+                      query: ["after": String(after), "before": String(before), "timelines": "true"])
     }
 
     /// A short clip (an event, an object) to play. Frigate 0.17 and later cut `/vod/clip` at
@@ -628,6 +645,40 @@ final class FrigateClient: @unchecked Sendable {
     }
 
     private var servesClipVOD: Bool { versionAtLeast(0, 17) }
+
+    /// Notices, telemetry and on-demand review descriptions came with Frigate 0.19.
+    var serves019: Bool { versionAtLeast(0, 19) }
+
+    /// Asks GenAI to describe a finished review item (Frigate 0.19, admins); the description
+    /// arrives later in the item's metadata.
+    func requestReviewDescription(_ id: String) async throws {
+        try await send("PUT", "api/review/\(id)/regenerate_description", json: nil)
+    }
+
+    /// A GenAI provider that writes review descriptions is set up, with room for the frames
+    /// (Frigate's web UI asks for a context of at least 32,000 tokens).
+    func describesReviewsOnRequest() async -> Bool {
+        guard let data = try? await data("api/genai/roles"),
+              let roles = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let d = roles["descriptions"] as? [String: Any] else { return false }
+        return ((d["context_size"] as? NSNumber)?.intValue ?? 0) >= 32000
+    }
+
+    // MARK: Notices (Frigate 0.19; admins)
+
+    /// Active notices, errors first; with `hidden`, also the acknowledged and muted ones.
+    func notices(hidden: Bool = false) async throws -> [FrigateNotice] {
+        try await get([FrigateNotice].self, "api/notices", query: hidden ? ["include_hidden": "true"] : [:])
+    }
+
+    /// Ids can hold slashes; they are part of the path as they are (URLComponents encodes the rest).
+    private func noticePath(_ id: String) -> String { "api/notices/" + id }
+    /// Hides a notice until it happens again.
+    func acknowledgeNotice(_ id: String) async throws { try await post(noticePath(id) + "/acknowledge", json: [String: Any]()) }
+    /// Hides a notice for good.
+    func muteNotice(_ id: String) async throws { try await post(noticePath(id) + "/mute", json: [String: Any]()) }
+    /// Shows a hidden notice again.
+    func unhideNotice(_ id: String) async throws { try await send("DELETE", noticePath(id) + "/hidden", json: nil) }
 
     /// Cases for exports came with Frigate 0.18.
     var servesCases: Bool { versionAtLeast(0, 18) }

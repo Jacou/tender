@@ -1,5 +1,8 @@
 package nl.wiebenieuwenhuis.tender.ui.playback
 
+import nl.wiebenieuwenhuis.tender.api.RecordingQuality
+import nl.wiebenieuwenhuis.tender.ui.settings.ChoiceRow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -116,11 +119,16 @@ fun SaveToFrigateSheet(request: SaveToFrigateRequest, exporter: ClipExporter, on
     var touched by remember { mutableStateOf(false) }
     var activity by remember { mutableStateOf<Map<String, CamActivity>>(emptyMap()) }
     var loadingActivity by remember { mutableStateOf(false) }
+    /** Which stream to export, for cameras that record their sub stream (Frigate 0.19). */
+    var quality by remember { mutableStateOf(RecordingQuality.Auto) }
 
     val adjustable = request.cameras.isNotEmpty()
     val offersMulti = adjustable && client.servesCases && request.cameras.size > 1
     val spanValid = end - start >= 1
     val chosen = if (multi) request.cameras.filter { selected[it.name] == true } else emptyList()
+    /** Every camera being exported records its sub stream, so the quality can be chosen, as in Frigate's Export dialog. */
+    val exported = if (multi) chosen else request.cameras.filter { it.name == request.camera }
+    val offersQuality = exported.isNotEmpty() && exported.all { it.recordsSubStream }
     val canSave = spanValid && (choice != NEW_CASE || newCase.isNotBlank()) &&
         (if (multi) chosen.isNotEmpty() && chosen.size <= MAX_ITEMS else name.isNotBlank())
 
@@ -167,13 +175,14 @@ fun SaveToFrigateSheet(request: SaveToFrigateRequest, exporter: ClipExporter, on
         val caseName = newCase.trim()
         val s = if (adjustable) start else request.start
         val e = if (adjustable) minOf(end, nowSeconds()) else request.end
+        val stream = if (offersQuality) quality.raw else null
         val items = if (multi) chosen.map { cam ->
             ExportItem(cam.name, s, e, if (trimmed.isEmpty()) ClipExporter.exportName(cam.name, cam.displayName, s) else "$trimmed · ${cam.displayName}")
         } else null
         onDismiss()
         AppModel.scope.launch {
             if (items != null) {
-                exporter.saveToFrigate(client, items, if (c == NEW_CASE) null else c, if (c == NEW_CASE) caseName else null)
+                exporter.saveToFrigate(client, items, if (c == NEW_CASE) null else c, if (c == NEW_CASE) caseName else null, stream)
                 return@launch
             }
             var caseId = c
@@ -186,7 +195,7 @@ fun SaveToFrigateSheet(request: SaveToFrigateRequest, exporter: ClipExporter, on
                     return@launch
                 }
             }
-            exporter.saveToFrigate(client, request.camera, s, e, trimmed, caseId)
+            exporter.saveToFrigate(client, request.camera, s, e, trimmed, caseId, stream)
         }
     }
 
@@ -244,6 +253,17 @@ fun SaveToFrigateSheet(request: SaveToFrigateRequest, exporter: ClipExporter, on
                         }
                     }
                     Footer(stringResource(R.string.playback_cameras_footer))
+                }
+                if (offersQuality) {
+                    Spacer(Modifier.height(4.dp))
+                    Group {
+                        ChoiceRow(stringResource(R.string.playback_quality), RecordingQuality.entries.map { it to it.title }, quality, { quality = it })
+                    }
+                    Footer(stringResource(when (quality) {
+                        RecordingQuality.Auto -> R.string.playback_export_quality_auto
+                        RecordingQuality.Main -> R.string.playback_export_quality_main
+                        RecordingQuality.Sub -> R.string.playback_export_quality_sub
+                    }))
                 }
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(

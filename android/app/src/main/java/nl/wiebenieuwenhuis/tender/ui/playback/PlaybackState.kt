@@ -20,7 +20,10 @@ import nl.wiebenieuwenhuis.tender.api.Format
 import nl.wiebenieuwenhuis.tender.api.FrigateClient
 import nl.wiebenieuwenhuis.tender.api.L
 import nl.wiebenieuwenhuis.tender.api.MotionActivity
+import nl.wiebenieuwenhuis.tender.api.RecordingCoverage
+import nl.wiebenieuwenhuis.tender.api.RecordingQuality
 import nl.wiebenieuwenhuis.tender.api.RecordingSegment
+import nl.wiebenieuwenhuis.tender.api.recordingCoverage
 import nl.wiebenieuwenhuis.tender.api.ReviewItem
 import nl.wiebenieuwenhuis.tender.api.nowSeconds
 import nl.wiebenieuwenhuis.tender.app.AppModel
@@ -58,6 +61,14 @@ class PlaybackState(
     var chunkMap by mutableStateOf(RecordingMap()); private set
     private var chunkStart: Double? = null
     var segments by mutableStateOf<List<RecordingSegment>>(emptyList()); private set
+    /** Per stream which recordings exist, for cameras that record their sub stream (Frigate 0.19). */
+    var coverage by mutableStateOf<RecordingCoverage?>(null); private set
+    /** The chosen quality; only used for cameras that record their sub stream. */
+    var quality by mutableStateOf(RecordingQuality.current); private set
+    /** Auto quality has dropped to the sub stream because playback kept stalling. */
+    var autoLow by mutableStateOf(false); private set
+    /** The main stream's recordings, for marking where only low quality is left. */
+    var mainMap by mutableStateOf<RecordingMap?>(null); private set
     var reviews by mutableStateOf<List<ReviewItem>>(emptyList())
     var filter by mutableStateOf(PlaybackFilter())
     var motion by mutableStateOf<List<MotionActivity>>(emptyList()); private set
@@ -90,6 +101,30 @@ class PlaybackState(
     val cameraConfig: CameraConfig? get() = conn?.camera(camera)
     /** Frigate's detect.annotation_offset for this camera, in seconds. */
     val annotationOffset: Double get() = cameraConfig?.annotationOffset ?: 0.0
+    /** The camera records its sub stream too, so playback offers a quality choice (Frigate 0.19). */
+    val hasSubStream: Boolean get() = cameraConfig?.recordsSubStream == true
+    /** The stream the player asks for: null plays main with gaps filled by sub. */
+    private val playStream: String?
+        get() {
+            if (!hasSubStream) return null
+            return when (quality) {
+                RecordingQuality.Auto -> if (autoLow) "sub" else null
+                RecordingQuality.Main -> "main"
+                RecordingQuality.Sub -> "sub"
+            }
+        }
+    /**
+     * The segments the player plays, in order: the playlist skips what is not in them, so the
+     * map from player time to wall time must be built from the same list.
+     */
+    private val playSegments: List<RecordingSegment>
+        get() {
+            val timelines = coverage?.timelines
+            if (!hasSubStream || timelines == null) return segments
+            return (timelines[playStream ?: "auto"] ?: segments).sortedBy { it.startTime }
+        }
+    /** Auto plays low quality because the connection could not keep up: says so on the video. */
+    val showsLowQualityNote: Boolean get() = hasSubStream && quality == RecordingQuality.Auto && autoLow
     val dayStart: Double get() = day / 1000.0
     val dayEnd: Double
         get() = minOf(Calendar.getInstance().apply { timeInMillis = day; add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis / 1000.0, nowSeconds())
@@ -218,7 +253,7 @@ class PlaybackState(
 
     /** Recording segments that start within the hour, unclipped, so the playlist begins exactly on a segment boundary. */
     private fun chunk(hour: Double): RecordingMap =
-        RecordingMap.of(segments.filter { it.startTime >= hour && it.startTime < hour + CHUNK }, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY)
+        RecordingMap.of(playSegments.filter { it.startTime >= hour && it.startTime < hour + CHUNK }, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY)
 
     /**
      * Seeks to a wall-clock time, loading the hour of recordings that contains it. `earlier`: how
@@ -244,7 +279,7 @@ class PlaybackState(
         }
         gapTime = null
         // A segment belongs to the hour it starts in.
-        val segStart = segments.lastOrNull { it.startTime <= target }?.startTime ?: target
+        val segStart = playSegments.lastOrNull { it.startTime <= target }?.startTime ?: target
         var hour = dayStart + floor((maxOf(segStart, dayStart) - dayStart) / CHUNK) * CHUNK
         if (hour != chunkStart) {
             var cm = chunk(hour)
@@ -256,11 +291,56 @@ class PlaybackState(
             val last = cm.spans.last()
             chunkStart = hour
             chunkMap = cm
-            player.load(client.vodUrl(camera, first.wallStart, last.wallEnd), cm.playerTime(target), autoplay)
+            player.load(client.vodUrl(camera, first.wallStart, last.wallEnd, playStream), cm.playerTime(target), autoplay)
             return
         }
         player.seek(chunkMap.playerTime(target), precise = earlier == 0.0, earlier = earlier)
         if (autoplay) player.play()
+    }
+
+    // MARK: Quality
+
+    fun chooseQuality(q: RecordingQuality) {
+        RecordingQuality.current = q
+        quality = q
+        autoLow = false
+        reloadAtPlayhead()
+    }
+
+    /** Plays the same moment again from the playlist that now applies (another quality). */
+    private fun reloadAtPlayhead() {
+        if (map.isEmpty) return
+        val t = wallTime
+        chunkStart = null
+        chunkMap = RecordingMap()
+        map = RecordingMap.of(playSegments, dayStart, dayEnd)
+        jump(snapToRecording(t, Double.POSITIVE_INFINITY), player.wantsToPlay)
+    }
+
+    /**
+     * Auto drops to the sub stream when playback keeps stalling, as Frigate's History does:
+     * 6 seconds in one go, or 8 seconds in a minute. Runs while the screen is open.
+     */
+    suspend fun watchStalls() {
+        var stalledFor = 0
+        val recent = ArrayDeque<Long>()
+        while (true) {
+            delay(1000)
+            val stalled = hasSubStream && quality == RecordingQuality.Auto && !autoLow && coverage?.hasSub == true &&
+                !loading && scrubTime == null && heldTime == null && gapTime == null &&
+                player.wantsToPlay && player.isBuffering
+            if (!stalled) { stalledFor = 0; continue }
+            stalledFor++
+            val now = System.currentTimeMillis()
+            recent.addLast(now)
+            while (recent.isNotEmpty() && recent.first() < now - 60_000) recent.removeFirst()
+            if (stalledFor >= 6 || recent.size >= 8) {
+                autoLow = true
+                stalledFor = 0
+                recent.clear()
+                reloadAtPlayhead()
+            }
+        }
     }
 
     fun switchCamera(name: String) {
@@ -280,16 +360,21 @@ class PlaybackState(
         val start = dayStart
         val end = dayEnd
         val cam = camera
+        val subStream = hasSubStream
         val (s, r, m) = coroutineScope {
             val segs = async { runCatching { client.recordings(cam, start, end) }.getOrNull() }
             val revs = async { runCatching { client.reviews(cameras = listOf(cam), after = start, before = end, limit = 500) }.getOrNull() }
             val mot = async { runCatching { client.motionActivity(listOf(cam), start, end, 30) }.getOrNull() }
+            val cov = async { if (subStream) runCatching { client.recordingCoverage(cam, start, end) }.getOrNull() else null }
+            coverage = cov.await()
             Triple(segs.await(), revs.await(), mot.await())
         }
         reviews = (r ?: emptyList()).sortedByDescending { it.startTime }
         motion = (m ?: emptyList()).sortedBy { it.startTime }
         segments = (s ?: emptyList()).sortedBy { it.startTime }
-        map = RecordingMap.of(segments, start, end)
+        autoLow = false
+        mainMap = if (coverage?.subOnly?.isNotEmpty() == true) RecordingMap.of(segments, start, end) else null
+        map = RecordingMap.of(playSegments, start, end)
         preview.prepare(client, cam, start, end)
         // Fill the calendar's cache now, so the day picker opens without waiting.
         scope.launch { DayAvailability.load(listOf(DaySource(client, listOf(cam)))) }

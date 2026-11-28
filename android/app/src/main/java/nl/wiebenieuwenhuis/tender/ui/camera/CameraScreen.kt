@@ -686,7 +686,7 @@ private fun VideoBox(
             StatusChips(conn, camera, recordingNow, manualRecording, manualStarted)
             if (AppModel.liveLabels) (conn.activeObjects[camera.name] ?: emptyList()).forEach { LabelIcon(it, size = 22.dp) }
         }
-        if (chrome && cameraOn && streams.size > 1) StreamChip(streams, player.stream, Modifier.align(Alignment.BottomEnd).padding(8.dp), onPick = onPickStream)
+        if (chrome && cameraOn && streams.size > 1) StreamChip(streams, player.stream, Modifier.align(Alignment.TopEnd).padding(8.dp), onPick = onPickStream)
     }
 }
 

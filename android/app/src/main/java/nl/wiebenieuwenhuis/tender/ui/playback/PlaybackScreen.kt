@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,6 +58,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -112,6 +114,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.wiebenieuwenhuis.tender.R
 import nl.wiebenieuwenhuis.tender.api.Format
+import nl.wiebenieuwenhuis.tender.api.RecordingQuality
 import nl.wiebenieuwenhuis.tender.api.ReviewItem
 import nl.wiebenieuwenhuis.tender.api.Severity
 import nl.wiebenieuwenhuis.tender.api.nowSeconds
@@ -130,6 +133,7 @@ import nl.wiebenieuwenhuis.tender.ui.components.MonoDigits
 import nl.wiebenieuwenhuis.tender.ui.components.RemoteImage
 import nl.wiebenieuwenhuis.tender.ui.components.SectionLabel
 import nl.wiebenieuwenhuis.tender.ui.selectTab
+import nl.wiebenieuwenhuis.tender.ui.theme.Palette
 import nl.wiebenieuwenhuis.tender.ui.review.ReviewActions
 import nl.wiebenieuwenhuis.tender.ui.review.ReviewActionsHost
 import nl.wiebenieuwenhuis.tender.ui.review.ReviewEntry
@@ -168,6 +172,7 @@ fun PlaybackScreen(route: PlaybackRoute) {
     // Again once the server is connected: opened from a link at launch, it is not yet.
     LaunchedEffect(state.camera, state.day, client == null) { state.load() }
     LaunchedEffect(player.finishedCount) { if (player.finishedCount > 0) state.hourFinished() }
+    LaunchedEffect(Unit) { state.watchStalls() }
     LaunchedEffect(player.wantsToPlay) {
         if (player.wantsToPlay) return@LaunchedEffect
         // Paused: bring the controls back so it is clear the video is not stuck. Wait a moment
@@ -463,7 +468,7 @@ private fun PortraitBody(state: PlaybackState, exporter: ClipExporter, actions: 
                     onScrub = state::scrub, onScrubEnd = { t, snap -> state.finishScrub(t, snap) },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     annotationOffset = state.annotationOffset, onSelect = state::play, segments = state.segments,
-                    onScrubCancel = state::cancelScrub,
+                    onScrubCancel = state::cancelScrub, mainMap = state.mainMap,
                 )
             }
         }
@@ -542,14 +547,17 @@ private fun VideoArea(state: PlaybackState, exporter: ClipExporter, actions: Pla
         if (state.gapTime != null && !state.preview.showing) GapPlaceholder(state)
         VideoStatus(state, large)
         if (!state.map.isEmpty) {
-            Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                TimeLabel(state, Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp), 12)
-                // Every object in the event, as icons.
-                for (l in state.currentReview?.labels ?: emptyList()) LabelIcon(l, size = 24.dp)
+            Column(Modifier.align(Alignment.TopStart).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TimeLabel(state, Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp), 12)
+                    // Every object in the event, as icons.
+                    for (l in state.currentReview?.labels ?: emptyList()) LabelIcon(l, size = 24.dp)
+                }
+                LowQualityNote(state)
             }
             FadingControls(state.overlayVisible, Modifier.align(Alignment.TopEnd)) {
-                Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    QualityMenu(state)
                     SaveMenu(state, exporter, actions, 36.dp)
                     FullscreenButton(false) { actions.setFullscreen(true) }
                 }
@@ -610,6 +618,62 @@ private fun TimeLabel(state: PlaybackState, modifier: Modifier, fontSize: Int) {
         Text("${Format.dayTitle(t.toDate())} · ${Format.time(t, seconds = true)}", color = Color.White, fontSize = fontSize.sp,
             fontWeight = FontWeight.SemiBold, style = MonoDigits, maxLines = 1, softWrap = false)
     }
+}
+
+// MARK: - Quality
+
+/**
+ * Auto, Original or Low, for cameras that record their sub stream (Frigate 0.19). Top right on
+ * the video, as the stream chip in live view.
+ */
+@Composable
+private fun QualityMenu(state: PlaybackState) {
+    if (!state.hasSubStream) return
+    var open by remember { mutableStateOf(false) }
+    fun close() { if (open) { open = false; state.menusOpen--; state.keepOverlay() } }
+    DisposableEffect(Unit) { onDispose { if (open) { open = false; state.menusOpen-- } } }
+    val label = stringResource(R.string.playback_quality)
+    Box {
+        Row(
+            Modifier.height(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))
+                .clickable(onClickLabel = label) { open = true; state.menusOpen++; state.keepOverlay() }
+                .padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.HighQuality, label, Modifier.size(16.dp), tint = Color.White)
+            Spacer(Modifier.width(4.dp))
+            Text(state.quality.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(16.dp), tint = Color.White)
+        }
+        DropdownMenu(open, onDismissRequest = ::close) {
+            MenuHeader(label)
+            val cov = state.coverage
+            for (q in RecordingQuality.entries) {
+                val detail = if (q == RecordingQuality.Auto) stringResource(R.string.playback_quality_auto_detail) else cov?.summary(q.raw)
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(q.title)
+                            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    leadingIcon = { if (q == state.quality) Icon(Icons.Filled.Check, null) else Spacer(Modifier.width(24.dp)) },
+                    onClick = { close(); if (q != state.quality) state.chooseQuality(q) },
+                )
+            }
+        }
+    }
+}
+
+/** Says why the picture is soft while Auto plays the sub stream. */
+@Composable
+private fun LowQualityNote(state: PlaybackState) {
+    if (!state.showsLowQualityNote) return
+    Text(stringResource(R.string.playback_low_quality_note),
+        Modifier.height(20.dp).background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp)
+            .wrapContentHeight(Alignment.CenterVertically),
+        color = Palette.status.warning, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+        overflow = TextOverflow.Ellipsis)
 }
 
 /** Save button on the video: the event that is playing, or a span around the playhead. */
@@ -823,12 +887,14 @@ private fun LandscapeBody(state: PlaybackState, exporter: ClipExporter, actions:
                     if (!state.map.isEmpty) TimeLabel(state, Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
                         .padding(horizontal = 10.dp, vertical = 5.dp), 13)
                     for (l in state.currentReview?.labels ?: emptyList()) LabelIcon(l, size = 26.dp)
+                    QualityMenu(state)
                     IconButton(onClick = { actions.pickDay(); state.keepOverlay() }) {
                         Icon(Icons.Outlined.CalendarMonth, stringResource(R.string.playback_pick_date), tint = Color.White)
                     }
                 }
                 // Middle: play controls centred, side buttons on the right.
                 Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(safe)) {
+                    Box(Modifier.align(Alignment.TopStart).padding(10.dp)) { LowQualityNote(state) }
                     if (!state.map.isEmpty) {
                         Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                             OverlayButton(Icons.Filled.Replay10, stringResource(R.string.playback_back_10), 50.dp) { player.skip(-10.0); state.keepOverlay() }

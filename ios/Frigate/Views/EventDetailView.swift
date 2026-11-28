@@ -15,6 +15,8 @@ struct EventDetailView: View {
     @State private var downloading = false
     /// Marking reviewed or deleting is under way on the server.
     @State private var reviewing = false
+    /// A GenAI description was requested and has not arrived yet.
+    @State private var describing = false
     @State private var deleting = false
     @State private var confirmDelete = false
     @State private var exporter = ClipExporter()
@@ -529,24 +531,70 @@ struct EventDetailView: View {
         .padding(.top, 16)
     }
 
-    /// GenAI's summary of the review item, as Frigate's "AI Analysis".
+    /// GenAI's summary of the review item, as Frigate's "AI Analysis"; on Frigate 0.19 admins
+    /// can ask for one (again).
     @ViewBuilder
     private var analysis: some View {
-        if let ai = item.data.metadata, ai.trimmedTitle != nil || !(ai.scene ?? "").isEmpty {
+        let ai = item.data.metadata.flatMap { $0.trimmedTitle != nil || !($0.scene ?? "").isEmpty ? $0 : nil }
+        let canDescribe = conn.map { c in
+            c.isAdmin && c.describesReviewsOnRequest && item.endTime != nil
+                && c.config?.cameras[item.camera]?.describesReviews == true
+        } ?? false
+        if ai != nil || canDescribe {
             VStack(alignment: .leading, spacing: 8) {
                 SectionLabel(text: L("AI Analysis"))
-                VStack(alignment: .leading, spacing: 10) {
-                    if let title = ai.trimmedTitle { analysisField(L("Title"), title) }
-                    if let scene = ai.scene, !scene.isEmpty { analysisField(L("Description"), scene) }
-                    if let c = ai.confidence { analysisField(L("Score"), "\(Int((c * 100).rounded()))%") }
-                    analysisField(L("Concerns"), concerns(ai))
+                if let ai {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let title = ai.trimmedTitle { analysisField(L("Title"), title) }
+                        if let scene = ai.scene, !scene.isEmpty { analysisField(L("Description"), scene) }
+                        if let c = ai.confidence { analysisField(L("Score"), "\(Int((c * 100).rounded()))%") }
+                        analysisField(L("Concerns"), concerns(ai))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .card(radius: 12)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14).padding(.vertical, 12)
-                .card(radius: 12)
+                if canDescribe {
+                    Button { Task { await requestDescription() } } label: {
+                        HStack(spacing: 6) {
+                            if describing { ProgressView().controlSize(.mini) } else { Image(systemName: "sparkles") }
+                            Text(ai == nil ? L("Generate description") : L("Generate again"))
+                        }
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
+                        .padding(.horizontal, 14).frame(height: 36)
+                        .background(Theme.control, in: Capsule())
+                        .overlay(Capsule().stroke(Theme.controlBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(describing)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)
+        }
+    }
+
+    /// Asks Frigate for a GenAI description, then waits for it to land in the item (up to two
+    /// minutes); the button keeps its spinner meanwhile.
+    private func requestDescription() async {
+        guard let client else { return }
+        describing = true
+        defer { describing = false }
+        let before = item.data.metadata?.scene
+        do {
+            try await client.requestReviewDescription(item.id)
+        } catch {
+            errorMessage = L("Failed to request description: \(error.localizedDescription)")
+            return
+        }
+        for _ in 0..<40 {
+            try? await Task.sleep(for: .seconds(3))
+            if Task.isCancelled { return }
+            if let fresh = try? await client.review(id: item.id), let scene = fresh.data.metadata?.scene,
+               !scene.isEmpty, scene != before {
+                item.data.metadata = fresh.data.metadata
+                return
+            }
         }
     }
 

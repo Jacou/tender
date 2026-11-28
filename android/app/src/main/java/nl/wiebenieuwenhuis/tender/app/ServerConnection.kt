@@ -30,6 +30,8 @@ import nl.wiebenieuwenhuis.tender.api.FrigateStats
 import nl.wiebenieuwenhuis.tender.api.Http
 import nl.wiebenieuwenhuis.tender.api.L
 import nl.wiebenieuwenhuis.tender.api.ReviewItem
+import nl.wiebenieuwenhuis.tender.api.describesReviewsOnRequest
+import nl.wiebenieuwenhuis.tender.api.notices
 import nl.wiebenieuwenhuis.tender.api.ServerAddress
 import nl.wiebenieuwenhuis.tender.api.Severity
 import nl.wiebenieuwenhuis.tender.api.StreamChoice
@@ -100,6 +102,10 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
     var go2rtcStreams by mutableStateOf<Set<String>?>(null)
     var stats by mutableStateOf<FrigateStats?>(null)
     var summary by mutableStateOf<DayCounts?>(null)
+    /** What Frigate noticed needs attention (Frigate 0.19, admins); null on older servers. */
+    var notices by mutableStateOf<List<nl.wiebenieuwenhuis.tender.api.FrigateNotice>?>(null)
+    /** GenAI can describe review items on request (Frigate 0.19 with a descriptions provider). */
+    var describesReviewsOnRequest by mutableStateOf(false)
     private var polledObjects by mutableStateOf<Map<String, List<String>>>(emptyMap())
     /** The websocket has sent its first snapshot of tracked objects and is still open. */
     var feedLive by mutableStateOf(false)
@@ -327,6 +333,7 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         configLoaded = System.currentTimeMillis()
         go2rtcStreams = runCatching { a.client.go2rtcStreams() }.getOrNull()
         role = a.client.role()
+        checkReviewDescriptions(a.client)
         status = ConnectionStatus.Online
         lastSeen = Date()
         refresh()
@@ -350,6 +357,12 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         val c = client ?: return
         runCatching { c.config() }.getOrNull()?.let { applyConfig(it); configLoaded = System.currentTimeMillis() }
         runCatching { c.go2rtcStreams() }.getOrNull()?.let { go2rtcStreams = it }
+        checkReviewDescriptions(c)
+    }
+
+    /** Once per config load: whether admins can ask GenAI for review descriptions (Frigate 0.19). */
+    private suspend fun checkReviewDescriptions(c: FrigateClient) {
+        describesReviewsOnRequest = isAdmin && c.serves019 && c.describesReviewsOnRequest()
     }
 
     /** Refreshes the frequently changing state; `reloadConfig` also fetches the config again. */
@@ -358,12 +371,14 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         if (servesProfiles) runCatching { c.profiles() }.getOrNull()?.let { (list, active) -> profiles = list; activeProfile = active }
         if (reloadConfig || System.currentTimeMillis() - configLoaded > 300_000) reloadConfig()
         val pollObjects = !feedLive
-        val (s, sum, active, recent) = coroutineScope {
+        val wantsNotices = isAdmin && c.serves019
+        val (s, sum, active, recent, ntc) = coroutineScope {
             val a = async { runCatching { c.stats() }.getOrNull() }
             val b = async { runCatching { c.reviewSummary() }.getOrNull() }
             val d = async { if (pollObjects) runCatching { c.activeEvents() }.getOrNull() else null }
             val e = async { runCatching { c.reviews(after = nowSeconds() - 86400, limit = 200) }.getOrNull() }
-            listOf(a.await(), b.await(), d.await(), e.await())
+            val n = async { if (wantsNotices) runCatching { c.notices() }.getOrNull() else null }
+            listOf(a.await(), b.await(), d.await(), e.await(), n.await())
         }
         coroutineContextEnsureActive()
         if (s == null && sum == null) {
@@ -374,6 +389,8 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         startActivityFeed()
         (s as? FrigateStats)?.let { stats = it }
         (sum as? DayCounts)?.let { summary = it }
+        @Suppress("UNCHECKED_CAST")
+        (ntc as? List<nl.wiebenieuwenhuis.tender.api.FrigateNotice>)?.let { if (it != notices) notices = it }
         @Suppress("UNCHECKED_CAST")
         (active as? List<nl.wiebenieuwenhuis.tender.api.FrigateEvent>)?.let { list ->
             polledObjects = list.groupBy { it.camera }.mapValues { (_, v) -> v.map { it.label }.distinct() }
@@ -475,6 +492,10 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
                 feedLive = true
             }
             topic == "events" -> payloadJson()?.let { applyTrackedObjectEvent(it) }
+            topic == "notices" -> if (isAdmin) {
+                // Frigate sends the whole active list after every change.
+                nl.wiebenieuwenhuis.tender.api.FrigateNotice.list(payloadJson())?.let { if (it != notices) notices = it }
+            }
             topic == "model_state" -> payloadJson().obj()?.forEach { (k, v) -> v.str()?.let { modelStates[k] = it } }
             topic == "profile/state" -> { val p = payload.str(); activeProfile = if (p.isNullOrEmpty() || p == "none") null else p }
             topic.endsWith("/notifications/suspended") -> {

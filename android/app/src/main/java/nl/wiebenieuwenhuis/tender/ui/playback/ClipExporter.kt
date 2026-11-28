@@ -142,10 +142,11 @@ class ClipExporter {
     }
 
     /** Has Frigate export the span on the server, where it stays (Frigate's Exports). */
-    suspend fun saveToFrigate(client: FrigateClient, camera: String, start: Double, end: Double, name: String, caseId: String? = null) {
+    suspend fun saveToFrigate(client: FrigateClient, camera: String, start: Double, end: Double, name: String, caseId: String? = null,
+                              stream: String? = null) {
         state = State.Working(L(R.string.playback_saving_to_frigate))
         state = try {
-            client.startExport(camera, start, end, name, caseId)
+            client.startExport(camera, start, end, name, caseId, stream)
             State.Done(L(R.string.playback_saved_to_frigate))
         } catch (e: Exception) {
             State.Failed(e.message ?: L(R.string.playback_something_wrong))
@@ -154,10 +155,10 @@ class ClipExporter {
     }
 
     /** Several cameras' exports at once, in one case (Frigate 0.18 and later). */
-    suspend fun saveToFrigate(client: FrigateClient, items: List<ExportItem>, caseId: String?, newCaseName: String?) {
+    suspend fun saveToFrigate(client: FrigateClient, items: List<ExportItem>, caseId: String?, newCaseName: String?, stream: String? = null) {
         state = State.Working(L(R.string.playback_saving_to_frigate))
         state = try {
-            val queued = client.startExports(items, caseId, newCaseName)
+            val queued = client.startExports(items, caseId, newCaseName, stream)
             State.Done(if (queued == items.size) L(R.string.playback_saved_to_frigate) else L(R.string.playback_some_saved, queued, items.size))
         } catch (e: Exception) {
             State.Failed(e.message ?: L(R.string.playback_something_wrong))

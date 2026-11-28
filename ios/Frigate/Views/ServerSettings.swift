@@ -90,10 +90,23 @@ struct ServerSettingsView: View {
                             Divider().overlay(Theme.cardBorder)
                         }
                         NavigationLink { SystemStatusView(serverID: serverID) } label: {
-                            SettingsRow(icon: "gauge.with.dots.needle.33percent", tint: Theme.accent, title: L("System status"))
+                            // Frigate 0.19's notices: how many need attention.
+                            let notices = (conn.isAdmin ? conn.notices : nil)?.filter { $0.text != nil && !$0.isHidden }.count ?? 0
+                            SettingsRow(icon: "gauge.with.dots.needle.33percent", tint: notices > 0 ? Theme.warning : Theme.accent,
+                                        title: L("System status"),
+                                        value: notices == 0 ? "" : notices == 1 ? L("1 notice") : L("\(notices) notices"))
                         }
                         .buttonStyle(.plain)
                         Divider().overlay(Theme.cardBorder)
+                        // Frigate 0.19's opt-in usage report (0.18 has a telemetry section too, without it).
+                        if isAdmin, let telemetry = config?["telemetry"] as? [String: Any], telemetry["analytics"] != nil {
+                            NavigationLink { TelemetryView(serverID: serverID) } label: {
+                                SettingsRow(icon: "chart.bar.xaxis", tint: Theme.accent, title: L("Telemetry"),
+                                            value: telemetry["analytics"] as? Bool == true ? L("On") : L("Off"))
+                            }
+                            .buttonStyle(.plain)
+                            Divider().overlay(Theme.cardBorder)
+                        }
                         NavigationLink { MqttView(serverID: serverID) } label: {
                             SettingsRow(icon: "antenna.radiowaves.left.and.right", tint: Theme.accent, title: "MQTT",
                                         value: ((config?["mqtt"] as? [String: Any])?["enabled"] as? Bool ?? false) ? L("On") : L("Off"))

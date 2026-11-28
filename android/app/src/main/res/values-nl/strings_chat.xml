@@ -16,4 +16,11 @@
     <string name="chat_send">Verstuur</string>
     <string name="chat_used">Gebruikte %1$s</string>
     <string name="chat_something_wrong">Er ging iets mis</string>
+    <string name="chat_approve_title">%1$s goedkeuren?</string>
+    <string name="chat_approve_message">Deze actie verandert iets in Frigate. Controleer de details voordat je goedkeurt.</string>
+    <string name="chat_approve">Goedkeuren</string>
+    <string name="chat_reject">Weigeren</string>
+    <string name="chat_approved">Goedgekeurd</string>
+    <string name="chat_rejected">Geweigerd</string>
+    <string name="chat_pending_placeholder">Keur de actie goed of weiger hem om verder te gaan</string>
 </resources>

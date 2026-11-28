@@ -472,6 +472,9 @@ fun SystemStatusScreen(route: SystemStatusRoute) {
 
     ScreenScaffold(stringResource(R.string.settings_system_status), subtitle = conn?.server?.name) { inner ->
         SettingsPage(inner, onRefresh = { conn?.refresh(); loadLogs(); loadCameraStorage() }) {
+            // Frigate 0.19's notices (admins) come first, as its Health page.
+            val notices = conn?.notices
+            if (conn != null && conn.isAdmin && notices != null) NoticesSection(conn, notices)
             val stats = conn?.stats
             // The version and uptime are on the server page's status card; this page starts with the cameras.
             if (conn != null && stats != null) {

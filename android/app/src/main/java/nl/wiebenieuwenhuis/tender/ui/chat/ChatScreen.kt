@@ -1,5 +1,13 @@
 package nl.wiebenieuwenhuis.tender.ui.chat
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import nl.wiebenieuwenhuis.tender.ui.theme.Palette
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -100,9 +108,12 @@ fun ChatScreen(showsBack: Boolean = true) {
                 }
                 ServerLine(conn, connections)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (session.isEmpty) Intro { send(it) } else Conversation(session)
+                    if (session.isEmpty) Intro { send(it) } else Conversation(session) { id, approve ->
+                        conn.client?.let { session.decide(id, approve, it) }
+                    }
                 }
-                InputBar(input, { input = it }, busy = session.busy, onSend = { send(input) }, onStop = { session.stop() })
+                InputBar(input, { input = it }, busy = session.busy, onSend = { send(input) }, onStop = { session.stop() },
+                    waiting = session.pending.isNotEmpty())
             }
         }
     }
@@ -165,10 +176,10 @@ private fun Intro(onAsk: (String) -> Unit) {
 }
 
 @Composable
-private fun Conversation(session: ChatSession) {
+private fun Conversation(session: ChatSession, decide: (String, Boolean) -> Unit) {
     val lines = session.lines
     val state = rememberLazyListState()
-    val itemCount = lines.size + (if (session.busy) 1 else 0) + (if (session.error != null) 1 else 0)
+    val itemCount = lines.size + session.pending.size + (if (session.busy) 1 else 0) + (if (session.error != null) 1 else 0)
     LaunchedEffect(itemCount, session.streaming.length, session.busy) {
         if (itemCount > 0) state.animateScrollToItem(itemCount - 1, scrollOffset = Int.MAX_VALUE / 2)
     }
@@ -178,6 +189,7 @@ private fun Conversation(session: ChatSession) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(lines, key = { it.id }) { ChatLineView(it) }
+        items(session.pending, key = { "pending-${it.id}" }) { call -> ApprovalCard(call, session.decisions[call.id], decide) }
         if (session.busy) {
             item(key = "busy") {
                 if (session.streaming.isEmpty()) {
@@ -235,21 +247,61 @@ private fun ChatLineView(line: ChatLine) {
     }
 }
 
+/** Frigate 0.19 asks before a tool changes something (a camera on or off, a watch). */
 @Composable
-private fun InputBar(text: String, onText: (String) -> Unit, busy: Boolean, onSend: () -> Unit, onStop: () -> Unit) {
+private fun ApprovalCard(call: ChatSession.PendingCall, decided: Boolean?, decide: (String, Boolean) -> Unit) {
+    val s = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.fillMaxWidth().background(s.surfaceContainer, shape).border(1.dp, Palette.status.warning.copy(alpha = 0.7f), shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.chat_approve_title, ChatSession.toolName(call.name)), style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.chat_approve_message), style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant)
+        if (call.arguments.isNotEmpty()) {
+            SelectionContainer {
+                Text(call.arguments.joinToString("\n") { "${it.first}: ${it.second}" }, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth().background(s.surface, RoundedCornerShape(8.dp)).padding(10.dp))
+            }
+        }
+        if (decided != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(if (decided) Icons.Filled.Check else Icons.Filled.Close, null, Modifier.size(16.dp), tint = s.onSurfaceVariant)
+                Text(stringResource(if (decided) R.string.chat_approved else R.string.chat_rejected), style = MaterialTheme.typography.labelLarge,
+                    color = s.onSurfaceVariant)
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { decide(call.id, false) }, modifier = Modifier.weight(1f).height(40.dp)) {
+                    Text(stringResource(R.string.chat_reject), color = s.error, maxLines = 1)
+                }
+                Button(onClick = { decide(call.id, true) }, modifier = Modifier.weight(1f).height(40.dp)) {
+                    Text(stringResource(R.string.chat_approve), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InputBar(text: String, onText: (String) -> Unit, busy: Boolean, onSend: () -> Unit, onStop: () -> Unit, waiting: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         OutlinedTextField(
-            text, onText, modifier = Modifier.weight(1f), maxLines = 5, shape = RoundedCornerShape(20.dp),
-            placeholder = { Text(stringResource(R.string.chat_placeholder), maxLines = 1) },
+            text, onText, modifier = Modifier.weight(1f), maxLines = 5, shape = RoundedCornerShape(20.dp), enabled = !waiting,
+            placeholder = {
+                Text(stringResource(if (waiting) R.string.chat_pending_placeholder else R.string.chat_placeholder), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (!busy) onSend() }),
         )
         FilledIconButton(
             onClick = { if (busy) onStop() else onSend() },
-            enabled = busy || text.isNotBlank(),
+            enabled = busy || (text.isNotBlank() && !waiting),
             modifier = Modifier.padding(bottom = 4.dp).size(48.dp),
         ) {
             if (busy) Icon(Icons.Filled.Stop, stringResource(R.string.chat_stop))

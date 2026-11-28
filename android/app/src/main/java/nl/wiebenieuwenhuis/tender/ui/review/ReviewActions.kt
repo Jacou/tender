@@ -1,5 +1,7 @@
 package nl.wiebenieuwenhuis.tender.ui.review
 
+import nl.wiebenieuwenhuis.tender.api.requestReviewDescription
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -229,6 +232,31 @@ class ReviewActions(private val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * GenAI can describe this item on request, as in Frigate's review actions (Frigate 0.19):
+     * admins, a finished item, GenAI review descriptions on for its camera, and a provider for them.
+     */
+    fun canDescribe(entry: ReviewEntry): Boolean {
+        val c = AppModel.connection(entry.serverId) ?: return false
+        if (!c.isAdmin || !c.describesReviewsOnRequest || entry.item.endTime == null) return false
+        return c.camera(entry.item.camera)?.describesReviews == true
+    }
+
+    /** Asks for a description; the control (a menu) is gone, so the pill shows the wait. */
+    fun describe(entry: ReviewEntry) {
+        val client = client(entry.serverId) ?: return
+        scope.launch {
+            state = ClipState.Working(L(R.string.review_requesting_description))
+            try {
+                client.requestReviewDescription(entry.item.id)
+                finish(ClipState.Done(L(R.string.review_description_requested)))
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                finish(ClipState.Failed(L(R.string.review_description_failed, e.message ?: e.toString())))
+            }
+        }
+    }
+
     /** Deletes after the confirmation; the item stays (with a spinner) until Frigate confirms. */
     private fun delete(entry: ReviewEntry) {
         val conn = AppModel.connection(entry.serverId) ?: return
@@ -286,6 +314,14 @@ fun ReviewItemMenuItems(entry: ReviewEntry, actions: ReviewActions, onDismiss: (
         onClick = { onDismiss(); actions.share(req) },
         enabled = !actions.isWorking,
     )
+    if (actions.canDescribe(entry)) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.review_generate_description)) },
+            leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null) },
+            onClick = { onDismiss(); actions.describe(entry) },
+            enabled = !actions.isWorking,
+        )
+    }
     // Frigate lets only admins delete review items.
     if (isAdmin) {
         HorizontalDivider()
@@ -348,7 +384,7 @@ private fun ClipPill(actions: ReviewActions, modifier: Modifier = Modifier) {
                 }
                 is ClipState.Done -> {
                     Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp))
-                    Text(s.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                    Text(s.text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
                 }
                 is ClipState.Failed -> {
                     Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(18.dp))

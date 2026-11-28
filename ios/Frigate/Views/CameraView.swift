@@ -370,8 +370,9 @@ struct CameraView: View {
             .padding(10)
             }
         }
-        // Phone: picture in picture on the video itself (the row under it is full).
-        .overlay(alignment: .topTrailing) {
+        // Phone: picture in picture on the video itself (the row under it is full), bottom right:
+        // the stream picker has the top right, like the quality picker in playback.
+        .overlay(alignment: .bottomTrailing) {
             if !isWide && cameraOn && (player.pipSupported || player.pipActive) {
                 Button { player.togglePiP?() } label: {
                     Image(systemName: "pip.enter").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
@@ -384,7 +385,7 @@ struct CameraView: View {
                 .accessibilityLabel("Picture in picture")
             }
         }
-        .overlay(alignment: .bottomTrailing) { if cameraOn { streamChip.padding(8) } }
+        .overlay(alignment: .topTrailing) { if cameraOn { streamChip.padding(8) } }
 
     }
 
@@ -440,7 +441,8 @@ struct CameraView: View {
                     .padding()
                 } else if connectingShown {
                     // Small, so the refreshing picture underneath stays in view: at the bottom on
-                    // the phone; top right on wide screens, where the controls take the bottom.
+                    // the phone; top centre on wide screens, where the controls take the bottom
+                    // and the stream picker the top right.
                     HStack(spacing: 6) {
                         ProgressView().tint(.white).controlSize(.mini)
                         Text(player.statusText).font(.system(size: 12, weight: .semibold))
@@ -448,7 +450,7 @@ struct CameraView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8).frame(height: VideoChip.height)
                     .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isWide ? .topTrailing : .bottom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isWide ? .top : .bottom)
                     .padding(isWide ? 10 : 0)
                     .padding(.bottom, isWide ? 0 : 10)
                     .allowsHitTesting(false)

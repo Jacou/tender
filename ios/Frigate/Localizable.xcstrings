@@ -4,6 +4,16 @@
     "": {
       "shouldTranslate": false
     },
+    "%@ %@ kHz": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@ kHz"
+          }
+        }
+      }
+    },
     "%@ (external)": {
       "localizations": {
         "nl": {
@@ -160,6 +170,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ is offline"
+          }
+        }
+      }
+    },
+    "%@ kHz audio": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kHz audio"
           }
         }
       }
@@ -750,6 +770,16 @@
         }
       }
     },
+    "%lld notices": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld systeemmeldingen"
+          }
+        }
+      }
+    },
     "%lld objects": {
       "localizations": {
         "nl": {
@@ -863,6 +893,16 @@
         }
       }
     },
+    "/dev/shm allocation (%@ MB) should be increased to at least %@ MB": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De /dev/shm-ruimte (%1$@ MB) moet worden vergroot tot minstens %2$@ MB"
+          }
+        }
+      }
+    },
     "0 seconds: only on motion.": {
       "localizations": {
         "nl": {
@@ -945,6 +985,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 nieuw beeld sinds de laatste training"
+          }
+        }
+      }
+    },
+    "1 notice": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 systeemmelding"
           }
         }
       }
@@ -1045,6 +1095,16 @@
         }
       }
     },
+    "A GenAI description has been requested for this review item.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er is een AI-beschrijving aangevraagd voor dit item."
+          }
+        }
+      }
+    },
     "A profile changes several cameras at once, for instance the indoor cameras off while you are home.": {
       "localizations": {
         "nl": {
@@ -1081,6 +1141,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Een tegel speelt live video zolang de camera beweging of een object ziet, en anders een foto."
+          }
+        }
+      }
+    },
+    "Acknowledge": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gezien"
+          }
+        }
+      }
+    },
+    "Acknowledged %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gezien %@"
           }
         }
       }
@@ -1475,6 +1555,46 @@
         }
       }
     },
+    "Approve": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goedkeuren"
+          }
+        }
+      }
+    },
+    "Approve %@?": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ goedkeuren?"
+          }
+        }
+      }
+    },
+    "Approve or reject the pending action to continue": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keur de actie goed of weiger hem om verder te gaan"
+          }
+        }
+      }
+    },
+    "Approved": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goedgekeurd"
+          }
+        }
+      }
+    },
     "Around a detection": {
       "localizations": {
         "nl": {
@@ -1601,6 +1721,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audiodetectie"
+          }
+        }
+      }
+    },
+    "Auto": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
           }
         }
       }
@@ -2105,6 +2235,16 @@
         }
       }
     },
+    "Consider sharing anonymous usage statistics to help the developers improve Frigate": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overweeg anonieme gebruiksstatistieken te delen om de makers te helpen Frigate te verbeteren"
+          }
+        }
+      }
+    },
     "Could not load objects": {
       "localizations": {
         "nl": {
@@ -2475,6 +2615,26 @@
         }
       }
     },
+    "Detection CPU usage is high (%@%% average)": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het CPU-gebruik van detectie is hoog (gemiddeld %@%%)"
+          }
+        }
+      }
+    },
+    "Detection could not keep up and skipped %@%% of frames for over a minute": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detectie kon het niet bijhouden en sloeg langer dan een minuut %@%% van de beelden over"
+          }
+        }
+      }
+    },
     "Detection off": {
       "localizations": {
         "nl": {
@@ -2555,6 +2715,16 @@
         }
       }
     },
+    "Detector %@ was restarted after it stopped responding": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detector %@ is herstart omdat hij niet meer reageerde"
+          }
+        }
+      }
+    },
     "Display": {
       "localizations": {
         "nl": {
@@ -2581,6 +2751,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download"
+          }
+        }
+      }
+    },
+    "Downloading %@ for %@ failed: %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloaden van %1$@ voor %2$@ is mislukt: %3$@"
           }
         }
       }
@@ -2845,6 +3025,26 @@
         }
       }
     },
+    "Exports only the lower quality sub stream. Time ranges where the sub stream is not available will be missing.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporteert alleen de substream met lagere kwaliteit. Periodes waarin de substream niet beschikbaar is ontbreken in de export."
+          }
+        }
+      }
+    },
+    "Exports only the original quality main stream. Time ranges where the main stream is not available will be missing.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporteert alleen de hoofdstream in de oorspronkelijke kwaliteit. Periodes waarin de hoofdstream niet beschikbaar is ontbreken in de export."
+          }
+        }
+      }
+    },
     "Export…": {
       "localizations": {
         "nl": {
@@ -2875,6 +3075,16 @@
         }
       }
     },
+    "FFmpeg CPU usage is high (%@%% average)": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het CPU-gebruik van FFmpeg is hoog (gemiddeld %@%%)"
+          }
+        }
+      }
+    },
     "FOUND ON YOUR NETWORK": {
       "localizations": {
         "nl": {
@@ -2901,6 +3111,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gezichten"
+          }
+        }
+      }
+    },
+    "Failed login attempt for %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mislukte inlogpoging voor %@"
+          }
+        }
+      }
+    },
+    "Failed login attempts for %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mislukte inlogpogingen voor %@"
+          }
+        }
+      }
+    },
+    "Failed to request description: %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beschrijving aanvragen mislukt: %@"
           }
         }
       }
@@ -3011,6 +3251,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beelden per seconde"
+          }
+        }
+      }
+    },
+    "Frigate %@ is available": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate %@ is beschikbaar"
           }
         }
       }
@@ -3205,6 +3455,16 @@
         }
       }
     },
+    "Frigate sends this report once a day while sharing is on. It never includes camera names, zones, labels, or addresses.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate stuurt dit rapport één keer per dag zolang delen aan staat. Er staan nooit cameranamen, zones, labels of adressen in."
+          }
+        }
+      }
+    },
     "Frigate starts the camera at once; no restart needed. The camera's password is kept in Frigate's config, as with Frigate's own wizard.": {
       "localizations": {
         "nl": {
@@ -3315,6 +3575,26 @@
         }
       }
     },
+    "Generate again": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw genereren"
+          }
+        }
+      }
+    },
+    "Generate description": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genereer beschrijving"
+          }
+        }
+      }
+    },
     "Get Frigate state": {
       "localizations": {
         "nl": {
@@ -3421,6 +3701,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verborgen"
+          }
+        }
+      }
+    },
+    "Hidden (%lld)": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verborgen (%lld)"
+          }
+        }
+      }
+    },
+    "Hide hidden": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verberg verborgen"
           }
         }
       }
@@ -3608,6 +3908,16 @@
         }
       }
     },
+    "Last occurred %@ · %lld times since %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatst %1$@ · %2$lld keer sinds %3$@"
+          }
+        }
+      }
+    },
     "License plate recognition": {
       "localizations": {
         "nl": {
@@ -3774,6 +4084,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kijkt naar een stuk van een camerabeeld en vertelt de staat, zoals open of dicht."
+          }
+        }
+      }
+    },
+    "Low": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laag"
           }
         }
       }
@@ -4064,6 +4384,32 @@
         }
       }
     },
+    "Mute notice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negeren"
+          }
+        }
+      }
+    },
+    "Muted %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genegeerd %@"
+          }
+        }
+      }
+    },
     "Name": {
       "localizations": {
         "nl": {
@@ -4290,6 +4636,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Geen antwoord via ONVIF: %@ Controleer adres, poort en inlog, of probeer Merk of adres."
+          }
+        }
+      }
+    },
+    "No audio": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen audio"
           }
         }
       }
@@ -4634,6 +4990,26 @@
         }
       }
     },
+    "Notices": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeemmeldingen"
+          }
+        }
+      }
+    },
+    "Notices · %lld": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeemmeldingen · %lld"
+          }
+        }
+      }
+    },
     "Notifications": {
       "localizations": {
         "nl": {
@@ -4746,6 +5122,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Objecten die nergens bij passen gaan naar Geen, dat Frigate zelf toevoegt."
+          }
+        }
+      }
+    },
+    "Occurred %@": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebeurd %@"
           }
         }
       }
@@ -5030,6 +5416,26 @@
         }
       }
     },
+    "Original": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Origineel"
+          }
+        }
+      }
+    },
+    "Original, low quality on a slow connection": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Origineel, lage kwaliteit bij een trage verbinding"
+          }
+        }
+      }
+    },
     "Other": {
       "localizations": {
         "nl": {
@@ -5086,6 +5492,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "KENTEKEN"
+          }
+        }
+      }
+    },
+    "Playing low quality (limited bandwidth)": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afspelen in lage kwaliteit (beperkte bandbreedte)"
           }
         }
       }
@@ -5443,6 +5859,16 @@
         }
       }
     },
+    "Preview the report": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bekijk het rapport"
+          }
+        }
+      }
+    },
     "Previous month": {
       "localizations": {
         "nl": {
@@ -5706,6 +6132,26 @@
         }
       }
     },
+    "Reject": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weigeren"
+          }
+        }
+      }
+    },
+    "Rejected": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geweigerd"
+          }
+        }
+      }
+    },
     "Reload stream": {
       "localizations": {
         "nl": {
@@ -5872,6 +6318,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volgorde van servers"
+          }
+        }
+      }
+    },
+    "Requesting a description…": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beschrijving aanvragen…"
           }
         }
       }
@@ -6386,6 +6842,16 @@
         }
       }
     },
+    "Send one anonymous usage report a day to help the Frigate maintainers decide what to support. Nothing is sent until this is on.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuur één anoniem gebruiksrapport per dag om de makers van Frigate te helpen kiezen wat ze ondersteunen. Er wordt niets verstuurd zolang dit uit staat."
+          }
+        }
+      }
+    },
     "Sensitivity": {
       "localizations": {
         "nl": {
@@ -6546,6 +7012,16 @@
         }
       }
     },
+    "Share anonymous analytics": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deel anonieme statistieken"
+          }
+        }
+      }
+    },
     "Share clip": {
       "localizations": {
         "nl": {
@@ -6592,6 +7068,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toon"
+          }
+        }
+      }
+    },
+    "Show again": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weer tonen"
           }
         }
       }
@@ -7046,6 +7532,16 @@
         }
       }
     },
+    "Telemetry": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telemetrie"
+          }
+        }
+      }
+    },
     "Tender for Frigate · connects directly to your Frigate NVR servers. Not affiliated with the Frigate project.": {
       "localizations": {
         "nl": {
@@ -7436,6 +7932,16 @@
         }
       }
     },
+    "This action changes something in Frigate. Review the details before approving.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze actie verandert iets in Frigate. Controleer de details voordat je goedkeurt."
+          }
+        }
+      }
+    },
     "This address did not respond like a Frigate server.": {
       "localizations": {
         "nl": {
@@ -7686,6 +8192,16 @@
         }
       }
     },
+    "Tracked object processing could not keep up, so camera frames were dropped. Check CPU utilization, and whether CPU limits or pinning on the container or VM are leaving Frigate too little CPU": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De verwerking van gevolgde objecten kon het niet bijhouden, waardoor camerabeelden zijn weggevallen. Controleer het CPU-gebruik en of CPU-limieten of pinning op de container of VM Frigate te weinig CPU geven"
+          }
+        }
+      }
+    },
     "Tracked objects appear when a server is reachable.": {
       "localizations": {
         "nl": {
@@ -7806,6 +8322,16 @@
         }
       }
     },
+    "Unable to build the preview": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kan het voorbeeld niet maken"
+          }
+        }
+      }
+    },
     "Undo": {
       "localizations": {
         "nl": {
@@ -7912,6 +8438,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gebruikers"
+          }
+        }
+      }
+    },
+    "Uses the main stream and falls back to the lower quality sub stream where main is not available.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruikt de hoofdstream en schakelt over naar de substream met lagere kwaliteit als de hoofdstream niet beschikbaar is."
           }
         }
       }
@@ -8055,6 +8591,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Je bent ingelogd als kijker: je ziet de instellingen, maar alleen een beheerder kan ze wijzigen."
+          }
+        }
+      }
+    },
+    "Your Frigate installation is healthy": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je Frigate-installatie is gezond"
           }
         }
       }

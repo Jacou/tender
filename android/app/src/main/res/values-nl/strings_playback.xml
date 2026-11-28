@@ -122,4 +122,17 @@
     <string name="playback_new_case">Nieuwe zaak</string>
     <string name="playback_case_name">Naam van de zaak</string>
     <string name="playback_case_footer">Zaken bundelen exports, zoals in Exports van Frigate.</string>
+    <string name="quality_auto">Auto</string>
+    <string name="quality_original">Origineel</string>
+    <string name="quality_low">Laag</string>
+    <string name="playback_quality">Kwaliteit</string>
+    <string name="playback_quality_auto_detail">Origineel, lage kwaliteit bij een trage verbinding</string>
+    <string name="playback_low_quality_note">Afspelen in lage kwaliteit (beperkte bandbreedte)</string>
+    <string name="playback_no_audio">Geen audio</string>
+    <string name="playback_audio">Audio</string>
+    <string name="playback_audio_codec_rate">%1$s %2$s kHz</string>
+    <string name="playback_audio_rate">%1$s kHz audio</string>
+    <string name="playback_export_quality_auto">Gebruikt de hoofdstream en schakelt over naar de substream met lagere kwaliteit als de hoofdstream niet beschikbaar is.</string>
+    <string name="playback_export_quality_main">Exporteert alleen de hoofdstream in de oorspronkelijke kwaliteit. Periodes waarin de hoofdstream niet beschikbaar is ontbreken in de export.</string>
+    <string name="playback_export_quality_sub">Exporteert alleen de substream met lagere kwaliteit. Periodes waarin de substream niet beschikbaar is ontbreken in de export.</string>
 </resources>

@@ -2,6 +2,7 @@ package nl.wiebenieuwenhuis.tender.ui.chat
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -26,6 +27,7 @@ import nl.wiebenieuwenhuis.tender.api.L
 import nl.wiebenieuwenhuis.tender.api.arr
 import nl.wiebenieuwenhuis.tender.api.get
 import nl.wiebenieuwenhuis.tender.api.jsonOf
+import nl.wiebenieuwenhuis.tender.api.obj
 import nl.wiebenieuwenhuis.tender.api.str
 import nl.wiebenieuwenhuis.tender.app.AppModel
 
@@ -42,6 +44,13 @@ data class ChatLine(val id: Int, val kind: Kind, val text: String) {
  */
 class ChatSession {
     val chain = mutableStateListOf<JsonElement>()
+    /** A tool that changes something in Frigate, waiting for the user's yes or no (Frigate 0.19). */
+    data class PendingCall(val id: String, val name: String, val arguments: List<Pair<String, String>>)
+    var pending by mutableStateOf<List<PendingCall>>(emptyList()); private set
+    /** Answers given so far to `pending`, by call id: true is approved. */
+    val decisions = mutableStateMapOf<String, Boolean>()
+    /** Every answer given in this conversation, to label the tools line. */
+    private val resolved = mutableStateMapOf<String, Boolean>()
     /** Answer text arriving while Frigate streams. */
     var streaming by mutableStateOf(""); private set
     var busy by mutableStateOf(false); private set
@@ -60,8 +69,16 @@ class ChatSession {
                     // Frigate adds camera frames for the model as user messages without text; skip those.
                     "user" -> if (content.isNotBlank()) out.add(ChatLine(i * 1000, ChatLine.Kind.User, content))
                     "assistant" -> {
-                        val names = msg["tool_calls"].arr()?.mapNotNull { it["function"]["name"].str() } ?: emptyList()
-                        if (names.isNotEmpty()) {
+                        val calls = msg["tool_calls"].arr() ?: emptyList()
+                        val names = calls.mapNotNull { it["function"]["name"].str() }
+                        val ids = calls.mapNotNull { it["id"].str() }
+                        // Waiting for approval: the card shows these, not the tools line.
+                        if (ids.any { id -> pending.any { it.id == id } }) return@forEachIndexed
+                        val answer = ids.firstOrNull()?.let { resolved[it] }
+                        if (names.isNotEmpty() && answer != null) {
+                            out.add(ChatLine(i * 1000, ChatLine.Kind.Tools, names.joinToString(", ") { toolName(it) } + " · " +
+                                L(if (answer) R.string.chat_approved else R.string.chat_rejected)))
+                        } else if (names.isNotEmpty()) {
                             // "Get live context ×7" instead of the same name seven times.
                             val counts = names.groupingBy { it }.eachCount()
                             val text = names.distinct().joinToString(", ") { n ->
@@ -81,18 +98,41 @@ class ChatSession {
         val question = text.trim()
         if (question.isEmpty() || busy) return
         chain.add(jsonOf(mapOf("role" to "user", "content" to question)))
+        run(client, null)
+    }
+
+    /** Answers one pending tool call; once all have an answer, the conversation goes on. */
+    fun decide(id: String, approve: Boolean, client: FrigateClient) {
+        if (pending.none { it.id == id }) return
+        decisions[id] = approve
+        if (!pending.all { decisions[it.id] != null }) return
+        val answers = decisions.mapValues { if (it.value) "approve" else "reject" }
+        resolved.putAll(decisions)
+        pending = emptyList()
+        decisions.clear()
+        run(client, answers)
+    }
+
+    private fun run(client: FrigateClient, answers: Map<String, String>?) {
         val messages = chain.toList()
         busy = true
         error = null
         streaming = ""
         job = AppModel.scope.launch {
             try {
-                client.chat(messages).collect { event ->
+                client.chat(messages, answers).collect { event ->
                     when (event["type"].str()) {
                         "content" -> streaming += event["delta"].str() ?: ""
                         "messages" -> event["messages"].arr()?.let { list ->
                             chain.clear(); chain.addAll(list); streaming = ""
                         }
+                        "approval_required" -> pending = event["tool_calls"].arr()?.mapNotNull { call ->
+                            val id = call["id"].str() ?: return@mapNotNull null
+                            val name = call["name"].str() ?: return@mapNotNull null
+                            val args = call["arguments"].obj()?.entries?.sortedBy { it.key }
+                                ?.map { (k, v) -> k to (v.str() ?: v.toString()) } ?: emptyList()
+                            PendingCall(id, name, args)
+                        } ?: emptyList()
                         "error" -> error = event["error"].str() ?: L(R.string.chat_something_wrong)
                     }
                 }
@@ -115,6 +155,9 @@ class ChatSession {
     fun reset() {
         job?.cancel()
         chain.clear()
+        pending = emptyList()
+        decisions.clear()
+        resolved.clear()
         streaming = ""
         error = null
         busy = false

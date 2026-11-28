@@ -83,10 +83,11 @@ final class ClipExporter {
 extension ClipExporter {
     /// Has Frigate export the span on the server, where it stays (Frigate's Exports page, and
     /// the Exports row in Explore).
-    func saveToFrigate(client: FrigateClient, camera: String, start: Double, end: Double, name: String, caseID: String? = nil) async {
+    func saveToFrigate(client: FrigateClient, camera: String, start: Double, end: Double, name: String, caseID: String? = nil,
+                       stream: String? = nil) async {
         state = .working(L("Saving to Frigate…"))
         do {
-            try await client.startExport(camera: camera, start: start, end: end, name: name, caseID: caseID)
+            try await client.startExport(camera: camera, start: start, end: end, name: name, caseID: caseID, stream: stream)
             state = .done(L("Saved to Frigate's exports"))
         } catch {
             state = .failed(error.localizedDescription)
@@ -96,10 +97,11 @@ extension ClipExporter {
     }
 
     /// Several cameras' exports at once, in one case (Frigate 0.18 and later).
-    func saveToFrigate(client: FrigateClient, items: [FrigateClient.ExportItem], caseID: String?, newCaseName: String?) async {
+    func saveToFrigate(client: FrigateClient, items: [FrigateClient.ExportItem], caseID: String?, newCaseName: String?,
+                       stream: String? = nil) async {
         state = .working(L("Saving to Frigate…"))
         do {
-            let queued = try await client.startExports(items, caseID: caseID, newCaseName: newCaseName)
+            let queued = try await client.startExports(items, caseID: caseID, newCaseName: newCaseName, stream: stream)
             state = .done(queued == items.count ? L("Saved to Frigate's exports")
                                                 : L("\(queued) of \(items.count) saved; the others have no recordings"))
         } catch {

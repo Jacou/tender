@@ -106,6 +106,8 @@ struct SaveToFrigateSheet: View {
     @State private var touched = false
     @State private var activity: [String: CameraActivity] = [:]
     @State private var loadingActivity = false
+    /// Which stream to export, for cameras that record their sub stream (Frigate 0.19).
+    @State private var quality = RecordingQuality.auto
 
     struct CameraActivity { var objects = 0; var spans: [(Double, Double)] = [] }
 
@@ -126,6 +128,19 @@ struct SaveToFrigateSheet: View {
     private var spanValid: Bool { end.timeIntervalSince(start) >= 1 }
     private var chosenCameras: [CameraConfig] {
         multi ? request.cameras.filter { selected.contains($0.name) } : []
+    }
+    /// Every camera being exported records its sub stream, so the quality can be chosen,
+    /// as in Frigate's Export dialog.
+    private var offersQuality: Bool {
+        let cams = multi ? chosenCameras : request.cameras.filter { $0.name == request.camera }
+        return !cams.isEmpty && cams.allSatisfy(\.recordsSubStream)
+    }
+    private var qualityText: String {
+        switch quality {
+        case .auto: return L("Uses the main stream and falls back to the lower quality sub stream where main is not available.")
+        case .main: return L("Exports only the original quality main stream. Time ranges where the main stream is not available will be missing.")
+        case .sub: return L("Exports only the lower quality sub stream. Time ranges where the sub stream is not available will be missing.")
+        }
     }
 
     var body: some View {
@@ -154,6 +169,14 @@ struct SaveToFrigateSheet: View {
                     }
                 }
                 if multi { cameraSection }
+                if offersQuality {
+                    Section {
+                        PickerRow(title: L("Quality"), options: RecordingQuality.allCases, selection: quality,
+                                  label: \.title, set: { quality = $0 })
+                    } footer: {
+                        Text(qualityText)
+                    }
+                }
                 Section {
                     TextField(multi ? L("Optional base name") : L("Name"), text: $name)
                 } header: {
@@ -318,6 +341,7 @@ struct SaveToFrigateSheet: View {
         let choice = choice
         let caseName = newCase.trimmingCharacters(in: .whitespaces)
         let exporter = exporter
+        let stream = offersQuality ? quality.rawValue : nil
         let s = adjustable ? start.timeIntervalSince1970 : r.start
         let e = adjustable ? min(end.timeIntervalSince1970, Date().timeIntervalSince1970) : r.end
         let items: [FrigateClient.ExportItem]? = multi ? chosenCameras.map { cam in
@@ -331,7 +355,7 @@ struct SaveToFrigateSheet: View {
             if let items {
                 await exporter.saveToFrigate(client: r.client, items: items,
                                              caseID: choice == Self.newID ? nil : choice,
-                                             newCaseName: choice == Self.newID ? caseName : nil)
+                                             newCaseName: choice == Self.newID ? caseName : nil, stream: stream)
                 return
             }
             var caseID = choice
@@ -345,7 +369,7 @@ struct SaveToFrigateSheet: View {
                     return
                 }
             }
-            await exporter.saveToFrigate(client: r.client, camera: r.camera, start: s, end: e, name: trimmed, caseID: caseID)
+            await exporter.saveToFrigate(client: r.client, camera: r.camera, start: s, end: e, name: trimmed, caseID: caseID, stream: stream)
         }
     }
 }

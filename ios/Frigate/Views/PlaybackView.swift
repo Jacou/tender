@@ -121,6 +121,14 @@ struct PlaybackView: View {
     @State private var chunkMap = RecordingMap()
     @State private var chunkStart: Double?
     @State private var segments: [RecordingSegment] = []
+    /// Per stream which recordings exist, for cameras that record their sub stream (Frigate 0.19).
+    @State private var coverage: RecordingCoverage?
+    /// The chosen quality; only for cameras that record their sub stream.
+    @State private var quality = RecordingQuality.current
+    /// Auto quality has dropped to the sub stream because playback kept stalling.
+    @State private var autoLow = false
+    /// The main stream's recordings, for marking where only low quality is left.
+    @State private var mainMap: RecordingMap?
     @State private var reviews: [ReviewItem] = []
     @State private var filter = ReviewFilter()
     @State private var motion: [MotionActivity] = []
@@ -157,6 +165,24 @@ struct PlaybackView: View {
     /// Frigate's detect.annotation_offset for this camera, in seconds.
     private var annotationOffset: Double { conn?.config?.cameras[camera]?.annotationOffset ?? 0 }
     private var client: FrigateClient? { conn?.client }
+    /// The camera records its sub stream too, so playback offers a quality choice (Frigate 0.19).
+    private var hasSubStream: Bool { conn?.config?.cameras[camera]?.recordsSubStream == true }
+    /// The stream the player asks for: nil plays main with gaps filled by sub.
+    private var playStream: String? {
+        guard hasSubStream else { return nil }
+        switch quality {
+        case .auto: return autoLow ? "sub" : nil
+        case .main: return "main"
+        case .sub: return "sub"
+        }
+    }
+    /// The segments the player plays, in order: the playlist skips what is not in them, so the
+    /// map from player time to wall time must be built from the same list.
+    private var playSegments: [RecordingSegment] {
+        guard hasSubStream, let timelines = coverage?.timelines else { return segments }
+        let key = playStream ?? "auto"
+        return (timelines[key] ?? segments).sorted { $0.startTime < $1.startTime }
+    }
     private var dayStart: Double { day.timeIntervalSince1970 }
     private var dayEnd: Double { min(Calendar.current.date(byAdding: .day, value: 1, to: day)!.timeIntervalSince1970, Date().timeIntervalSince1970) }
 
@@ -244,6 +270,7 @@ struct PlaybackView: View {
         }
         // Again once the server is connected: opened from a link at launch, it is not yet.
         .task(id: "\(camera)|\(day.timeIntervalSince1970)|\(client == nil)") { await load() }
+        .task { await watchStalls() }
         .onChange(of: player.wantsToPlay) { _, playing in
             guard !playing else { return }
             // Paused: bring the controls back so it is clear the video is not stuck. Wait a
@@ -385,7 +412,7 @@ struct PlaybackView: View {
             case .detail: detailList()
             case .timeline:
                 PlaybackTimeline(dayStart: dayStart, dayEnd: dayEnd, wallTime: wallTime, motion: motion, reviews: visibleReviews,
-                                 map: map, isFollowing: scrubTime == nil, annotationOffset: annotationOffset,
+                                 map: map, mainMap: mainMap, isFollowing: scrubTime == nil, annotationOffset: annotationOffset,
                                  onSelect: { play($0) },
                                  segments: segments,
                                  onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
@@ -644,11 +671,14 @@ struct PlaybackView: View {
                     ForEach(currentReview?.labels ?? [], id: \.self) { LabelIcon(label: $0, size: VideoChip.height) }
                 }
                 .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .bottomLeading) { lowQualityNote.padding(.horizontal, 10).offset(y: VideoChip.height + 6) }
             }
         }
         .overlay(alignment: .topTrailing) {
             if !map.isEmpty {
                 HStack(spacing: 8) {
+                    qualityMenu
                     saveMenu
                     FullscreenButton(isOn: false) { setFullscreen(true) }
                 }
@@ -667,6 +697,96 @@ struct PlaybackView: View {
             guard case .active = phase else { return }
             if !overlayVisible { withAnimation(.easeOut(duration: 0.25)) { overlayVisible = true } }
             keepOverlay()
+        }
+    }
+
+    // MARK: Quality
+
+    /// Auto, Original or Low, for cameras that record their sub stream (Frigate 0.19). Top
+    /// right on the video, as the stream picker in live view.
+    @ViewBuilder
+    private var qualityMenu: some View {
+        if hasSubStream {
+            let cov = coverage
+            Stable(key: [quality.rawValue, cov?.summary("main") ?? "", cov?.summary("sub") ?? ""]) {
+                Menu {
+                    Section("Quality") {
+                        ForEach(RecordingQuality.allCases, id: \.self) { q in
+                            // A title and a second line (codec and audio, as in Frigate's menu); the
+                            // checkmark as the item's image.
+                            Button { setQuality(q) } label: {
+                                Text(q.title)
+                                if let detail = q == .auto ? L("Original, low quality on a slow connection") : cov?.summary(q.rawValue) {
+                                    Text(detail)
+                                }
+                                if q == quality { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        QualityIcon()
+                        Text(quality.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
+                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9).frame(height: 36)
+                    .background(.black.opacity(0.6), in: Capsule())
+                }
+                .accessibilityLabel("Quality")
+            }
+            .stable()
+        }
+    }
+
+    /// Says why the picture is soft while Auto plays the sub stream.
+    @ViewBuilder
+    private var lowQualityNote: some View {
+        if hasSubStream && quality == .auto && autoLow {
+            Text("Playing low quality (limited bandwidth)")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.warning)
+                .padding(.horizontal, 7).frame(height: 20)
+                .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 5))
+                .lineLimit(1)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func setQuality(_ q: RecordingQuality) {
+        RecordingQuality.current = q
+        quality = q
+        autoLow = false
+        reloadAtPlayhead()
+    }
+
+    /// Plays the same moment again from the playlist that now applies (another quality).
+    private func reloadAtPlayhead() {
+        let t = wallTime
+        chunkStart = nil
+        chunkMap = RecordingMap()
+        map = RecordingMap(segments: playSegments, from: dayStart, to: dayEnd)
+        jump(toWall: snapToRecording(t, within: .infinity), autoplay: player.wantsToPlay)
+    }
+
+    /// Auto drops to the sub stream when playback keeps stalling, as Frigate's History does:
+    /// 6 seconds in one go, or 8 seconds in a minute.
+    private func watchStalls() async {
+        var stalledFor = 0.0
+        var recent: [Date] = []
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            guard hasSubStream, quality == .auto, !autoLow, coverage?.hasSub == true,
+                  !loading, scrubTime == nil, heldTime == nil, gapTime == nil,
+                  player.wantsToPlay, player.isBuffering else { stalledFor = 0; continue }
+            stalledFor += 1
+            recent.append(Date())
+            recent.removeAll { $0.timeIntervalSinceNow < -60 }
+            if stalledFor >= 6 || recent.count >= 8 {
+                autoLow = true
+                stalledFor = 0; recent = []
+                reloadAtPlayhead()
+            }
         }
     }
 
@@ -803,11 +923,16 @@ struct PlaybackView: View {
         async let revs = try? client.reviews(cameras: [camera], after: Date(timeIntervalSince1970: start),
                                              before: ScreenshotMode.before ?? Date(timeIntervalSince1970: end), limit: 500)
         async let mot = try? client.motionActivity(cameras: [camera], after: Date(timeIntervalSince1970: start), before: Date(timeIntervalSince1970: end), scale: 30)
-        let (s, r, m) = await (segs, revs, mot)
+        let subStream = hasSubStream
+        async let cov = subStream ? try? client.recordingCoverage(camera: camera, after: start, before: end) : nil
+        let (s, r, m, c) = await (segs, revs, mot, cov)
         reviews = (r ?? []).sorted { $0.startTime > $1.startTime }
         motion = (m ?? []).sorted { $0.startTime < $1.startTime }
         segments = (s ?? []).sorted { $0.startTime < $1.startTime }
-        map = RecordingMap(segments: segments, from: start, to: end)
+        coverage = c
+        autoLow = false
+        mainMap = c?.subOnly.isEmpty == false ? RecordingMap(segments: segments, from: start, to: end) : nil
+        map = RecordingMap(segments: playSegments, from: start, to: end)
         await preview.prepare(client: client, camera: camera, start: start, end: end)
         // Fill the calendar's cache now, so the day picker opens without waiting.
         Task { [camera] in _ = await DayAvailability.load([(client: client, cameras: [camera])]) }
@@ -835,7 +960,7 @@ struct PlaybackView: View {
     /// Recording segments that start within the hour, unclipped, so the VOD playlist
     /// begins exactly on a segment boundary and its timeline matches the map.
     private func chunk(at hour: Double) -> RecordingMap {
-        let inHour = segments.filter { $0.startTime >= hour && $0.startTime < hour + chunkLength }
+        let inHour = playSegments.filter { $0.startTime >= hour && $0.startTime < hour + chunkLength }
         return RecordingMap(segments: inHour, from: -.infinity, to: .infinity)
     }
 
@@ -933,7 +1058,7 @@ struct PlaybackView: View {
         }
         gapTime = nil
         // A segment belongs to the hour it starts in.
-        let segStart = segments.last(where: { $0.startTime <= target })?.startTime ?? target
+        let segStart = playSegments.last(where: { $0.startTime <= target })?.startTime ?? target
         var hour = dayStart + ((max(segStart, dayStart) - dayStart) / chunkLength).rounded(.down) * chunkLength
         if hour != chunkStart {
             var cm = chunk(at: hour)
@@ -944,7 +1069,7 @@ struct PlaybackView: View {
             guard let first = cm.spans.first, let last = cm.spans.last else { return }
             chunkStart = hour
             chunkMap = cm
-            player.load(client.vodURL(camera: camera, start: first.wallStart, end: last.wallEnd),
+            player.load(client.vodURL(camera: camera, start: first.wallStart, end: last.wallEnd, stream: playStream),
                         startAt: cm.playerTime(for: target), autoplay: autoplay)
             return
         }
@@ -964,6 +1089,9 @@ struct PlaybackTimeline: View {
     let motion: [MotionActivity]
     let reviews: [ReviewItem]
     let map: RecordingMap
+    /// The main stream's recordings when some of `map` is only low quality (Frigate 0.19's
+    /// sub stream): those rows get a grey line instead of a blue one.
+    var mainMap: RecordingMap? = nil
     let isFollowing: Bool
     /// Seconds from event times to the recording (the camera's annotation offset).
     var annotationOffset: Double = 0
@@ -1260,7 +1388,9 @@ struct PlaybackTimeline: View {
 
             // Blue line along the left edge where video was recorded, so gaps are visible.
             if map.hasRecording(from: rowStart, to: rowEnd) {
-                row.fill(Path(CGRect(x: gutter - 7, y: rowY, width: 3, height: rowHeight)), with: .color(Theme.accent.opacity(0.7)))
+                let lowOnly = mainMap.map { !$0.hasRecording(from: rowStart, to: rowEnd) } ?? false
+                row.fill(Path(CGRect(x: gutter - 7, y: rowY, width: 3, height: rowHeight)),
+                         with: .color(lowOnly ? Theme.textSecondary.opacity(0.45) : Theme.accent.opacity(0.7)))
             }
             // Bar width follows the motion in this row; events add their label color and a tint.
             let level = motionLevel(from: rowStart, to: rowEnd, segmentFactor: segmentFactor)
@@ -1416,6 +1546,7 @@ extension PlaybackView {
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(.black.opacity(0.55), in: Capsule())
                 ForEach(currentReview?.labels ?? [], id: \.self) { LabelIcon(label: $0, size: 26) }
+                qualityMenu.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
                 Button { showDatePicker = true; keepOverlay() } label: {
                     Image(systemName: "calendar").font(.system(size: 19)).foregroundStyle(Theme.text).frame(width: 44, height: 44)
                 }
@@ -1587,5 +1718,18 @@ struct VideoSpinner: View {
             .tint(.white)
             .frame(width: large ? 64 : 36, height: large ? 64 : 36)
             .background(.black.opacity(0.55), in: Circle())
+    }
+}
+
+
+/// "HQ" in a rounded frame: the mark Frigate's History uses for its quality choice
+/// (Material's high-quality icon); SF Symbols has no such symbol.
+struct QualityIcon: View {
+    var body: some View {
+        Text(verbatim: "HQ")
+            .font(.system(size: 8, weight: .heavy))
+            .padding(.horizontal, 2).padding(.vertical, 1)
+            .overlay(RoundedRectangle(cornerRadius: 2.5).stroke(lineWidth: 1.3))
+            .accessibilityHidden(true)
     }
 }

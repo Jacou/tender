@@ -16,4 +16,11 @@
     <string name="chat_send">Send</string>
     <string name="chat_used">Used %1$s</string>
     <string name="chat_something_wrong">Something went wrong</string>
+    <string name="chat_approve_title">Approve %1$s?</string>
+    <string name="chat_approve_message">This action changes something in Frigate. Review the details before approving.</string>
+    <string name="chat_approve">Approve</string>
+    <string name="chat_reject">Reject</string>
+    <string name="chat_approved">Approved</string>
+    <string name="chat_rejected">Rejected</string>
+    <string name="chat_pending_placeholder">Approve or reject the pending action to continue</string>
 </resources>

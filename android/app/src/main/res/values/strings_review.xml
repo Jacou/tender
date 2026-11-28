@@ -104,4 +104,9 @@
     <string name="review_lc_gone">%1$s left the frame</string>
     <string name="review_lc_heard">%1$s heard</string>
     <string name="review_lc_external">%1$s (external)</string>
+    <string name="review_generate_description">Generate description</string>
+    <string name="review_generate_again">Generate again</string>
+    <string name="review_requesting_description">Requesting a description…</string>
+    <string name="review_description_requested">A GenAI description has been requested for this review item.</string>
+    <string name="review_description_failed">Failed to request description: %1$s</string>
 </resources>

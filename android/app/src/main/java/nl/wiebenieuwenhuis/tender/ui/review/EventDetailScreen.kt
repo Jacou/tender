@@ -1,5 +1,8 @@
 package nl.wiebenieuwenhuis.tender.ui.review
 
+import nl.wiebenieuwenhuis.tender.api.requestReviewDescription
+import androidx.compose.material.icons.outlined.AutoAwesome
+
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -222,6 +226,10 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
     var noRecording by remember { mutableStateOf(false) }
     var videoStart by remember { mutableStateOf<Double?>(null) }
     var reviewing by remember { mutableStateOf(false) }
+    /** A GenAI description was requested and has not arrived yet. */
+    var describing by remember { mutableStateOf(false) }
+    /** The item as it is now, for the description that arrives after a wait. */
+    val latestItem by androidx.compose.runtime.rememberUpdatedState(item)
     var deleting by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -580,13 +588,50 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
         }
     }
 
+    /**
+     * Asks Frigate for a GenAI description, then waits for it to land in the item (up to two
+     * minutes); the button keeps its spinner meanwhile.
+     */
+    fun requestDescription() {
+        val c = client ?: return
+        scope.launch {
+            describing = true
+            try {
+                val before = item.metadata?.scene
+                try {
+                    c.requestReviewDescription(item.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    errorMessage = L(R.string.review_description_failed, e.message ?: e.toString())
+                    return@launch
+                }
+                repeat(40) {
+                    delay(3000)
+                    val fresh = runCatching { c.review(item.id) }.getOrNull()
+                    val scene = fresh?.metadata?.scene
+                    if (fresh != null && !scene.isNullOrEmpty() && scene != before) {
+                        val updated = latestItem.copy(metadata = fresh.metadata)
+                        ItemCache.put(updated)
+                        onItem(updated)
+                        return@launch
+                    }
+                }
+            } finally {
+                describing = false
+            }
+        }
+    }
+
+    // GenAI's summary of the review item, as Frigate's "AI Analysis"; on Frigate 0.19 admins can ask for one (again).
     @Composable
     fun Analysis() {
-        val ai = item.metadata ?: return
-        if (ai.trimmedTitle == null && ai.scene.isNullOrBlank()) return
+        val ai = item.metadata?.takeIf { it.trimmedTitle != null || !it.scene.isNullOrBlank() }
+        val canDescribe = conn.isAdmin && conn.describesReviewsOnRequest && item.endTime != null && camera?.describesReviews == true
+        if (ai == null && !canDescribe) return
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel(stringResource(R.string.review_ai_analysis))
-            Card {
+            if (ai != null) Card {
                 SelectionContainer {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         ai.trimmedTitle?.let { AnalysisField(stringResource(R.string.review_ai_title), it) }
@@ -594,6 +639,14 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
                         ai.confidence?.let { AnalysisField(stringResource(R.string.review_ai_score), Format.percent(it)) }
                         AnalysisField(stringResource(R.string.review_ai_concerns), concerns(ai))
                     }
+                }
+            }
+            if (canDescribe) {
+                OutlinedButton(onClick = { requestDescription() }, enabled = !describing,
+                    contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.height(36.dp)) {
+                    if (describing) Spinner(size = 16.dp) else Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(if (ai == null) R.string.review_generate_description else R.string.review_generate_again), maxLines = 1)
                 }
             }
         }

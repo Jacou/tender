@@ -102,4 +102,9 @@
     <string name="review_lc_gone">%1$s verdween uit beeld</string>
     <string name="review_lc_heard">%1$s gehoord</string>
     <string name="review_lc_external">%1$s (extern)</string>
+    <string name="review_generate_description">Genereer beschrijving</string>
+    <string name="review_generate_again">Opnieuw genereren</string>
+    <string name="review_requesting_description">Beschrijving aanvragen…</string>
+    <string name="review_description_requested">Er is een AI-beschrijving aangevraagd voor dit item.</string>
+    <string name="review_description_failed">Beschrijving aanvragen mislukt: %1$s</string>
 </resources>

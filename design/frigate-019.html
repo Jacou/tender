@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><title>Frigate 0.19</title>
+<style>
+:root{--bg:#0A0B0D;--card:#15171B;--border:#23272E;--control:#1A1D22;--cborder:#2A2E35;--text:#F2F4F7;--sec:#9AA3AF;--ter:#6B7480;--accent:#5B9BFF;--rec:#FF453A;--warn:#FF9F43;--ok:#30D158}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e9eaec;font:14px -apple-system,system-ui,sans-serif;color:var(--text);padding:28px}
+h2{color:#222;font-size:20px;margin:0 0 6px}
+p.note{color:#555;font-size:13px;margin:0 0 18px;max-width:1100px;line-height:1.5}
+.row{display:flex;gap:36px;align-items:flex-start;flex-wrap:wrap;margin-bottom:34px}
+.dev{background:var(--bg);border-radius:40px;border:10px solid #111;overflow:hidden;position:relative;width:340px;height:720px}
+.label{color:#333;font-weight:600;margin:10px 0 0 6px;font-size:13px;max-width:340px;line-height:1.4}
+.label span{display:block;font-weight:400;color:#666}
+.status{height:46px}
+.hdr{display:flex;align-items:center;padding:6px 14px 10px;gap:10px}
+.back{width:34px;height:34px;border-radius:17px;background:var(--control);border:1px solid var(--cborder);display:flex;align-items:center;justify-content:center;color:var(--text);font-size:18px}
+.htitle{flex:1;text-align:center;font-weight:600;font-size:16px}
+.htitle div{font-size:11px;color:var(--sec);font-weight:400;margin-top:2px}
+.big{font-size:26px;font-weight:700;padding:0 16px 10px}
+.sect{font-size:11px;letter-spacing:.06em;color:var(--sec);font-weight:600;padding:14px 18px 6px;text-transform:uppercase;display:flex;justify-content:space-between}
+.sect a{color:var(--accent);text-transform:none;letter-spacing:0;font-weight:500}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;margin:0 14px}
+.notice{padding:12px 12px 10px;border-bottom:1px solid var(--border)}
+.notice:last-child{border:none}
+.nrow{display:flex;gap:10px}
+.dot{width:22px;height:22px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#111}
+.e{background:var(--rec)}.w{background:var(--warn)}.i{background:var(--accent)}
+.ntext{font-size:13.5px;line-height:1.35}
+.nmeta{font-size:11.5px;color:var(--sec);margin-top:4px}
+.nbtns{display:flex;gap:8px;margin:9px 0 0 32px}
+.btn{height:30px;border-radius:15px;padding:0 13px;font-size:12.5px;font-weight:600;display:flex;align-items:center;background:var(--control);border:1px solid var(--cborder);color:var(--text)}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#06101F}
+.btn.r{color:var(--rec)}
+.scope{font-size:11px;color:var(--sec);font-weight:600;margin-bottom:2px}
+.inf{display:flex;justify-content:space-between;padding:11px 12px;border-bottom:1px solid var(--border);font-size:13.5px}
+.inf:last-child{border:none}.inf span{color:var(--sec)}
+.video{height:191px;position:relative;background:linear-gradient(140deg,#4f5964,#262b31 60%,#4a4034)}
+.vtop{position:absolute;left:12px;top:10px;font-size:12px;font-weight:600}
+.vctl{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:26px;align-items:center;font-weight:700}
+.qchip{position:absolute;right:10px;top:8px;height:28px;border-radius:14px;padding:0 11px;background:rgba(0,0,0,.6);font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px}
+.lowbadge{position:absolute;left:12px;bottom:46px;background:rgba(0,0,0,.65);border-radius:6px;font-size:11px;padding:3px 7px;color:var(--warn);font-weight:600}
+.menu{position:absolute;right:10px;top:40px;width:250px;background:rgba(40,42,48,.98);border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.55);z-index:3}
+.menu .t{font-size:11.5px;color:var(--sec);padding:9px 14px 5px}
+.mi{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-top:1px solid rgba(255,255,255,.08);font-size:14px}
+.mi div div{font-size:11px;color:var(--sec);margin-top:2px}
+.check{color:var(--accent);font-weight:700}
+.seg{display:flex;margin:12px 14px 0;background:var(--card);border-radius:10px;padding:3px;border:1px solid var(--border)}
+.seg div{flex:1;text-align:center;padding:7px 0;font-size:13px;border-radius:8px;color:var(--sec)}
+.seg .on{background:#2A2E35;color:var(--text);font-weight:600}
+.tl{margin:14px 14px 0;height:46px;border-radius:8px;background:var(--card);border:1px solid var(--border);position:relative;overflow:hidden}
+.tl .m{position:absolute;top:0;bottom:0;background:rgba(91,155,255,.35)}
+.tl .s{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(154,163,175,.25) 0 5px,transparent 5px 10px)}
+.tl .now{position:absolute;top:0;bottom:0;width:2px;background:var(--text);left:62%}
+.tlk{display:flex;gap:14px;font-size:11px;color:var(--sec);padding:6px 16px}
+.sw{width:42px;height:26px;border-radius:13px;background:var(--ok);position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:10px;background:#fff}
+.sw.off{background:#39393D}.sw.off::after{right:auto;left:3px}
+.field{display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--border);font-size:14px;gap:10px}
+.field:last-child{border:none}
+.field small{display:block;color:var(--sec);font-size:11.5px;margin-top:3px;line-height:1.35}
+.chev{color:var(--sec);font-size:13px}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:120px;background:#16181C;border-radius:22px 22px 0 0;padding:16px}
+.sheet h3{font-size:18px;margin:4px 0 14px}
+.desc{font-size:12px;color:var(--sec);line-height:1.4;padding:8px 2px 0}
+.bubble{margin:8px 14px;padding:10px 12px;border-radius:14px;font-size:13.5px;line-height:1.4}
+.me{background:var(--accent);color:#06101F;margin-left:70px}
+.ai{background:var(--card);border:1px solid var(--border);margin-right:40px}
+.appr{margin:10px 14px;border:1px solid var(--warn);border-radius:14px;padding:12px;background:#1d1912}
+.appr h3{font-size:14px;margin-bottom:4px}
+.appr p{font-size:12px;color:var(--sec);line-height:1.4}
+.args{font:11.5px ui-monospace,Menlo,monospace;background:#0f1013;border-radius:8px;padding:8px;margin:9px 0;color:#cfd5dd}
+.abtn{display:flex;gap:8px}
+.abtn .btn{flex:1;justify-content:center;height:34px;border-radius:10px}
+.input{position:absolute;left:14px;right:14px;bottom:24px;height:42px;border-radius:21px;background:var(--card);border:1px solid var(--border);color:var(--ter);font-size:13px;display:flex;align-items:center;padding:0 16px}
+.evcard{display:flex;gap:10px;padding:10px;margin:0 14px 8px;background:var(--card);border:1px solid var(--border);border-radius:12px}
+.th{width:96px;height:58px;border-radius:8px;background:linear-gradient(140deg,#56606b,#2b3138 60%,#4d4237);flex:none}
+.ctx{position:absolute;left:30px;right:30px;top:300px;background:rgba(40,42,48,.98);border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+.ctx div{padding:11px 14px;border-top:1px solid rgba(255,255,255,.08);font-size:14px;display:flex;justify-content:space-between}
+.ctx div:first-child{border:none}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.ai-desc{margin:10px 14px;padding:11px 12px;background:var(--card);border:1px solid var(--border);border-radius:12px;font-size:13px;line-height:1.45}
+.ai-desc b{display:block;font-size:11px;color:var(--sec);letter-spacing:.05em;margin-bottom:5px}
+</style></head><body>
+
+<h2>Frigate 0.19 in Tender</h2>
+<p class="note">Voorstel voor de nieuwe functies van Frigate 0.19. Alles verschijnt alleen als de server het heeft (0.18 ziet niets nieuws) en, net als in Frigate, alleen voor beheerders waar Frigate dat ook doet. Teksten volgen Frigate. Op iPad en Mac komen dezelfde onderdelen op dezelfde plek in de bestaande indeling (kwaliteit in de balk boven de video, meldingen bovenaan Systeemstatus).</p>
+
+<h2>1 · Terugkijken: kwaliteit (substream-opname)</h2>
+<p class="note">Alleen bij camera's met <code>record_sub</code>. Een knop rechtsboven in de video. Bij Live gaat de streamkeuze ook naar rechtsboven en Beeld-in-beeld naar linksonder. <b>Automatisch</b> speelt het origineel en vult gaten met de substream; hapert het afspelen of is de verbinding te traag, dan schakelt hij naar Laag en zegt dat in beeld. Op de tijdlijn zijn stukken met alleen lage kwaliteit gestreept. De keuze geldt voor alle camera's, zoals in Frigate.</p>
+<div class="row">
+ <div>
+  <div class="dev">
+   <div class="status"></div>
+   <div class="hdr"><div class="back">‹</div><div class="htitle">Carport<div>Dev 0.19</div></div><div class="back">▦</div></div>
+   <div class="video"><div class="vtop">Vandaag · 19:41:12</div><div class="qchip">≋ Auto ⌄</div>
+     <div class="menu"><div class="t">Kwaliteit</div>
+      <div class="mi"><div>Automatisch<div>Origineel, Laag bij weinig bandbreedte</div></div><span class="check">✓</span></div>
+      <div class="mi"><div>Origineel<div>H.265 · geen audio</div></div></div>
+      <div class="mi"><div>Laag<div>H.264 · AAC 16 kHz</div></div></div>
+     </div>
+     <div class="vctl"><span>⟲10</span><span>❚❚</span><span>10⟳</span><span>1x</span></div></div>
+   <div class="seg"><div class="on">Gebeurtenissen</div><div>Tijdlijn</div><div>Detail</div></div>
+  </div>
+  <div class="label">Kwaliteit kiezen<span>Ondertitel per keuze uit Frigate's stream-informatie (codec, audio).</span></div>
+ </div>
+ <div>
+  <div class="dev">
+   <div class="status"></div>
+   <div class="hdr"><div class="back">‹</div><div class="htitle">Carport<div>Dev 0.19</div></div><div class="back">▦</div></div>
+   <div class="video"><div class="vtop">Gisteren · 03:12:40</div><div class="qchip">≋ Auto ⌄</div>
+     <div class="lowbadge">Afspelen in lage kwaliteit (beperkte bandbreedte)</div>
+     <div class="vctl"><span>⟲10</span><span>❚❚</span><span>10⟳</span><span>1x</span></div></div>
+   <div class="seg"><div>Gebeurtenissen</div><div class="on">Tijdlijn</div><div>Detail</div></div>
+   <div class="tl"><div class="m" style="left:0;width:38%"></div><div class="s" style="left:38%;width:62%"></div><div class="now"></div></div>
+   <div class="tlk"><span>■ Origineel</span><span>▨ Alleen lage kwaliteit</span></div>
+  </div>
+  <div class="label">Automatisch is teruggeschakeld<span>Melding onder in beeld zolang Laag speelt; op de tijdlijn gestreept waar het origineel al weg is.</span></div>
+ </div>
+ <div>
+  <div class="dev">
+   <div class="status"></div>
+   <div class="sheet"><h3>Exporteren</h3>
+    <div class="card" style="margin:0">
+     <div class="field">Begin<span class="chev">19:30</span></div>
+     <div class="field">Einde<span class="chev">19:40</span></div>
+     <div class="field">Kwaliteit<span class="chev">Automatisch ⌃⌄</span></div>
+    </div>
+    <div class="desc">Gebruikt de hoofdstream en schakelt over naar de substream met lagere kwaliteit als de hoofdstream niet beschikbaar is.</div>
+    <div class="btn p" style="justify-content:center;height:44px;border-radius:12px;margin-top:18px">Exporteren</div>
+   </div>
+  </div>
+  <div class="label">Export: kwaliteit<span>Rij met keuzemenu, uitleg eronder verandert mee (Frigate's teksten).</span></div>
+ </div>
+</div>
+
+<h2>2 · Systeemstatus: meldingen (Health)</h2>
+<p class="note">Frigate 0.19 verzamelt problemen die eerder alleen in de logs stonden. Bovenaan Systeemstatus, alleen voor beheerders. Fouten eerst. <b>Gezien</b> verbergt een melding tot hij opnieuw gebeurt; <b>Negeren</b> verbergt hem voorgoed. Verborgen meldingen zijn terug te halen. Ook een oranje stip bij de server in Instellingen zolang er meldingen zijn. Hardware-kaart en streamcontrole van Frigate laat ik voor nu weg.</p>
+<div class="row">
+ <div>
+  <div class="dev">
+   <div class="status"></div>
+   <div class="hdr"><div class="back">‹</div><div class="htitle"></div></div>
+   <div class="big">Systeemstatus</div>
+   <div class="sect">Meldingen · 3<a>Verborgen (1)</a></div>
+   <div class="card">
+    <div class="notice"><div class="nrow"><div class="dot e">!</div><div><div class="scope">MODEL</div><div class="ntext">Downloaden van yolov9.onnx voor yolov9 is mislukt: timeout</div><div class="nmeta">Laatst 19:20 · 4 keer sinds 18:02</div></div></div>
+      <div class="nbtns"><div class="btn">Gezien</div><div class="btn">Negeren</div></div></div>
+    <div class="notice"><div class="nrow"><div class="dot w">!</div><div><div class="scope">CARPORT</div><div class="ntext">Detectie kon het niet bijhouden en sloeg langer dan een minuut 18% van de beelden over</div><div class="nmeta">Gebeurd om 19:31</div></div></div>
+      <div class="nbtns"><div class="btn">Gezien</div><div class="btn">Negeren</div></div></div>
+    <div class="notice"><div class="nrow"><div class="dot i">i</div><div><div class="scope">SYSTEEM</div><div class="ntext">Frigate 0.19.1 is beschikbaar</div><div class="nmeta">Gebeurd om 08:00</div></div></div>
+      <div class="nbtns"><div class="btn">Negeren</div></div></div>
+   </div>
+   <div class="sect">Camera's</div>
+   <div class="card"><div class="inf">Carport<span>25 fps · detectie 5</span></div></div>
+  </div>
+  <div class="label">Er is iets mis<span>Tik op Gezien of Negeren: spinner in die knop, daarna verdwijnt de melding.</span></div>
+ </div>
+ <div>
+  <div class="dev">
+   <div class="status"></div>
+   <div class="hdr"><div class="back">‹</div><div class="htitle"></div></div>
+   <div class="big">Systeemstatus</div>
+   <div class="sect">Meldingen</div>
+   <div class="card"><div class="inf" style="justify-content:flex-start;gap:10px"><div class="dot" style="background:var(--ok)">✓</div>Je Frigate-installatie is gezond</div></div>
+   <div class="sect">Camera's</div>
+   <div class="card"><div class="inf">Carport<span>25 fps · detectie 5</span></div></div>
+   <div class="sect">Verwerking</div>
+   <div class="card"><div class="inf">Detector GPU<span>9,8 ms</span></div><div class="inf">CPU<span>14 %</span></div></div>
+  </div>
+  <div class="label">Alles in orde<span>Eén regel, geen lege kaart.</span></div>
+ </div>
+</div>
+
+<h2>3 · AI-beschrijving op verzoek &nbsp;·&nbsp; 4 · Chat vraagt toestemming</h2>
+<p class="note">Beschrijving genereren: alleen voor beheerders, alleen als GenAI-beschrijvingen voor die camera aanstaan en het item klaar is; in het menu bij lang drukken en in het detailscherm. De beschrijving komt binnen zodra Frigate klaar is. Chat: als de assistent iets in Frigate wil veranderen (camera aan/uit, camera in de gaten houden) vraagt Frigate 0.19 eerst toestemming; dat wordt een kaart in het gesprek.</p>
+<div class="row">
+ <div>
+  <div class="dev">
+   <div class="status"></div>
+   <div class="big">Beoordelen</div>
+   <div class="evcard"><div class="th"></div><div><b>17:56:18</b><div class="nmeta">Carport · Melding</div></div></div>
+   <div class="evcard"><div class="th"></div><div><b>14:00:26</b><div class="nmeta">Carport · Melding</div></div></div>
+   <div class="dim"></div>
+   <div class="ctx"><div>Markeer als beoordeeld<span>✓</span></div><div>Genereer beschrijving<span>✦</span></div><div>Exporteren<span>⇩</span></div><div style="color:var(--rec)">Verwijderen<span>🗑</span></div></div>
+  </div>
+  <div class="label">Menu bij lang drukken<span>Daarna een melding bovenin: "Er is een AI-beschrijving aangevraagd voor dit item."</span></div>
+ </div>
+ <div>
+  <div class="dev">
+   <div class="status"></div>
+   <div class="hdr"><div class="back">‹</div><div class="htitle">Carport<div>Vandaag 17:56</div></div><div class="back">⋯</div></div>
+   <div class="video"></div>
+   <div class="ai-desc"><b>AI-BESCHRIJVING</b>Een persoon met een boodschappentas loopt langs de geparkeerde auto naar de voordeur en gaat naar binnen.</div>
+   <div style="padding:0 14px"><div class="btn" style="width:fit-content">✦ Genereer opnieuw</div></div>
+  </div>
+  <div class="label">Detailscherm<span>Bestaande beschrijving bovenaan; knop met spinner tot Frigate klaar is.</span></div>
+ </div>
+ <div>
+  <div class="dev">
+   <div class="status"></div>
+   <div class="hdr"><div class="back">‹</div><div class="htitle">Chat<div>Dev 0.19</div></div></div>
+   <div class="bubble me">Zet de carport-camera uit tot morgen</div>
+   <div class="bubble ai">Ik kan de detectie van Carport uitzetten.</div>
+   <div class="appr"><h3>set_camera_state goedkeuren?</h3><p>Deze actie verandert iets in Frigate. Controleer de details voordat je goedkeurt.</p>
+    <div class="args">camera: carport<br>feature: detect<br>state: off</div>
+    <div class="abtn"><div class="btn r">Weigeren</div><div class="btn p">Goedkeuren</div></div></div>
+   <div class="input">Goedkeuren of weigeren om verder te gaan</div>
+  </div>
+  <div class="label">Toestemming in de chat<span>Na de keuze gaat het gesprek verder; de kaart toont dan "Goedgekeurd" of "Geweigerd".</span></div>
+ </div>
+</div>
+
+<h2>5 · Telemetrie</h2>
+<p class="note">Frigate 0.19 kan één keer per dag een anoniem gebruiksrapport sturen; standaard uit. In de instellingen van de server (beheerders), met het rapport om in te zien.</p>
+<div class="row">
+ <div>
+  <div class="dev">
+   <div class="status"></div>
+   <div class="hdr"><div class="back">‹</div><div class="htitle"></div></div>
+   <div class="big">Telemetrie</div>
+   <div class="card" style="margin-top:6px">
+    <div class="field"><div>Deel anonieme statistieken<small>Stuur één anoniem gebruiksrapport per dag om de makers van Frigate te helpen kiezen wat ze ondersteunen. Er wordt niets verstuurd zolang dit uit staat.</small></div><div class="sw off"></div></div>
+    <div class="field">Bekijk het rapport<span class="chev">›</span></div>
+   </div>
+   <div class="desc" style="padding:8px 18px">Frigate stuurt dit rapport één keer per dag zolang delen aan staat. Er staan nooit cameranamen, zones, labels of adressen in.</div>
+  </div>
+  <div class="label">Instellingen › server › Telemetrie<span>Switch met spinner tot Frigate het bewaard heeft; geen herstart nodig.</span></div>
+ </div>
+</div>
+</body></html>

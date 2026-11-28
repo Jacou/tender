@@ -43,6 +43,10 @@ data class CameraConfig(
     val notifications: Toggle?,
     val type: String?,
     val genaiObjects: Toggle?,
+    /** Frigate 0.19's `record.sub`: a second, lower quality stream is recorded too. */
+    val recordSub: Toggle?,
+    /** Whether GenAI describes this camera's review items (`review.genai`). */
+    val genaiReview: Toggle?,
     val raw: JsonObject,
 ) {
     val canSwitchOff: Boolean get() = enabledInConfig == true
@@ -55,6 +59,12 @@ data class CameraConfig(
     val hasOnvif: Boolean get() = !onvifHost.isNullOrEmpty()
     val annotationOffset: Double get() = (annotationOffsetMs ?: 0.0) / 1000.0
     val describesObjects: Boolean get() = genaiObjects?.enabled == true
+    /**
+     * Records the sub stream next to the main one (Frigate 0.19): playback and exports then
+     * offer a quality choice, as in Frigate's History.
+     */
+    val recordsSubStream: Boolean get() = recordSub?.enabled == true
+    val describesReviews: Boolean get() = genaiReview?.enabled == true
 
     /**
      * Streams for live view: Frigate's `live.streams`, or else the go2rtc restreams the camera
@@ -112,6 +122,8 @@ data class CameraConfig(
                 notifications = Toggle.from(o["notifications"]),
                 type = o["type"].str(),
                 genaiObjects = Toggle.from(o["objects"]["genai"]),
+                recordSub = Toggle.from(o["record"]["sub"]),
+                genaiReview = Toggle.from(o["review"]["genai"]),
                 raw = o,
             )
         }
