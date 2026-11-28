@@ -224,7 +224,12 @@ struct NativeLivePlayer: UIViewRepresentable {
         /// Follows the mute button; the audio session is set to playback on the first unmute.
         func setMuted(_ muted: Bool) {
             audioRenderer?.isMuted = muted
-            if !muted {
+            if muted {
+                // Muted (every tile, a camera until its sound is switched on): the audio is not
+                // decoded or played at all. The clock starts again with the first sample after unmuting.
+                if let sync = synchronizer, sync.rate != 0 { sync.setRate(0, time: sync.currentTime()) }
+                audioRenderer?.flush()
+            } else {
                 let session = AVAudioSession.sharedInstance()
                 if session.category != .playAndRecord { try? session.setCategory(.playback, mode: .default) }
                 try? session.setActive(true)
@@ -232,7 +237,7 @@ struct NativeLivePlayer: UIViewRepresentable {
         }
 
         private func enqueueAudio(_ sample: CMSampleBuffer) {
-            guard let renderer = audioRenderer, let sync = synchronizer else { return }
+            guard !state.muted, let renderer = audioRenderer, let sync = synchronizer else { return }
             if renderer.status == .failed { audioRenderer = nil; synchronizer = nil; state.hasAudio = false; return }
             let pts = CMSampleBufferGetPresentationTimeStamp(sample)
             // Start the clock at the first frame; restart it when the audio falls behind or

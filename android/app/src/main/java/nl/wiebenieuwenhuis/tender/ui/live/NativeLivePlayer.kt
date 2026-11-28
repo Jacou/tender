@@ -105,7 +105,7 @@ fun NativeLivePlayer(client: FrigateClient, stream: String, state: LivePlayerSta
     LaunchedEffect(entry, entry.hasAudio) { state.hasAudio = entry.hasAudio }
     LaunchedEffect(entry, entry.failure) { entry.failure?.let { failure(it) } }
     // The view on screen sets the sound: a tile stays silent, the camera's own screen follows its button.
-    LaunchedEffect(entry, state.muted) { entry.exo.volume = if (state.muted) 0f else 1f }
+    LaunchedEffect(entry, state.muted) { entry.setMuted(state.muted) }
     Box(modifier) {
         bridge?.let { LiveTexture(it.exo, it.aspect, fill, Modifier.fillMaxSize()) }
         LiveTexture(entry.exo, entry.aspect, fill, Modifier.fillMaxSize())
@@ -175,8 +175,20 @@ class LiveEntry internal constructor(internal val key: String, context: android.
             // Live video never takes the audio focus from other apps.
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
             volume = 0f
+            // Muted (every tile): the audio track is off, so nothing decodes it or keeps the
+            // phone's audio output running to play silence.
+            trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             playWhenReady = true
         }
+
+    /** Sound on: the audio track is switched on as well; off again when muted. */
+    fun setMuted(muted: Boolean) {
+        exo.volume = if (muted) 0f else 1f
+        val params = exo.trackSelectionParameters
+        if (C.TRACK_TYPE_AUDIO in params.disabledTrackTypes != muted) {
+            exo.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, muted).build()
+        }
+    }
     private val main = Handler(Looper.getMainLooper())
     private var retries = 0
     private var stopped = false
