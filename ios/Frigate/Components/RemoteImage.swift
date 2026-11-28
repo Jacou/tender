@@ -67,6 +67,10 @@ struct RemoteImage: View {
             }
             guard let refresh else { return }
             try? await Task.sleep(for: .seconds(refresh))
+            // Not while nobody can see it (on the Mac also a covered or minimised window).
+            while !AppVisibility.shared.isVisible && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+            }
         } while !Task.isCancelled
     }
 

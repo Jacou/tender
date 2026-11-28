@@ -1,5 +1,8 @@
 package nl.wiebenieuwenhuis.tender.ui.components
 
+import kotlinx.coroutines.flow.first
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import android.view.ViewGroup
@@ -81,8 +84,11 @@ fun RefreshingImage(
     contentDescription: String? = null,
 ) {
     var bitmap by remember(url) { mutableStateOf(FrameCache.get(url) ?: placeholderUrl?.let { FrameCache.get(it) }) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(url, intervalMs) {
         while (isActive) {
+            // Not while the app is out of sight; the next frame loads as soon as it is back.
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
             val sep = if (url.contains('?')) '&' else '?'
             val b = runCatching {
                 Http.client.newCall(Request.Builder().url("$url${sep}_t=${System.currentTimeMillis() / 1000}").build()).await().use { res ->

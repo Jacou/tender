@@ -143,7 +143,7 @@ struct CameraView: View {
             if err != nil { player.talking = false; player.micError = nil; micDenied = true }
         }
         .onChange(of: cameraOn) { _, on in
-            player.suspended = !on || scenePhase != .active
+            player.suspended = !on || !AppVisibility.shared.isVisible
             if on { switchingOn = true } else { switchingOn = false; stopManualRecording() }
         }
         .onChange(of: player.playing) { _, playing in if playing { switchingOn = false } }
@@ -160,12 +160,15 @@ struct CameraView: View {
         }
         // Turned back to portrait by hand: no longer "full screen".
         .onChange(of: isLandscape) { _, landscape in if !landscape { turnedForFullscreen = false } }
-        .onChange(of: scenePhase) { _, phase in
-            // Stop in the background, start fresh when the app is back; picture in picture keeps
-            // it running (and a manual recording with it).
+        .onChange(of: AppVisibility.shared.isVisible) { _, visible in
+            // Stop when it cannot be seen (in the background; on the Mac also a covered or
+            // minimised window), start fresh when it can; picture in picture keeps it running.
             guard !player.pipActive else { return }
-            player.suspended = phase != .active || !cameraOn
-            if phase == .background { stopManualRecording() }
+            player.suspended = !visible || !cameraOn
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // A manual recording ends with the app; picture in picture keeps it going.
+            if phase == .background && !player.pipActive { stopManualRecording() }
         }
         .onAppear {
             depthOnAppear = navigationDepth
@@ -1079,7 +1082,6 @@ struct FullscreenLiveView: View {
     let client: FrigateClient
     let camera: CameraConfig
     @State private var state = LivePlayerState()
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
     init(client: FrigateClient, camera: CameraConfig, stream: String, muted: Bool) {
@@ -1097,7 +1099,7 @@ struct FullscreenLiveView: View {
             LivePlayerView(client: client, camera: camera.name, state: state)
                 .zoomable()
                 .ignoresSafeArea()
-                .onChange(of: scenePhase) { _, phase in state.suspended = phase != .active }
+                .onChange(of: AppVisibility.shared.isVisible) { _, visible in state.suspended = !visible }
             if !state.playing {
                 LivePoster(client: client, camera: camera.name).ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing: 8) {

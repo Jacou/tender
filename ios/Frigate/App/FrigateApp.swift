@@ -121,6 +121,16 @@ struct RootView: View {
             // The activity feed reopens on the next refresh.
             if phase == .background { model.orderedConnections.forEach { $0.stopActivityFeed() } }
         }
+        // The Mac stays active behind other windows: the same while its window cannot be seen.
+        // Each motion and object update redraws Live, which nobody sees there.
+        .onChange(of: AppVisibility.shared.isVisible) { _, visible in
+            guard ProcessInfo.processInfo.isMacCatalystApp else { return }
+            if visible {
+                Task { await model.refreshAll() }
+            } else {
+                model.orderedConnections.forEach { $0.stopActivityFeed() }
+            }
+        }
     }
 }
 

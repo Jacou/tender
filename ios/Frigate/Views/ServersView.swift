@@ -275,6 +275,12 @@ struct LiveSettingsView: View {
                     row(ToggleRow(title: L("Labels on live video"),
                                   subtitle: L("The clock, recording status, switched-off chips, object icons and motion dot over the live picture, on the tiles and in a camera's live view. A time in the picture itself comes from the camera."),
                                   isOn: model.liveLabels) { on in withAnimation { model.liveLabels = on } })
+                    if ProcessInfo.processInfo.isMacCatalystApp && model.tileLive != .off {
+                        divider
+                        row(ToggleRow(title: L("Tiles live in the background"),
+                                      subtitle: L("Keeps tiles playing while another app is in front, for Tender on a second screen. Off, they show a picture until you come back. Video always stops while the window is covered or minimised."),
+                                      isOn: model.tilesLiveInBackground) { model.tilesLiveInBackground = $0 })
+                    }
                 }
                 .card()
 
