@@ -117,6 +117,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import nl.wiebenieuwenhuis.tender.MainActivity
@@ -235,6 +236,8 @@ fun CameraScreen(route: CameraRoute) {
     val reviewActions = remember { nl.wiebenieuwenhuis.tender.ui.review.ReviewActions(scope) }
     reviewActions.onDeleted = { e -> reviews.removeAll { it.id == e.item.id } }
     var loadingReviews by remember { mutableStateOf(true) }
+    var reviewsFailed by remember { mutableStateOf(false) }
+    var reviewsToken by remember { mutableIntStateOf(0) }
     // The overlay (landscape, tablet): shown, and restarted by every touch.
     var overlayVisible by remember { mutableStateOf(true) }
     var overlayToken by remember { mutableIntStateOf(0) }
@@ -251,11 +254,23 @@ fun CameraScreen(route: CameraRoute) {
         canTalk = client.supportsTwoWayAudio(player.stream.ifEmpty { camera.name })
         if (!canTalk) player.talking = false
     }
-    LaunchedEffect(client) {
+    LaunchedEffect(client, reviewsToken) {
         loadingReviews = true
-        runCatching { client.reviews(cameras = listOf(camera.name), after = startOfToday() / 1000.0, limit = 50) }.getOrNull()?.let {
-            reviews.clear(); reviews.addAll(it)
+        reviewsFailed = false
+        // A connection that went quiet (another network, a dropped NAT entry) only fails at the
+        // timeout, and the spinner seemed stuck; a new try mostly gets through at once. A failure
+        // is not "No activity today".
+        for (attempt in 1..3) {
+            val result = runCatching { client.reviews(cameras = listOf(camera.name), after = startOfToday() / 1000.0, limit = 50, timeoutSeconds = 8) }
+            ensureActive()
+            result.getOrNull()?.let {
+                reviews.clear(); reviews.addAll(it)
+                loadingReviews = false
+                return@LaunchedEffect
+            }
+            if (attempt < 3) delay(1000)
         }
+        reviewsFailed = true
         loadingReviews = false
     }
     // Shows REC only while Frigate is actually writing recordings: segments land 5 to 20 s late.
@@ -546,7 +561,7 @@ fun CameraScreen(route: CameraRoute) {
                         }
                     }
                     TodayHeader(route) { }
-                    TodayRow(client, route, reviews, loadingReviews, reviewActions)
+                    TodayRow(client, route, reviews, loadingReviews, reviewsFailed, { reviewsToken++ }, reviewActions)
                 }
             }
         }
@@ -571,6 +586,7 @@ fun CameraScreen(route: CameraRoute) {
                 TodayHeader(route, Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { }
                 when {
                     loadingReviews && reviews.isEmpty() -> Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    reviewsFailed && reviews.isEmpty() -> TodayFailed { reviewsToken++ }
                     reviews.isEmpty() -> Text(stringResource(R.string.no_activity_today), Modifier.fillMaxWidth().padding(vertical = 20.dp),
                         textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> LazyVerticalGrid(
@@ -698,11 +714,22 @@ private fun TodayHeader(route: CameraRoute, modifier: Modifier = Modifier, unuse
     }
 }
 
+/** Today's events did not load, even after retrying. */
+@Composable
+private fun TodayFailed(retry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.today_failed), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = retry) { Text(stringResource(R.string.try_again)) }
+    }
+}
+
 /** Tablet: today's events as one row under the video. */
 @Composable
-private fun TodayRow(client: FrigateClient, route: CameraRoute, reviews: List<ReviewItem>, loading: Boolean, actions: nl.wiebenieuwenhuis.tender.ui.review.ReviewActions) {
+private fun TodayRow(client: FrigateClient, route: CameraRoute, reviews: List<ReviewItem>, loading: Boolean, failed: Boolean,
+                     retry: () -> Unit, actions: nl.wiebenieuwenhuis.tender.ui.review.ReviewActions) {
     when {
         loading && reviews.isEmpty() -> Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        failed && reviews.isEmpty() -> TodayFailed(retry)
         reviews.isEmpty() -> Text(stringResource(R.string.no_activity_today), Modifier.fillMaxWidth().padding(vertical = 20.dp),
             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else -> LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -150,6 +150,7 @@ class FrigateClient(val baseUrl: HttpUrl) {
     suspend fun reviews(
         cameras: List<String>? = null, labels: List<String>? = null, zones: List<String>? = null, severity: Severity? = null,
         reviewed: Boolean? = null, after: Double? = null, before: Double? = null, limit: Int = 100,
+        timeoutSeconds: Long? = null,
     ): List<ReviewItem> {
         val q = mutableMapOf<String, String?>("limit" to limit.toString())
         if (!cameras.isNullOrEmpty()) q["cameras"] = cameras.joinToString(",")
@@ -159,7 +160,7 @@ class FrigateClient(val baseUrl: HttpUrl) {
         reviewed?.let { q["reviewed"] = if (it) "1" else "0" }
         after?.let { q["after"] = it.toString() }
         before?.let { q["before"] = it.toString() }
-        return list("api/review", q, ReviewItem::from)
+        return (json("api/review", q, timeoutSeconds) as? JsonArray)?.mapNotNull(ReviewItem::from) ?: emptyList()
     }
 
     suspend fun reviewSummary(): DayCounts? = DayCounts.from(json("api/review/summary")["last24Hours"])

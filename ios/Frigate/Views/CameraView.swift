@@ -22,6 +22,7 @@ struct CameraView: View {
     /// Long-press actions on today's events.
     @State private var reviewActions = ReviewActions()
     @State private var loadingReviews = true
+    @State private var reviewsFailed = false
     @State private var share: ShareItem?
     @State private var fullscreen = false
     /// iPad and Mac: the video fills the window. The same player keeps playing (the stream
@@ -902,6 +903,14 @@ struct CameraView: View {
             }
             if loadingReviews && reviews.isEmpty {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 80)
+            } else if reviewsFailed && reviews.isEmpty {
+                VStack(spacing: 6) {
+                    Text("Couldn't load today's activity").font(.system(size: 14)).foregroundStyle(Theme.textSecondary)
+                    Button("Try again") { Task { await loadReviews() } }
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(minHeight: 44)
+                }
+                .frame(maxWidth: .infinity, minHeight: 80)
             } else if reviews.isEmpty {
                 Text("No activity today").font(.system(size: 14)).foregroundStyle(Theme.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 60)
@@ -1041,8 +1050,23 @@ struct CameraView: View {
     private func loadReviews() async {
         guard let client = conn?.client else { loadingReviews = false; return }
         loadingReviews = true
+        reviewsFailed = false
         let start = Calendar.current.startOfDay(for: Date())
-        reviews = (try? await client.reviews(cameras: [route.camera], after: start, before: ScreenshotMode.before, limit: 50)) ?? []
+        // A connection that went quiet (another network, a dropped NAT entry) only fails at the
+        // timeout, and the spinner seemed stuck; a new try mostly gets through at once. A failure
+        // is not "No activity today".
+        for attempt in 1...3 {
+            do {
+                reviews = try await client.reviews(cameras: [route.camera], after: start, before: ScreenshotMode.before,
+                                                   limit: 50, timeout: 8)
+                loadingReviews = false
+                return
+            } catch {
+                if Task.isCancelled { return }
+                if attempt < 3 { try? await Task.sleep(for: .seconds(1)) }
+            }
+        }
+        reviewsFailed = true
         loadingReviews = false
     }
 }

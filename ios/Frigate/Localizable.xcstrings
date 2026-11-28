@@ -2165,6 +2165,16 @@
         }
       }
     },
+    "Couldn't load today's activity": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon de activiteit van vandaag niet laden"
+          }
+        }
+      }
+    },
     "Create": {
       "localizations": {
         "nl": {

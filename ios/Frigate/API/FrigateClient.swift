@@ -53,8 +53,8 @@ final class FrigateClient: @unchecked Sendable {
         return try await perform(req)
     }
 
-    func get<T: Decodable>(_ type: T.Type, _ path: String, query: [String: String?] = [:]) async throws -> T {
-        let data = try await data(path, query: query)
+    func get<T: Decodable>(_ type: T.Type, _ path: String, query: [String: String?] = [:], timeout: TimeInterval? = nil) async throws -> T {
+        let data = try await data(path, query: query, timeout: timeout)
         return try decoder.decode(T.self, from: data)
     }
 
@@ -161,7 +161,8 @@ final class FrigateClient: @unchecked Sendable {
     // MARK: Review
 
     func reviews(cameras: [String]? = nil, labels: [String]? = nil, zones: [String]? = nil, severity: Severity? = nil,
-                 reviewed: Bool? = nil, after: Date? = nil, before: Date? = nil, limit: Int = 100) async throws -> [ReviewItem] {
+                 reviewed: Bool? = nil, after: Date? = nil, before: Date? = nil, limit: Int = 100,
+                 timeout: TimeInterval? = nil) async throws -> [ReviewItem] {
         var q: [String: String?] = ["limit": String(limit)]
         let cameras = ScreenshotMode.scope(cameras)
         if let cameras, !cameras.isEmpty { q["cameras"] = cameras.joined(separator: ",") }
@@ -171,7 +172,7 @@ final class FrigateClient: @unchecked Sendable {
         if let reviewed { q["reviewed"] = reviewed ? "1" : "0" }
         if let after { q["after"] = String(after.timeIntervalSince1970) }
         if let before { q["before"] = String(before.timeIntervalSince1970) }
-        return try await get([ReviewItem].self, "api/review", query: q)
+        return try await get([ReviewItem].self, "api/review", query: q, timeout: timeout)
     }
 
     func reviewSummary() async throws -> ReviewSummary {

@@ -65,6 +65,7 @@
     <string name="exit_fullscreen">Exit full screen</string>
     <string name="microphone_failed">The microphone could not be used (%1$s).</string>
     <string name="no_activity_today">No activity today</string>
+    <string name="today_failed">Couldn\'t load today\'s activity</string>
     <string name="microphone_not_available">Microphone not available</string>
     <string name="microphone_not_available_info">Allow Tender to use the microphone in the system settings to talk through the camera.</string>
     <string name="recording_stopped">Recording stopped</string>

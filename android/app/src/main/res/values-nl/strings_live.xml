@@ -65,6 +65,7 @@
     <string name="exit_fullscreen">Volledig scherm sluiten</string>
     <string name="microphone_failed">De microfoon kon niet worden gebruikt (%1$s).</string>
     <string name="no_activity_today">Vandaag geen activiteit</string>
+    <string name="today_failed">Kon de activiteit van vandaag niet laden</string>
     <string name="microphone_not_available">Microfoon niet beschikbaar</string>
     <string name="microphone_not_available_info">Sta Tender toe de microfoon te gebruiken in de systeeminstellingen om via de camera te praten.</string>
     <string name="recording_stopped">Opname gestopt</string>
