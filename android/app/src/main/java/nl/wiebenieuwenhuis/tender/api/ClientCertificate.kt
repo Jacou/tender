@@ -20,6 +20,8 @@ import java.security.KeyStore
 import java.security.Principal
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
+import java.util.Collections
+import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
@@ -138,21 +140,14 @@ object ClientCertificate {
 
     /** Chooses the certificate by the host being connected to. */
     private val keyManager = object : X509ExtendedKeyManager() {
-        private fun choose(host: String?, issuers: Array<out Principal>?): String? {
-            alias(host)?.let { return it }
-            // No host to go by: offer a saved certificate only to a server asking for its issuer.
-            if (host != null || issuers.isNullOrEmpty()) return null
-            val wanted = issuers.map { it.name }.toSet()
-            return (byHost.values.toSet() + listOfNotNull(draft?.first)).firstOrNull { a ->
-                material(a)?.second?.firstOrNull()?.issuerX500Principal?.name in wanted
-            }
-        }
+        /** Without a host to go by, no certificate: never one server's certificate for another. */
+        private fun choose(host: String?): String? = alias(host)
 
         override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?): String? =
-            choose((socket as? SSLSocket)?.handshakeSession?.peerHost, issuers)
+            choose(socket?.let { hostOf(it) })
 
         override fun chooseEngineClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, engine: SSLEngine?): String? =
-            choose(engine?.peerHost, issuers)
+            choose(engine?.peerHost)
 
         override fun getPrivateKey(alias: String?): PrivateKey? = alias?.let { material(it)?.first }
         override fun getCertificateChain(alias: String?): Array<X509Certificate>? = alias?.let { material(it)?.second }
@@ -176,16 +171,28 @@ object ClientCertificate {
             .also { context = it }
     }
 
+    /**
+     * The host each TLS socket was made for. OkHttp names it when it wraps its connection
+     * (`createSocket(socket, host, …)`), so the key manager knows it even where the handshake
+     * session does not say (it is null outside a handshake, and Android does not promise it).
+     */
+    private val socketHosts: MutableMap<Socket, String> = Collections.synchronizedMap(WeakHashMap())
+
+    private fun hostOf(socket: Socket): String? =
+        socketHosts[socket] ?: (socket as? SSLSocket)?.handshakeSession?.peerHost
+
     /** For OkHttp: every new socket comes from the current TLS context. A new one per [Http.renewTls]. */
     fun newSocketFactory(): SSLSocketFactory = object : SSLSocketFactory() {
         private val f: SSLSocketFactory get() = currentContext().socketFactory
+        private fun named(socket: Socket, host: String?): Socket = socket.also { if (host != null) socketHosts[it] = host }
         override fun getDefaultCipherSuites(): Array<String> = f.defaultCipherSuites
         override fun getSupportedCipherSuites(): Array<String> = f.supportedCipherSuites
         override fun createSocket(): Socket = f.createSocket()
-        override fun createSocket(s: Socket?, host: String?, port: Int, autoClose: Boolean): Socket = f.createSocket(s, host, port, autoClose)
-        override fun createSocket(host: String?, port: Int): Socket = f.createSocket(host, port)
+        override fun createSocket(s: Socket?, host: String?, port: Int, autoClose: Boolean): Socket =
+            named(f.createSocket(s, host, port, autoClose), host)
+        override fun createSocket(host: String?, port: Int): Socket = named(f.createSocket(host, port), host)
         override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
-            f.createSocket(host, port, localHost, localPort)
+            named(f.createSocket(host, port, localHost, localPort), host)
         override fun createSocket(host: InetAddress?, port: Int): Socket = f.createSocket(host, port)
         override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
             f.createSocket(address, port, localAddress, localPort)
