@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.withResumed
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import nl.wiebenieuwenhuis.tender.api.Format
@@ -47,12 +48,24 @@ class MainActivity : ComponentActivity() {
         else if (granted) AppModel.scope.launch { AppModel.refreshAll(reloadConfig = true) }
     }
 
-    /** Shows the system's permission dialog and waits for the answer (false when Android shows none). */
-    suspend fun requestPermission(permission: String): Boolean {
+    /**
+     * Shows the system's permission dialog and waits for the answer (false when Android shows
+     * none). The dialog is launched only while the activity is resumed: asked from a connection
+     * that fails during start-up, it waits until the app is really in front. `onLaunched` runs
+     * once it has been launched.
+     */
+    suspend fun requestPermission(permission: String, onLaunched: () -> Unit = {}): Boolean {
         permissionResult?.complete(false)
         val result = CompletableDeferred<Boolean>()
-        permissionResult = result
-        permissionLauncher.launch(permission)
+        try {
+            lifecycle.withResumed {
+                permissionResult = result
+                permissionLauncher.launch(permission)
+                onLaunched()
+            }
+        } catch (e: androidx.lifecycle.LifecycleDestroyedException) {
+            return false
+        }
         return result.await()
     }
 

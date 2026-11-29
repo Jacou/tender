@@ -36,6 +36,8 @@ object LocalNetwork {
 
     fun update(context: Context) {
         granted = Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+        // Allowed now: if it is taken away later (in Settings, or by an update), ask once more.
+        if (granted && Prefs.bool(ASKED, false)) Prefs.setBool(ASKED, false)
     }
 
     /**
@@ -49,8 +51,8 @@ object LocalNetwork {
         if (activity == null || asking) return false
         asking = true
         try {
-            Prefs.setBool(ASKED, true)
-            val ok = activity.requestPermission(PERMISSION)
+            // Counts as asked only once the dialog is really launched, with the activity in front.
+            val ok = activity.requestPermission(PERMISSION) { Prefs.setBool(ASKED, true) }
             update(activity)
             if (ok) AppModel.refreshAll(reloadConfig = true)
             return ok
@@ -60,13 +62,24 @@ object LocalNetwork {
     }
 
     /**
-     * A saved server could not connect: asks once (ever) when one of its addresses is on the
-     * local network, as after updating to Android 17. Later refusals show in Live instead.
+     * A saved server could not connect: asks once when one of its addresses is on the local
+     * network or the connection timed out, as after updating to Android 17. Later refusals show
+     * in Live instead; asked again only after the permission was allowed and taken away.
      */
-    suspend fun askAfterFailure(urls: List<String>) {
+    suspend fun askAfterFailure(urls: List<String>, timedOut: Boolean = false) {
         if (granted || asking || Prefs.bool(ASKED, false)) return
-        if (urls.none { mayBeLocal(it) }) return
+        if (!timedOut && urls.none { mayBeLocal(it) }) return
         request()
+    }
+
+    /**
+     * Whether a failed connection looks like Android 17's block: the connection times out, or
+     * is refused or not permitted, rather than the server answering with an error.
+     */
+    fun looksBlocked(error: Throwable?): Boolean = generateSequence(error) { it.cause }.take(8).any { t ->
+        t is java.net.SocketTimeoutException || t is java.net.ConnectException || t is java.net.NoRouteToHostException ||
+            t is java.io.InterruptedIOException ||
+            (t is java.net.SocketException && (t.message ?: "").contains("not permitted", ignoreCase = true))
     }
 
     /** Whether the server at this address (a URL or a bare host) is, or may resolve to, a local address. */

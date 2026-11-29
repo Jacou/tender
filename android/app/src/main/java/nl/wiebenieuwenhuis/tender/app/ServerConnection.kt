@@ -329,7 +329,7 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         }
         val a = picked ?: run {
             status = ConnectionStatus.Offline(lastError.message ?: L(R.string.not_reachable))
-            checkLocalNetwork(candidates.map { it.first })
+            checkLocalNetwork(candidates.map { it.first }, lastError)
             return
         }
         localNetworkBlocked = false
@@ -347,13 +347,19 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         refresh()
     }
 
-    /** Could not connect: blocked by the local network permission? Then ask (once) and let Live say so. */
-    private fun checkLocalNetwork(urls: List<String>) {
+    /**
+     * Could not connect: blocked by the local network permission? Then Live says so, at once and
+     * also while the permission dialog is open, and the app asks (once). A connection that times
+     * out or is refused counts even when the name does not resolve to a local address here.
+     */
+    private fun checkLocalNetwork(urls: List<String>, error: Throwable) {
         if (LocalNetwork.granted) { localNetworkBlocked = false; return }
+        val blocked = LocalNetwork.looksBlocked(error)
+        if (blocked) localNetworkBlocked = true
         scope.launch {
             val local = urls.any { LocalNetwork.mayBeLocal(it) }
-            localNetworkBlocked = local && !LocalNetwork.granted
-            if (local) LocalNetwork.askAfterFailure(urls)
+            localNetworkBlocked = (local || blocked) && !LocalNetwork.granted
+            if (local || blocked) LocalNetwork.askAfterFailure(urls, blocked)
         }
     }
 
