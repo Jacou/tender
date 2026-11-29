@@ -221,8 +221,14 @@ struct NativeLivePlayer: UIViewRepresentable {
             state.hasAudio = true
         }
 
+        /// The mute state last applied, so a SwiftUI update that leaves it alone does nothing.
+        private var appliedMuted: Bool?
+
         /// Follows the mute button; the audio session is set to playback on the first unmute.
+        /// Called on every SwiftUI update, so it only acts when the state changes.
         func setMuted(_ muted: Bool) {
+            guard muted != appliedMuted else { return }
+            appliedMuted = muted
             audioRenderer?.isMuted = muted
             if muted {
                 // Muted (every tile, a camera until its sound is switched on): the audio is not
