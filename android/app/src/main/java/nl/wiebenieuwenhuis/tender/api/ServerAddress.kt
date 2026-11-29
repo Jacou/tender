@@ -59,7 +59,14 @@ object ServerAddress {
      * has answered the others get only `graceMs` more.
      */
     suspend fun firstReachable(candidates: List<HttpUrl>, timeoutMs: Long = 4000, graceMs: Long = 1000, http: OkHttpClient = Http.client): Reach {
-        if (candidates.size <= 1) return Reach(candidates.firstOrNull())
+        if (candidates.isEmpty()) return Reach(null)
+        // A full address is kept whatever it answers, so the login says what is wrong, unless
+        // nothing replied at all.
+        if (candidates.size == 1) {
+            val only = candidates.first()
+            val answer = withTimeoutOrNull(timeoutMs) { answers(only, timeoutMs, http) } ?: Answer.NO_REPLY
+            return if (answer == Answer.NO_REPLY) Reach(null, noReply = true) else Reach(only)
+        }
         return coroutineScope {
             val results = arrayOfNulls<Boolean>(candidates.size)
             val noReply = BooleanArray(candidates.size)

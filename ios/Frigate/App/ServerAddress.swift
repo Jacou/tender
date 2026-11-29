@@ -54,16 +54,21 @@ enum ServerAddress {
     /// The first of `candidates` that answers like Frigate: with its version, or asking for a
     /// login (port 8971). All are tried at once. A better guess still wins over a faster one, but
     /// once one has answered the others get only `grace` more. No URL when none answered within
-    /// `timeout` (a single candidate is returned untried: nothing to choose).
+    /// `timeout`. A single candidate (a full address) is kept whatever it answers, so the login says
+    /// what is wrong, unless nothing replied at all.
     static func firstReachable(_ candidates: [URL], timeout: TimeInterval = 4, grace: TimeInterval = 1,
                                certificate: ClientCertificate.Choice? = nil) async -> Reach {
-        guard candidates.count > 1 else { return Reach(url: candidates.first) }
+        guard !candidates.isEmpty else { return Reach() }
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = timeout
         config.timeoutIntervalForResource = timeout
         let delegate = certificate.map { ClientCertificateDelegate(choice: $0) } ?? .shared
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
+        if candidates.count == 1 {
+            let only = candidates[0]
+            return await answers(only, session: session) == .noReply ? Reach(url: nil, noReply: true) : Reach(url: only)
+        }
         return await withTaskGroup(of: (Int, Answer).self) { group in
             for (i, url) in candidates.enumerated() {
                 group.addTask { (i, await answers(url, session: session)) }
