@@ -2,8 +2,8 @@
 
 # Tender for Frigate
 
-Native apps for [Frigate NVR](https://frigate.video) on iPhone, iPad, Mac and Android, built
-from the mockups in `design/`. Tender is an independent app, compatible with Frigate NVR; it is
+Native apps for [Frigate NVR](https://frigate.video) on iPhone, iPad, Mac and Android.
+Tender is an independent app, compatible with Frigate NVR; it is
 not affiliated with or endorsed by the Frigate project.
 
 | App | Folder | Built with | Requires | Get it |
@@ -203,8 +203,8 @@ The Android app has no store release yet.
 ```
 ios/        iOS, iPadOS and Mac app (Xcode project, sources, release scripts)
 android/    Android app (Gradle project); see android/docs/PORTING.md
-docs/       UX rules for both apps (UX.md), screenshots, App Review notes
-design/     HTML mockups and the app icon
+docs/       UX rules for both apps (UX.md) and screenshots
+design/     the source of the app icon
 scripts/    lucide-icons.py: the camera group icons for both apps
 ```
 
