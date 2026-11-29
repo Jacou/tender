@@ -84,7 +84,8 @@ struct EventDetailView: View {
 
     var body: some View {
         Group {
-            if tabletop { tabletopBody } else if isLandscape || fullscreen { landscapeBody.transition(.opacity) } else { portraitBody.transition(.opacity) }
+            // Full screen wins over the tabletop layout, as in playback.
+            if fullscreen || (isLandscape && !tabletop) { landscapeBody.transition(.opacity) } else if tabletop { tabletopBody } else { portraitBody.transition(.opacity) }
         }
         .onTabletop($tabletop)
         .statusBarHidden(tabletop)
@@ -134,7 +135,13 @@ struct EventDetailView: View {
         } bottom: {
             VStack(spacing: 0) {
                 header.padding(.top, 8)
-                if canPlay { PlaybackOverlayControls(player: player) }
+                if canPlay {
+                    HStack(spacing: 10) {
+                        PlaybackOverlayControls(player: player)
+                        // Over the video elsewhere; the upper half is only the picture here.
+                        if !noRecording { FullscreenButton(isOn: false) { setFullscreen(true) } }
+                    }
+                }
                 scrubber
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
