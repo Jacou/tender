@@ -5,8 +5,13 @@ import SwiftUI
 /// while pinching, as in Photos: moving both fingers pans while zooming, and lifting one lets
 /// the other pan on.
 /// The content stays clipped to its frame, so overlays outside it are not affected.
+///
+/// With `contentAspect` (a video shown fitted in the frame, with black bars) the zoom knows where
+/// the picture is: panning stops at the picture's edges, not at the bars, and once the picture is
+/// zoomed past the bars it fills the frame. Double-tap then fills the frame in one step.
 struct Zoomable: ViewModifier {
     var maxScale: CGFloat = 6
+    var contentAspect: CGFloat? = nil
 
     @State private var scale: CGFloat = 1
     @State private var lastScale: CGFloat = 1
@@ -38,9 +43,21 @@ struct Zoomable: ViewModifier {
                     pinch(state, factor: factor, location: location, touches: touches, size: geo.size)
                 }
                 .simultaneousGesture(scale > 1 ? pan(in: geo.size) : nil)
+                // A trackpad's two-finger swipe pans while zoomed, as in other apps on the Mac.
+                .scrollPan(enabled: scale > 1) { delta in
+                    offset = clamp(CGSize(width: offset.width + delta.width, height: offset.height + delta.height), size: geo.size)
+                    lastOffset = offset
+                }
+                // A new frame or picture shape: the picture still covers the frame.
+                .onChange(of: geo.size) { _, size in offset = clamp(offset, size: size); lastOffset = offset }
+                .onChange(of: contentAspect) { _, _ in offset = clamp(offset, size: geo.size); lastOffset = offset }
                 .onTapGesture(count: 2) { location in
+                    let filled = fillScale(geo.size)
                     withAnimation(.easeOut(duration: 0.2)) {
-                        if scale > 1 { reset() } else {
+                        if scale > 1 { reset() } else if filled > 1.2 {
+                            // A letterboxed picture: fill the frame.
+                            setScale(filled, size: geo.size)
+                        } else {
                             let anchor = CGPoint(x: location.x - geo.size.width / 2, y: location.y - geo.size.height / 2)
                             let target = zoomed(around: anchor, to: 2.5)
                             scale = 2.5
@@ -56,7 +73,7 @@ struct Zoomable: ViewModifier {
     private func magnify(in size: CGSize) -> some Gesture {
         MagnifyGesture()
             .onChanged { v in
-                scale = min(max(lastScale * v.magnification, 1), maxScale)
+                scale = min(max(lastScale * v.magnification, 1), upperScale(size))
                 // The spot between the fingers stays under them.
                 let anchor = CGPoint(x: (v.startAnchor.x - 0.5) * size.width, y: (v.startAnchor.y - 0.5) * size.height)
                 offset = clamp(zoomed(around: anchor, to: scale), size: size)
@@ -113,7 +130,7 @@ struct Zoomable: ViewModifier {
             fingerStart = nil
             guard touches >= 2 else { pinchStart = nil; return }
             guard let start = pinchStart else { pinchStart = (point, scale, offset, factor); return }
-            scale = min(max(start.scale * factor / max(start.factor, 0.01), 1), maxScale)
+            scale = min(max(start.scale * factor / max(start.factor, 0.01), 1), upperScale(size))
             // The content that was under the fingers at the start stays under them.
             let content = CGPoint(x: (start.location.x - start.offset.width) / start.scale,
                                   y: (start.location.y - start.offset.height) / start.scale)
@@ -137,11 +154,35 @@ struct Zoomable: ViewModifier {
                       height: anchor.y - (anchor.y - lastOffset.height) * factor)
     }
 
-    /// Keeps the zoomed content covering the frame.
+    /// The picture's size at scale 1: fitted in the frame, or the frame itself.
+    private func pictureSize(_ size: CGSize) -> CGSize {
+        guard let a = contentAspect, a > 0, size.width > 0, size.height > 0 else { return size }
+        return size.width / size.height > a ? CGSize(width: size.height * a, height: size.height)
+                                            : CGSize(width: size.width, height: size.width / a)
+    }
+
+    /// The scale at which the picture covers the frame.
+    private func fillScale(_ size: CGSize) -> CGFloat {
+        let p = pictureSize(size)
+        guard p.width > 0, p.height > 0 else { return 1 }
+        return max(size.width / p.width, size.height / p.height)
+    }
+
+    /// As far as `maxScale` beyond filling the frame.
+    private func upperScale(_ size: CGSize) -> CGFloat { max(maxScale, fillScale(size) * 3) }
+
+    /// Keeps the picture covering the frame where it is larger than the frame, and centred where
+    /// it is not (the black bars are never panned into view).
     private func clamp(_ o: CGSize, size: CGSize) -> CGSize {
-        let maxX = size.width * (scale - 1) / 2
-        let maxY = size.height * (scale - 1) / 2
+        let p = pictureSize(size)
+        let maxX = max(0, (p.width * scale - size.width) / 2)
+        let maxY = max(0, (p.height * scale - size.height) / 2)
         return CGSize(width: min(max(o.width, -maxX), maxX), height: min(max(o.height, -maxY), maxY))
+    }
+
+    private func setScale(_ s: CGFloat, size: CGSize) {
+        scale = s; lastScale = s
+        offset = clamp(.zero, size: size); lastOffset = offset
     }
 
     private func reset() {
@@ -155,11 +196,45 @@ private extension View {
     @ViewBuilder
     func pinch(magnify: some Gesture,
                _ action: @escaping (UIGestureRecognizer.State, CGFloat, CGPoint, Int) -> Void) -> some View {
-        if #available(iOS 18.0, *) {
+        // The Mac: a trackpad pinch reaches SwiftUI's magnify gesture, not a UIKit recognizer.
+        if #available(iOS 18.0, *), !ProcessInfo.processInfo.isMacCatalystApp {
             gesture(PinchRecognizer(action: action))
         } else {
             gesture(magnify)
         }
+    }
+}
+
+private extension View {
+    /// Two-finger trackpad scrolling while `enabled` (iOS 18 and later).
+    @ViewBuilder
+    func scrollPan(enabled: Bool, _ onPan: @escaping (CGSize) -> Void) -> some View {
+        if #available(iOS 18.0, *) { gesture(ScrollPanRecognizer(enabled: enabled, onPan: onPan)) } else { self }
+    }
+}
+
+/// Two-finger scrolling on a trackpad (Mac, iPad), reported as the change since the last event.
+/// Touches on the screen never start it.
+@available(iOS 18.0, *)
+private struct ScrollPanRecognizer: UIGestureRecognizerRepresentable {
+    var enabled: Bool
+    let onPan: (CGSize) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let g = UIPanGestureRecognizer()
+        g.allowedScrollTypesMask = .continuous
+        g.allowedTouchTypes = []
+        return g
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        recognizer.isEnabled = enabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let t = recognizer.translation(in: recognizer.view)
+        recognizer.setTranslation(.zero, in: recognizer.view)
+        if recognizer.state == .changed { onPan(CGSize(width: t.x, height: t.y)) }
     }
 }
 
@@ -175,5 +250,8 @@ private struct PinchRecognizer: UIGestureRecognizerRepresentable {
 }
 
 extension View {
-    func zoomable(maxScale: CGFloat = 6) -> some View { modifier(Zoomable(maxScale: maxScale)) }
+    func zoomable(maxScale: CGFloat = 6, contentAspect: CGFloat? = nil) -> some View {
+        modifier(Zoomable(maxScale: maxScale, contentAspect: contentAspect))
+    }
 }
+

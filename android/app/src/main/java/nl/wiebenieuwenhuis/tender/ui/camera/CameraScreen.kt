@@ -1,7 +1,12 @@
 package nl.wiebenieuwenhuis.tender.ui.camera
 
+import androidx.compose.ui.draw.clipToBounds
 import nl.wiebenieuwenhuis.tender.ui.explore.detectPinch
 import nl.wiebenieuwenhuis.tender.ui.explore.pinchStep
+import nl.wiebenieuwenhuis.tender.ui.explore.clampOffset
+import nl.wiebenieuwenhuis.tender.ui.explore.fillScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -644,10 +649,19 @@ private fun VideoBox(
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    var box by remember { mutableStateOf(IntSize.Zero) }
     var connectingShown by remember { mutableStateOf(false) }
     val cameraOn = conn.isCameraEnabled(camera)
+    // The picture's shape, so zoom and pan stop at the picture and not at the black bars.
+    val aspect = if (player.videoWidth > 0) (player.videoWidth / player.videoHeight).toFloat() else camera.aspectRatio
+    // A new box or picture shape: the picture still covers the box.
+    LaunchedEffect(box, aspect) {
+        if (box != IntSize.Zero) offset = clampOffset(offset, scale, box, aspect)
+    }
     LaunchedEffect(player.playing) { connectingShown = false; if (!player.playing) { delay(600); connectingShown = !player.playing } }
-    Box(modifier.background(Color.Black)) {
+    // Clipped: zoomed in, the video stays inside its frame instead of covering the controls and
+    // the clips below it (where a pinch then went to the list instead of the video).
+    Box(modifier.clipToBounds().background(Color.Black)) {
         // The video moves when zoomed; its overlays stay.
         Box(Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }) {
             LivePlayerView(client, camera.name, player, Modifier.fillMaxSize())
@@ -657,12 +671,22 @@ private fun VideoBox(
         // Pinch to zoom, double tap to reset, tap for the controls: on a layer above the web
         // view, which would otherwise take the touches itself.
         Box(Modifier.fillMaxSize()
-            .pointerInput(Unit) {
+            .onSizeChanged { box = it }
+            .pointerInput(aspect) {
                 detectPinch({ scale > 1f }) { centroid, pan, zoom ->
-                    pinchStep(scale, offset, centroid, pan, zoom, size, 6f).let { (s, o) -> scale = s; offset = o }
+                    pinchStep(scale, offset, centroid, pan, zoom, size, 6f, aspect).let { (s, o) -> scale = s; offset = o }
                 }
             }
-            .pointerInput(onTap) { detectTapGestures(onDoubleTap = { scale = 1f; offset = Offset.Zero }, onTap = { onTap() }) })
+            .pointerInput(onTap, aspect) {
+                detectTapGestures(onDoubleTap = {
+                    val filled = fillScale(size, aspect)
+                    when {
+                        scale > 1.01f -> { scale = 1f; offset = Offset.Zero }
+                        // A letterboxed picture (full screen): fill the screen.
+                        filled > 1.2f -> { scale = filled; offset = Offset.Zero }
+                    }
+                }, onTap = { onTap() })
+            })
         if (!player.playing && cameraOn && !switchingOn) {
             if (player.status.startsWith("Stream unavailable")) Column(
                 Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(16.dp),

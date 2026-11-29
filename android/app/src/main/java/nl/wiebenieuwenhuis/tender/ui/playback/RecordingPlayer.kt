@@ -1,5 +1,6 @@
 package nl.wiebenieuwenhuis.tender.ui.playback
 
+import androidx.compose.ui.draw.clipToBounds
 import nl.wiebenieuwenhuis.tender.ui.explore.detectPinch
 import nl.wiebenieuwenhuis.tender.ui.explore.pinchStep
 import android.view.TextureView
@@ -53,6 +54,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.LaunchedEffect
+import nl.wiebenieuwenhuis.tender.ui.explore.clampOffset
+import nl.wiebenieuwenhuis.tender.ui.explore.fillScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -263,26 +269,40 @@ fun PlayerTexture(player: ExoPlayer, aspect: Float, modifier: Modifier = Modifie
 }
 
 /**
- * A recording with pinch to zoom and drag to pan while zoomed; a tap toggles the controls and a
- * double tap zooms back out.
+ * A recording with pinch to zoom and drag to pan while zoomed; a tap toggles the controls. A
+ * double tap zooms back out, or fills the box with a letterboxed picture.
  */
 @Composable
 fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, onTap: () -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-    val zoomed = scale > 1.01f
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    val aspect = player.videoAspect.takeIf { it > 0f }
+    // A new box or picture shape: the picture still covers the box.
+    LaunchedEffect(box, aspect) {
+        if (box != IntSize.Zero) offset = clampOffset(offset, scale, box, aspect)
+    }
     Box(
         modifier
+            // Zoomed in, the video stays inside its frame instead of covering the controls.
+            .clipToBounds()
             .background(Color.Black)
-            .pointerInput(zoomed) {
+            .onSizeChanged { box = it }
+            .pointerInput(aspect) {
                 detectTapGestures(
                     onTap = { onTap() },
-                    onDoubleTap = if (zoomed) ({ scale = 1f; offset = Offset.Zero }) else null,
+                    onDoubleTap = {
+                        val filled = fillScale(size, aspect)
+                        when {
+                            scale > 1.01f -> { scale = 1f; offset = Offset.Zero }
+                            filled > 1.2f -> { scale = filled; offset = Offset.Zero }
+                        }
+                    },
                 )
             }
-            .pointerInput(Unit) {
+            .pointerInput(aspect) {
                 detectPinch({ scale > 1f }) { centroid, pan, zoom ->
-                    pinchStep(scale, offset, centroid, pan, zoom, size, 6f).let { (s, o) -> scale = s; offset = o }
+                    pinchStep(scale, offset, centroid, pan, zoom, size, 6f, aspect).let { (s, o) -> scale = s; offset = o }
                 }
             },
     ) {
