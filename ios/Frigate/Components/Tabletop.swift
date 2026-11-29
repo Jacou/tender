@@ -39,6 +39,7 @@ struct TabletopLayout<Top: View, Bottom: View>: View {
                     .background(Color.black)
                 Color.clear.frame(height: fold.height)
                 bottom.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .environment(\.barsBelowTopEdge, true)
             }
         }
         // The picture runs to the top edge; the lower half keeps the margins.

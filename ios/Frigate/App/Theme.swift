@@ -585,13 +585,30 @@ extension View {
     func headerBarPadding() -> some View { padding(.horizontal, 16).modifier(ClearOfTopEdge()) }
 }
 
+extension EnvironmentValues {
+    /// Set where top bars sit well below the screen's top edge (the tabletop's lower half), so
+    /// they never take the clearance from `headerBarPadding`.
+    @Entry var barsBelowTopEdge = false
+}
+
 private struct ClearOfTopEdge: ViewModifier {
-    /// How far the bar is from the screen's top edge, its margin included; clear by default.
-    @State private var clearance: CGFloat = 20
+    @Environment(\.barsBelowTopEdge) private var belowTopEdge
+    /// How far the bar is from the screen's top edge, its margin included. Starts at the window's
+    /// top margin, where a screen's top bar sits, so the first layout already has the right gap
+    /// and the bar does not move once it is measured (docs/UX.md: nothing flickers).
+    @State private var clearance: CGFloat = Self.windowTopMargin
+
+    /// The top safe-area inset of the window in front: 0 with the status bar at the side (closed
+    /// iPhone Duo) or hidden (iPhone in landscape).
+    private static var windowTopMargin: CGFloat {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        return scene?.keyWindow?.safeAreaInsets.top ?? scene?.windows.first?.safeAreaInsets.top ?? 20
+    }
 
     func body(content: Content) -> some View {
         content
-            .padding(.top, ProcessInfo.processInfo.isMacCatalystApp ? 0 : max(0, 12 - clearance))
+            .padding(.top, ProcessInfo.processInfo.isMacCatalystApp || belowTopEdge ? 0 : max(0, 12 - clearance))
             .background(GeometryReader { geo in
                 // Reaching into the screen's own margin, the reader starts at the top of that
                 // margin and sees how tall it is.
