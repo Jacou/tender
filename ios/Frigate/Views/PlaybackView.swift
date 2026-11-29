@@ -120,6 +120,8 @@ struct PlaybackView: View {
     /// Recordings in the loaded hour; Frigate's VOD endpoint refuses long ranges.
     @State private var chunkMap = RecordingMap()
     @State private var chunkStart: Double?
+    /// Where the loaded chunk ends: the next hour, or the next part of a split hour.
+    @State private var chunkEnd: Double?
     @State private var segments: [RecordingSegment] = []
     /// Per stream which recordings exist, for cameras that record their sub stream (Frigate 0.19).
     @State private var coverage: RecordingCoverage?
@@ -296,7 +298,7 @@ struct PlaybackView: View {
         .onChange(of: player.finishedCount) { _, _ in
             // Continue with the next hour that has recordings.
             guard let chunkStart else { return }
-            let next = chunkStart + chunkLength
+            let next = chunkEnd ?? chunkStart + chunkLength
             if next < dayEnd { seek(toWall: next, autoplay: true, skipGap: true) }
         }
     }
@@ -963,11 +965,29 @@ struct PlaybackView: View {
         }
     }
 
-    /// Recording segments that start within the hour, unclipped, so the VOD playlist
+    /// Frigate's VOD module answers 502 for a playlist of more than about a thousand segments.
+    /// A camera that writes very short segments (1 s instead of 10 s) has thousands in an hour,
+    /// and the whole hour then failed with "resource unavailable"; such an hour plays in parts.
+    private static let maxSegmentsPerChunk = 600
+
+    /// The stretch of recordings one playlist holds around `t`: its hour, or the part of that
+    /// hour it falls in when the hour has too many segments for one playlist.
+    private func chunkWindow(at t: Double) -> (start: Double, end: Double) {
+        let hour = dayStart + ((max(t, dayStart) - dayStart) / chunkLength).rounded(.down) * chunkLength
+        let count = playSegments.lazy.filter { $0.startTime >= hour && $0.startTime < hour + chunkLength }.count
+        guard count > Self.maxSegmentsPerChunk else { return (hour, hour + chunkLength) }
+        let needed = Int((Double(count) / Double(Self.maxSegmentsPerChunk)).rounded(.up))
+        let parts = [2, 3, 4, 6, 12, 20, 30, 60].first { $0 >= needed } ?? 60
+        let length = chunkLength / Double(parts)
+        let start = hour + ((max(t, hour) - hour) / length).rounded(.down) * length
+        return (start, start + length)
+    }
+
+    /// Recording segments that start within the window, unclipped, so the VOD playlist
     /// begins exactly on a segment boundary and its timeline matches the map.
-    private func chunk(at hour: Double) -> RecordingMap {
-        let inHour = playSegments.filter { $0.startTime >= hour && $0.startTime < hour + chunkLength }
-        return RecordingMap(segments: inHour, from: -.infinity, to: .infinity)
+    private func chunk(_ window: (start: Double, end: Double)) -> RecordingMap {
+        let inside = playSegments.filter { $0.startTime >= window.start && $0.startTime < window.end }
+        return RecordingMap(segments: inside, from: -.infinity, to: .infinity)
     }
 
     /// Seeks to a wall-clock time, loading the hour of recordings that contains it.
@@ -1063,17 +1083,18 @@ struct PlaybackView: View {
             }
         }
         gapTime = nil
-        // A segment belongs to the hour it starts in.
+        // A segment belongs to the hour (or part of an hour) it starts in.
         let segStart = playSegments.last(where: { $0.startTime <= target })?.startTime ?? target
-        var hour = dayStart + ((max(segStart, dayStart) - dayStart) / chunkLength).rounded(.down) * chunkLength
-        if hour != chunkStart {
-            var cm = chunk(at: hour)
-            while cm.isEmpty && hour + chunkLength < dayEnd {
-                hour += chunkLength
-                cm = chunk(at: hour)
+        var window = chunkWindow(at: segStart)
+        if window.start != chunkStart {
+            var cm = chunk(window)
+            while cm.isEmpty && window.end < dayEnd {
+                window = chunkWindow(at: window.end)
+                cm = chunk(window)
             }
             guard let first = cm.spans.first, let last = cm.spans.last else { return }
-            chunkStart = hour
+            chunkStart = window.start
+            chunkEnd = window.end
             chunkMap = cm
             player.load(client.vodURL(camera: camera, start: first.wallStart, end: last.wallEnd, stream: playStream),
                         startAt: cm.playerTime(for: target), autoplay: autoplay)

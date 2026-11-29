@@ -60,6 +60,8 @@ class PlaybackState(
     /** Recordings in the loaded hour. */
     var chunkMap by mutableStateOf(RecordingMap()); private set
     private var chunkStart: Double? = null
+    /** Where the loaded chunk ends: the next hour, or the next part of a split hour. */
+    private var chunkEnd: Double? = null
     var segments by mutableStateOf<List<RecordingSegment>>(emptyList()); private set
     /** Per stream which recordings exist, for cameras that record their sub stream (Frigate 0.19). */
     var coverage by mutableStateOf<RecordingCoverage?>(null); private set
@@ -247,13 +249,30 @@ class PlaybackState(
     /** The hour played to its end: continue with the next hour that has recordings. */
     fun hourFinished() {
         val start = chunkStart ?: return
-        val next = start + CHUNK
+        val next = chunkEnd ?: (start + CHUNK)
         if (next < dayEnd) seek(next, autoplay = true, skipGap = true)
     }
 
-    /** Recording segments that start within the hour, unclipped, so the playlist begins exactly on a segment boundary. */
-    private fun chunk(hour: Double): RecordingMap =
-        RecordingMap.of(playSegments.filter { it.startTime >= hour && it.startTime < hour + CHUNK }, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY)
+    /**
+     * The stretch of recordings one playlist holds around `t`: its hour, or the part of that hour
+     * it falls in when the hour has too many segments. Frigate's VOD module answers 502 for a
+     * playlist of more than about a thousand segments, and a camera that writes 1 s segments has
+     * thousands in an hour; that whole hour then failed to play.
+     */
+    private fun chunkWindow(t: Double): Pair<Double, Double> {
+        val hour = dayStart + floor((maxOf(t, dayStart) - dayStart) / CHUNK) * CHUNK
+        val count = playSegments.count { it.startTime >= hour && it.startTime < hour + CHUNK }
+        if (count <= MAX_SEGMENTS_PER_CHUNK) return hour to hour + CHUNK
+        val needed = kotlin.math.ceil(count.toDouble() / MAX_SEGMENTS_PER_CHUNK).toInt()
+        val parts = listOf(2, 3, 4, 6, 12, 20, 30, 60).firstOrNull { it >= needed } ?: 60
+        val length = CHUNK / parts
+        val start = hour + floor((maxOf(t, hour) - hour) / length) * length
+        return start to start + length
+    }
+
+    /** Recording segments that start within the window, unclipped, so the playlist begins exactly on a segment boundary. */
+    private fun chunk(window: Pair<Double, Double>): RecordingMap =
+        RecordingMap.of(playSegments.filter { it.startTime >= window.first && it.startTime < window.second }, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY)
 
     /**
      * Seeks to a wall-clock time, loading the hour of recordings that contains it. `earlier`: how
@@ -278,18 +297,19 @@ class PlaybackState(
             }
         }
         gapTime = null
-        // A segment belongs to the hour it starts in.
+        // A segment belongs to the hour (or part of an hour) it starts in.
         val segStart = playSegments.lastOrNull { it.startTime <= target }?.startTime ?: target
-        var hour = dayStart + floor((maxOf(segStart, dayStart) - dayStart) / CHUNK) * CHUNK
-        if (hour != chunkStart) {
-            var cm = chunk(hour)
-            while (cm.isEmpty && hour + CHUNK < dayEnd) {
-                hour += CHUNK
-                cm = chunk(hour)
+        var window = chunkWindow(segStart)
+        if (window.first != chunkStart) {
+            var cm = chunk(window)
+            while (cm.isEmpty && window.second < dayEnd) {
+                window = chunkWindow(window.second)
+                cm = chunk(window)
             }
             val first = cm.spans.firstOrNull() ?: return
             val last = cm.spans.last()
-            chunkStart = hour
+            chunkStart = window.first
+            chunkEnd = window.second
             chunkMap = cm
             player.load(client.vodUrl(camera, first.wallStart, last.wallEnd, playStream), cm.playerTime(target), autoplay)
             return
@@ -424,5 +444,6 @@ class PlaybackState(
 
     companion object {
         const val CHUNK = 3600.0
+        private const val MAX_SEGMENTS_PER_CHUNK = 600
     }
 }
