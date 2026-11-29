@@ -9,6 +9,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /**
  * Turns whatever someone types as a server address into the URLs worth trying, best guess
@@ -109,7 +110,14 @@ object ServerAddress {
 
     private suspend fun answers(base: HttpUrl, timeoutMs: Long, http: OkHttpClient): Answer = try {
         val url = base.newBuilder().addPathSegment("api").addPathSegment("version").build()
-        Http.withTimeout(timeoutMs / 1000, http).newCall(Request.Builder().url(url).build()).await().use { res ->
+        // The whole time for connecting too: Http.withTimeout caps the connect timeout at 8 s, and a
+        // connect timeout is just the no-reply case the longer retry is for.
+        val client = http.newBuilder()
+            .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .build()
+        client.newCall(Request.Builder().url(url).build()).await().use { res ->
             when {
                 res.code == 401 -> Answer.FRIGATE
                 // A proxy asking for a client certificate: the address is right, the error comes later.
