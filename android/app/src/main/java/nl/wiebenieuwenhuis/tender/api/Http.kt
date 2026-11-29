@@ -33,18 +33,34 @@ object WebCookieJar : CookieJar {
 }
 
 object Http {
-    /** One connection pool for the whole app. */
-    val client: OkHttpClient by lazy {
+    @Volatile private var current: OkHttpClient? = null
+
+    /** One connection pool for the whole app. Read it each time: it is replaced by [renewTls]. */
+    val client: OkHttpClient get() = current ?: synchronized(this) { current ?: build().also { current = it } }
+
+    /**
+     * After a client certificate change: the same pool and settings with a new TLS socket factory.
+     * OkHttp reuses a connection only for the same factory, so no request uses one made with the
+     * old choice, also not one that is busy now (a live stream); those finish by themselves.
+     */
+    fun renewTls() {
+        val old = current ?: return
+        current = old.newBuilder().sslSocketFactory(ClientCertificate.newSocketFactory(), ClientCertificate.trustManager).build()
+        old.connectionPool.evictAll()
+    }
+
+    private fun build(): OkHttpClient =
         OkHttpClient.Builder()
             .cookieJar(WebCookieJar)
+            // Presents a server's client certificate when its proxy asks for one.
+            .sslSocketFactory(ClientCertificate.newSocketFactory(), ClientCertificate.trustManager)
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .callTimeout(0, TimeUnit.SECONDS)
             .pingInterval(20, TimeUnit.SECONDS)
             .build()
-    }
 
-    fun withTimeout(seconds: Long): OkHttpClient = client.newBuilder()
+    fun withTimeout(seconds: Long, base: OkHttpClient = client): OkHttpClient = base.newBuilder()
         .connectTimeout(minOf(seconds, 8), TimeUnit.SECONDS)
         .readTimeout(seconds, TimeUnit.SECONDS)
         .callTimeout(seconds + 2, TimeUnit.SECONDS)

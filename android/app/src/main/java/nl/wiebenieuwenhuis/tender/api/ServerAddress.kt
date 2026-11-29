@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
@@ -56,7 +57,7 @@ object ServerAddress {
      * login. All are tried at once; a better guess still wins over a faster one, but once one
      * has answered the others get only `graceMs` more.
      */
-    suspend fun firstReachable(candidates: List<HttpUrl>, timeoutMs: Long = 4000, graceMs: Long = 1000): HttpUrl? {
+    suspend fun firstReachable(candidates: List<HttpUrl>, timeoutMs: Long = 4000, graceMs: Long = 1000, http: OkHttpClient = Http.client): HttpUrl? {
         if (candidates.size <= 1) return candidates.firstOrNull()
         return coroutineScope {
             val results = arrayOfNulls<Boolean>(candidates.size)
@@ -74,7 +75,7 @@ object ServerAddress {
             }
             val jobs = candidates.mapIndexed { i, url ->
                 launch {
-                    val ok = withTimeoutOrNull(timeoutMs) { answers(url) } ?: false
+                    val ok = withTimeoutOrNull(timeoutMs) { answers(url, http) } ?: false
                     synchronized(lock) { results[i] = ok }
                     check()
                     if (ok) synchronized(lock) {
@@ -95,10 +96,12 @@ object ServerAddress {
         }
     }
 
-    private suspend fun answers(base: HttpUrl): Boolean = runCatching {
+    private suspend fun answers(base: HttpUrl, http: OkHttpClient): Boolean = runCatching {
         val url = base.newBuilder().addPathSegment("api").addPathSegment("version").build()
-        Http.withTimeout(4).newCall(Request.Builder().url(url).build()).await().use { res ->
+        Http.withTimeout(4, http).newCall(Request.Builder().url(url).build()).await().use { res ->
             if (res.code == 401) return@use true
+            // A proxy asking for a client certificate: the address is right, the error comes later.
+            if (res.code == 400 || res.code == 403) return@use ClientCertificate.isRefusal(res, res.peekBody(4096).bytes())
             if (res.code != 200) return@use false
             res.body.string().trim().firstOrNull()?.isDigit() == true
         }

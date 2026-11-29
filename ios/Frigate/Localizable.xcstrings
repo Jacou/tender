@@ -3081,6 +3081,16 @@
         }
       }
     },
+    "Certificate password": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wachtwoord van certificaat"
+          }
+        }
+      }
+    },
     "Change how the app connects to this server. Use the authenticated port (8971) when connecting from outside its network.": {
       "localizations": {
         "de": {
@@ -3317,6 +3327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Client-ID"
+          }
+        }
+      }
+    },
+    "Client certificate": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clientcertificaat"
           }
         }
       }
@@ -5065,6 +5085,16 @@
         }
       }
     },
+    "For a proxy that asks for one": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voor een proxy die erom vraagt"
+          }
+        }
+      }
+    },
     "For all cameras that have no recording settings of their own.": {
       "localizations": {
         "de": {
@@ -6037,6 +6067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Het wordt uit de config van Frigate gehaald."
+          }
+        }
+      }
+    },
+    "It is removed when you save. The file you added it from stays where it is.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het wordt verwijderd als je opslaat. Het bestand waaruit je het hebt toegevoegd blijft staan."
           }
         }
       }
@@ -9876,6 +9916,16 @@
         }
       }
     },
+    "Remove the client certificate?": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clientcertificaat verwijderen?"
+          }
+        }
+      }
+    },
     "Remove this user?": {
       "localizations": {
         "de": {
@@ -12140,6 +12190,16 @@
         }
       }
     },
+    "The certificate could not be saved in the Keychain (error %@).": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het certificaat kon niet in de sleutelhanger worden bewaard (fout %@)."
+          }
+        }
+      }
+    },
     "The class and all its images are removed. Train the model again afterwards.": {
       "localizations": {
         "de": {
@@ -12316,6 +12376,16 @@
         }
       }
     },
+    "The password that protects the certificate file.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het wachtwoord waarmee het certificaatbestand beveiligd is."
+          }
+        }
+      }
+    },
     "The picture appears once Frigate has the stream.": {
       "localizations": {
         "de": {
@@ -12328,6 +12398,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Het beeld verschijnt zodra Frigate de stream heeft."
+          }
+        }
+      }
+    },
+    "The proxy in front of Frigate refused the connection. If it asks for a client certificate, add one.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De proxy voor Frigate weigerde de verbinding. Vraagt die om een clientcertificaat, voeg er dan een toe."
           }
         }
       }
@@ -12664,6 +12744,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deze camera heeft geen zones of maskers."
+          }
+        }
+      }
+    },
+    "This certificate is already in the Mac's keychain. Remove it in Keychain Access, then add it again.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit certificaat staat al in de sleutelhanger van de Mac. Verwijder het in Sleutelhangertoegang en voeg het daarna opnieuw toe."
+          }
+        }
+      }
+    },
+    "This file does not hold a certificate with its private key.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit bestand bevat geen certificaat met de bijbehorende privésleutel."
           }
         }
       }
@@ -13595,6 +13695,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Met beweging"
+          }
+        }
+      }
+    },
+    "Wrong password for this certificate.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verkeerd wachtwoord voor dit certificaat."
           }
         }
       }

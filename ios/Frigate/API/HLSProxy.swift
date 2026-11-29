@@ -5,8 +5,10 @@ import Network
 /// passes through camera streams tagged `hev1`. This tiny localhost proxy forwards VOD
 /// requests to the Frigate server and rewrites the tag in init segments.
 ///
-/// Local URL layout: http://127.0.0.1:<port>/<hex encoded upstream origin>/vod/...
-/// Segment URLs in the playlist are relative, so they resolve through the proxy too.
+/// Local URL layout: http://127.0.0.1:<port>/<token>/<hex encoded upstream origin>/vod/...
+/// Segment URLs in the playlist are relative, so they resolve through the proxy too. The token
+/// is random per launch, so other apps on the device (a Mac especially) cannot use the proxy to
+/// reach the server with the app's login cookie or client certificate.
 final class HLSProxy: @unchecked Sendable {
     static let shared = HLSProxy()
 
@@ -16,22 +18,34 @@ final class HLSProxy: @unchecked Sendable {
     /// When the listener last answered a test connection.
     private var lastAlive = Date.distantPast
     private let ready = DispatchSemaphore(value: 0)
-    private let session: URLSession = {
-        let c = URLSessionConfiguration.default
-        c.httpCookieStorage = .shared
-        c.timeoutIntervalForRequest = 30
-        return URLSession(configuration: c)
-    }()
-
+    /// For playlists and segments; replaced by `renewSessions`.
+    private var session = HLSProxy.makeSession(delegate: ClientCertificateDelegate.shared)
     /// For streamed files; its delegate is each MP4Stream.
-    private let streamSession: URLSession = {
+    private var streamSession = HLSProxy.makeSession(delegate: MP4StreamRouter.shared)
+
+    private static func makeSession(delegate: URLSessionDelegate) -> URLSession {
         let c = URLSessionConfiguration.default
         c.httpCookieStorage = .shared
         c.timeoutIntervalForRequest = 30
-        return URLSession(configuration: c, delegate: MP4StreamRouter.shared, delegateQueue: nil)
-    }()
+        return URLSession(configuration: c, delegate: delegate, delegateQueue: nil)
+    }
 
     private init() {}
+
+    /// After a client certificate is added, changed or removed: new sessions, so no request goes
+    /// over a pooled connection made with the old choice. Requests under way finish on the old ones.
+    func renewSessions() {
+        queue.async { [self] in
+            let old = (session, streamSession)
+            session = Self.makeSession(delegate: ClientCertificateDelegate.shared)
+            streamSession = Self.makeSession(delegate: MP4StreamRouter.shared)
+            old.0.finishTasksAndInvalidate()
+            old.1.finishTasksAndInvalidate()
+        }
+    }
+
+    /// Random per launch; the first path segment of every proxy URL.
+    private static let token = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
 
     /// Query item on a proxy URL that becomes the playlist's EXT-X-START.
     private static let startKey = "tender_start"
@@ -41,18 +55,24 @@ final class HLSProxy: @unchecked Sendable {
     /// (EXT-X-START): it then loads only the video from there, where a seek after opening first
     /// loads the beginning too (2 to 4 times slower to start on a slow connection, measured).
     func url(for upstream: URL, playlistStart: Double? = nil) -> URL {
-        guard startIfNeeded(), let scheme = upstream.scheme, let host = upstream.host else { return upstream }
-        let origin = "\(scheme)://\(host)\(upstream.port.map { ":\($0)" } ?? "")"
-        let hex = origin.utf8.map { String(format: "%02x", $0) }.joined()
-        var comps = URLComponents(url: upstream, resolvingAgainstBaseURL: false)!
-        comps.scheme = "http"
-        comps.host = "127.0.0.1"
-        comps.port = Int(port)
-        comps.path = "/\(hex)\(comps.path)"
+        guard startIfNeeded(), var comps = Self.local(upstream, port: port) else { return upstream }
         if let playlistStart, playlistStart > 0 {
             comps.queryItems = (comps.queryItems ?? []) + [URLQueryItem(name: Self.startKey, value: String(format: "%.3f", playlistStart))]
         }
         return comps.url ?? upstream
+    }
+
+    /// `upstream` as a URL on the proxy listening on `port`.
+    private static func local(_ upstream: URL, port: UInt16) -> URLComponents? {
+        guard let scheme = upstream.scheme, let host = upstream.host,
+              var comps = URLComponents(url: upstream, resolvingAgainstBaseURL: false) else { return nil }
+        let origin = "\(scheme)://\(host)\(upstream.port.map { ":\($0)" } ?? "")"
+        let hex = origin.utf8.map { String(format: "%02x", $0) }.joined()
+        comps.scheme = "http"
+        comps.host = "127.0.0.1"
+        comps.port = Int(port)
+        comps.path = "/\(token)/\(hex)\(comps.path)"
+        return comps
     }
 
     /// A proxy URL that works now. After the app slept, the proxy may listen again on another
@@ -187,6 +207,9 @@ final class HLSProxy: @unchecked Sendable {
             if c.queryItems?.isEmpty == true { c.queryItems = nil }
             upstream = c.url ?? upstream
         }
+        // A server that wants a client certificate: the player cannot present one, so its media
+        // segments come through here too instead of straight from the server.
+        let segmentPort: UInt16? = ClientCertificate.applies(to: upstream) ? port : nil
         var req = URLRequest(url: upstream)
         req.httpMethod = parts[0] == "HEAD" ? "HEAD" : "GET"
         for line in lines.dropFirst() {
@@ -215,6 +238,7 @@ final class HLSProxy: @unchecked Sendable {
                     let t = line.trimmingCharacters(in: .whitespaces)
                     guard !t.isEmpty, !t.hasPrefix("#"), !t.contains("://"),
                           let abs = URL(string: t, relativeTo: base)?.absoluteURL else { return line }
+                    if let segmentPort { return Self.local(abs, port: segmentPort)?.url?.absoluteString ?? abs.absoluteString }
                     return abs.absoluteString
                 }
                 // Not PRECISE: from the start of the piece holding that moment, at most a few
@@ -235,8 +259,10 @@ final class HLSProxy: @unchecked Sendable {
     }
 
     private func upstreamURL(for path: String) -> URL? {
-        // "/<hex origin>/rest?query"
-        let trimmed = path.dropFirst()
+        // "/<token>/<hex origin>/rest?query"
+        let prefix = "/\(Self.token)/"
+        guard path.hasPrefix(prefix) else { return nil }
+        let trimmed = path.dropFirst(prefix.count)
         guard let slash = trimmed.firstIndex(of: "/") else { return nil }
         let hex = trimmed[..<slash]
         var bytes = [UInt8]()
@@ -311,6 +337,12 @@ final class MP4StreamRouter: NSObject, URLSessionDataDelegate, @unchecked Sendab
     func add(_ s: MP4Stream, for task: URLSessionTask) { lock.lock(); streams[task.taskIdentifier] = s; lock.unlock() }
     private func stream(_ task: URLSessionTask) -> MP4Stream? { lock.lock(); defer { lock.unlock() }; return streams[task.taskIdentifier] }
     private func remove(_ task: URLSessionTask) { lock.lock(); streams[task.taskIdentifier] = nil; lock.unlock() }
+
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let (disposition, credential) = ClientCertificate.answer(challenge)
+        completionHandler(disposition, credential)
+    }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
