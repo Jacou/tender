@@ -92,8 +92,11 @@ fun visibleSpan(scale: Float, offset: Offset, size: IntSize, aspect: Float?): Pa
 object Panorama {
     fun isPanoramic(aspect: Float) = aspect > 2.2f
     const val BOX_ASPECT = 16f / 9f
-    fun fills(camera: String) = Prefs.bool("panoramaFill.$camera", true)
-    fun setFills(camera: String, on: Boolean) { if (fills(camera) != on) Prefs.setBool("panoramaFill.$camera", on) }
+    // Per server and camera: two servers can each have a camera of the same name. The camera-only
+    // key of the first builds is still read.
+    private fun key(server: String, camera: String) = "panoramaFill.$server.$camera"
+    fun fills(server: String, camera: String) = Prefs.bool(key(server, camera), Prefs.bool("panoramaFill.$camera", true))
+    fun setFills(server: String, camera: String, on: Boolean) { if (fills(server, camera) != on) Prefs.setBool(key(server, camera), on) }
 }
 
 /** Where the filled view is in the panorama: a thin track with the visible part lit. */
@@ -110,8 +113,10 @@ fun PanoramaPosition(left: Float, span: Float, modifier: Modifier = Modifier) {
  * fingers always; one finger only while `zoomed()`. An event in which a finger goes down or lifts
  * is skipped: the centroid leaps there (to the finger that stays), and following it would throw
  * the picture aside when one finger is lifted while zooming and panning at once.
+ * `onEnd`: once the fingers have lifted after a pinch or pan.
  */
-suspend fun PointerInputScope.detectPinch(zoomed: () -> Boolean, onStep: (centroid: Offset, pan: Offset, zoom: Float) -> Unit) {
+suspend fun PointerInputScope.detectPinch(zoomed: () -> Boolean, onEnd: () -> Unit = {},
+                                          onStep: (centroid: Offset, pan: Offset, zoom: Float) -> Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         // One finger on a zoomed picture pans only once it has moved past the touch slop: until
@@ -134,6 +139,7 @@ suspend fun PointerInputScope.detectPinch(zoomed: () -> Boolean, onStep: (centro
                 event.changes.forEach { if (it.positionChanged()) it.consume() }
             }
         } while (event.changes.any { it.pressed })
+        if (panning) onEnd()
     }
 }
 

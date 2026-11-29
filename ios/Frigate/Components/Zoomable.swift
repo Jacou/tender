@@ -60,7 +60,12 @@ struct Zoomable: ViewModifier {
                 .onAppear { applyFill(geo.size) }
                 .onChange(of: geo.size) { _, size in applyFill(size, keepZoom: true) }
                 .onChange(of: contentAspect) { _, _ in applyFill(geo.size, keepZoom: true) }
-                .onChange(of: fill?.wrappedValue) { _, _ in applyFill(geo.size, keepZoom: true) }
+                .onChange(of: fill?.wrappedValue) { old, new in
+                    // No longer a panorama box (the picture turned out not to be panoramic, after
+                    // the previous camera's shape had made it look like one, or the screen became
+                    // wide): back to the whole picture rather than keeping its fill.
+                    if old != nil && new == nil { reset(); report(geo.size) } else { applyFill(geo.size, keepZoom: true) }
+                }
                 .onChange(of: scale) { _, _ in report(geo.size) }
                 .onChange(of: offset) { _, _ in report(geo.size) }
                 .onChange(of: resetKey) { _, _ in reset(); applyFill(geo.size) }
@@ -313,9 +318,12 @@ enum Panorama {
     static func isPanoramic(_ aspect: CGFloat) -> Bool { aspect > 2.2 }
     static let boxAspect: CGFloat = 16 / 9
 
-    static func fill(camera: String) -> Binding<Bool> {
-        let key = "panoramaFill." + camera
-        return Binding(get: { UserDefaults.standard.object(forKey: key) as? Bool ?? true },
+    /// Per server and camera: two servers can each have a camera of the same name. The camera-only
+    /// key of the first builds is still read.
+    static func fill(server: UUID, camera: String) -> Binding<Bool> {
+        let key = "panoramaFill.\(server.uuidString).\(camera)"
+        let old = "panoramaFill." + camera
+        return Binding(get: { UserDefaults.standard.object(forKey: key) as? Bool ?? UserDefaults.standard.object(forKey: old) as? Bool ?? true },
                        set: { UserDefaults.standard.set($0, forKey: key) })
     }
 }

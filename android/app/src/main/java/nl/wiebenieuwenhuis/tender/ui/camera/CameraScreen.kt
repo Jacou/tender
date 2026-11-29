@@ -660,10 +660,15 @@ private fun VideoBox(
     // The picture's shape, so zoom and pan stop at the picture and not at the black bars.
     val aspect = if (player.videoWidth > 0) (player.videoWidth / player.videoHeight).toFloat() else camera.aspectRatio
     // A panorama starts filled when the viewer left it so; a new box or picture keeps a deeper zoom.
+    // No longer a panorama box (turned to landscape, which shows the whole picture as on iOS): back
+    // to the whole picture.
+    var wasPanorama by remember { mutableStateOf(false) }
     LaunchedEffect(box, aspect, panorama) {
         if (box == IntSize.Zero) return@LaunchedEffect
         val filled = fillScale(box, aspect)
-        if (panorama && Panorama.fills(camera.name) && scale < filled) { scale = filled; offset = Offset.Zero }
+        if (panorama && Panorama.fills(conn.id, camera.name) && scale < filled) { scale = filled; offset = Offset.Zero }
+        else if (!panorama && wasPanorama) { scale = 1f; offset = Offset.Zero }
+        wasPanorama = panorama
         offset = clampOffset(offset, scale, box, aspect)
     }
     val zoomed = scale > 1.01f
@@ -683,10 +688,12 @@ private fun VideoBox(
         Box(Modifier.fillMaxSize()
             .onSizeChanged { box = it }
             .pointerInput(aspect, panorama) {
-                detectPinch({ scale > 1f }) { centroid, pan, zoom ->
+                // Ending filled or beyond counts as filled; back to the whole picture does not.
+                // Written once the fingers lift, as on iOS.
+                detectPinch({ scale > 1f }, onEnd = {
+                    if (panorama) Panorama.setFills(conn.id, camera.name, scale >= fillScale(size, aspect) - 0.02f)
+                }) { centroid, pan, zoom ->
                     pinchStep(scale, offset, centroid, pan, zoom, size, 6f, aspect).let { (s, o) -> scale = s; offset = o }
-                    // Ending filled or beyond counts as filled; back to the whole picture does not.
-                    if (panorama) Panorama.setFills(camera.name, scale >= fillScale(size, aspect) - 0.02f)
                 }
             }
             // Double-tap only while it does something (a panorama: filled <-> the whole picture;
@@ -696,8 +703,8 @@ private fun VideoBox(
                 detectTapGestures(onDoubleTap = if (panorama || zoomed || canFill) ({
                     val filled = fillScale(size, aspect)
                     when {
-                        panorama -> if (kotlin.math.abs(scale - filled) < 0.05f) { scale = 1f; offset = Offset.Zero; Panorama.setFills(camera.name, false) }
-                                    else { scale = filled; offset = Offset.Zero; Panorama.setFills(camera.name, true) }
+                        panorama -> if (kotlin.math.abs(scale - filled) < 0.05f) { scale = 1f; offset = Offset.Zero; Panorama.setFills(conn.id, camera.name, false) }
+                                    else { scale = filled; offset = Offset.Zero; Panorama.setFills(conn.id, camera.name, true) }
                         zoomed -> { scale = 1f; offset = Offset.Zero }
                         else -> { scale = filled; offset = Offset.Zero }
                     }

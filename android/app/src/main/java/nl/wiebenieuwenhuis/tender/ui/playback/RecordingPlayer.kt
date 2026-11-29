@@ -273,7 +273,7 @@ fun PlayerTexture(player: ExoPlayer, aspect: Float, modifier: Modifier = Modifie
  * A recording with pinch to zoom and drag to pan while zoomed; a tap toggles the controls. A
  * double tap zooms back out, or fills the box with a letterboxed picture. `panoramaCamera`: a
  * panoramic camera's name when its box is 16:9 on a phone; it then starts filled and a double tap
- * switches between filled and the whole picture (remembered per camera, as live).
+ * switches between filled and the whole picture (remembered per camera of server `serverId`, as live).
  *
  * `key`: when it changes (another camera in the same player), the zoom starts over.
  *
@@ -283,16 +283,21 @@ fun PlayerTexture(player: ExoPlayer, aspect: Float, modifier: Modifier = Modifie
  * fills its box need not.
  */
 @Composable
-fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, key: Any? = null, panoramaCamera: String? = null, onTap: () -> Unit) {
+fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, key: Any? = null, serverId: String = "", panoramaCamera: String? = null, onTap: () -> Unit) {
     var scale by remember(key) { mutableFloatStateOf(1f) }
     var offset by remember(key) { mutableStateOf(Offset.Zero) }
     var box by remember { mutableStateOf(IntSize.Zero) }
     val aspect = player.videoAspect.takeIf { it > 0f }
     val panorama = panoramaCamera != null && aspect != null && Panorama.isPanoramic(aspect)
+    // No longer a panorama (the next camera's picture turned out not to be one, after the previous
+    // camera's shape had made it look like one): back to the whole picture.
+    var wasPanorama by remember(key) { mutableStateOf(false) }
     LaunchedEffect(box, aspect, panorama) {
         if (box == IntSize.Zero) return@LaunchedEffect
         val filled = fillScale(box, aspect)
-        if (panorama && Panorama.fills(panoramaCamera!!) && scale < filled) { scale = filled; offset = Offset.Zero }
+        if (panorama && Panorama.fills(serverId, panoramaCamera!!) && scale < filled) { scale = filled; offset = Offset.Zero }
+        else if (!panorama && wasPanorama) { scale = 1f; offset = Offset.Zero }
+        wasPanorama = panorama
         offset = clampOffset(offset, scale, box, aspect)
     }
     val zoomed = scale > 1.01f
@@ -309,8 +314,8 @@ fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, key: A
                     onDoubleTap = if (panorama || zoomed || canFill) ({
                         val filled = fillScale(size, aspect)
                         when {
-                            panorama -> if (kotlin.math.abs(scale - filled) < 0.05f) { scale = 1f; offset = Offset.Zero; Panorama.setFills(panoramaCamera!!, false) }
-                                        else { scale = filled; offset = Offset.Zero; Panorama.setFills(panoramaCamera!!, true) }
+                            panorama -> if (kotlin.math.abs(scale - filled) < 0.05f) { scale = 1f; offset = Offset.Zero; Panorama.setFills(serverId, panoramaCamera!!, false) }
+                                        else { scale = filled; offset = Offset.Zero; Panorama.setFills(serverId, panoramaCamera!!, true) }
                             zoomed -> { scale = 1f; offset = Offset.Zero }
                             else -> { scale = filled; offset = Offset.Zero }
                         }
@@ -318,9 +323,10 @@ fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, key: A
                 )
             }
             .pointerInput(key, aspect, panorama) {
-                detectPinch({ scale > 1f }) { centroid, pan, zoom ->
+                detectPinch({ scale > 1f }, onEnd = {
+                    if (panorama) Panorama.setFills(serverId, panoramaCamera!!, scale >= fillScale(size, aspect) - 0.02f)
+                }) { centroid, pan, zoom ->
                     pinchStep(scale, offset, centroid, pan, zoom, size, 6f, aspect).let { (s, o) -> scale = s; offset = o }
-                    if (panorama) Panorama.setFills(panoramaCamera!!, scale >= fillScale(size, aspect) - 0.02f)
                 }
             },
     ) {

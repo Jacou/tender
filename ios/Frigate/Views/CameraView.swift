@@ -349,8 +349,9 @@ struct CameraView: View {
                 if !player.playing { LivePoster(client: client, camera: camera.name).allowsHitTesting(false) }
             }
             .zoomable(contentAspect: videoAspect(camera),
-                      fill: fillsPanorama(camera) ? Panorama.fill(camera: camera.name) : nil,
-                      onViewport: { panoramaViewport = $0 })
+                      fill: fillsPanorama(camera) ? Panorama.fill(server: route.serverID, camera: camera.name) : nil,
+                      // Only for a panorama: it redraws the screen on every pinch frame.
+                      onViewport: fillsPanorama(camera) ? { panoramaViewport = $0 } : nil)
             // Wide screens: a tap shows or hides the controls over the video, as in playback.
             .onTapGesture { if isWide { toggleOverlay() } }
             streamStatus
