@@ -200,6 +200,12 @@ EBTM3728EJ). The internal group "Intern" gets every build automatically.
 
 The Android app has no store release yet.
 
+## Contributing
+
+Contributions are welcome, also when made with an AI coding agent. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for what a change needs: both apps, Dutch strings, the UX
+rules, and what was tested.
+
 ## Repository layout
 
 ```
