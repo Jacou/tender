@@ -11,6 +11,10 @@ final class RecordingPlayer {
     var isBuffering = false
     var rate: Float = 1
     var error: String?
+    /// The video's own size once the item knows it (zero before): zoom goes by its shape.
+    var videoSize: CGSize = .zero
+    /// The video's width / height, nil until known.
+    var videoAspect: CGFloat? { videoSize.width > 0 && videoSize.height > 0 ? videoSize.width / videoSize.height : nil }
     var isScrubbing = false
     /// Incremented each time the current item plays to its end.
     var finishedCount = 0
@@ -18,6 +22,7 @@ final class RecordingPlayer {
     private var timeObserver: Any?
     private var statusObserver: NSKeyValueObservation?
     private var itemStatusObserver: NSKeyValueObservation?
+    private var sizeObserver: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
     private var stallObserver: NSObjectProtocol?
     private(set) var url: URL?
@@ -76,6 +81,10 @@ final class RecordingPlayer {
         // early start in checkProgress). Once it plays, the buffer goes back to automatic so it
         // keeps loading ahead.
         item.preferredForwardBufferDuration = 2
+        sizeObserver = item.observe(\.presentationSize, options: [.new]) { [weak self] item, _ in
+            let size = item.presentationSize
+            Task { @MainActor in if size.width > 0, size.height > 0 { self?.videoSize = size } }
+        }
         itemStatusObserver = item.observe(\.status) { [weak self] item, _ in
             let failed = item.status == .failed
             let message = item.error?.localizedDescription

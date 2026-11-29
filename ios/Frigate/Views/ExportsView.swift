@@ -638,7 +638,7 @@ struct ExportPlayerView: View {
     private var video: some View {
         ZStack {
             PlayerLayerView(player: player.player)
-                .zoomable()
+                .zoomable(contentAspect: player.videoAspect)
                 .onTapGesture {
                     withAnimation(.easeOut(duration: 0.2)) { overlayVisible.toggle() }
                     overlayToken += 1
