@@ -93,6 +93,9 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
     var status by mutableStateOf<ConnectionStatus>(ConnectionStatus.Connecting)
     var client by mutableStateOf<FrigateClient?>(null)
     var usingRemote by mutableStateOf(false)
+    /** Offline while an address of the server is on the local network and Android 17 blocks it. */
+    var localNetworkBlocked by mutableStateOf(false)
+        private set
     var version by mutableStateOf<String?>(null)
     var config by mutableStateOf<FrigateConfig?>(null)
         private set
@@ -324,7 +327,12 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
             jobs.forEach { it.cancel() }
             result
         }
-        val a = picked ?: run { status = ConnectionStatus.Offline(lastError.message ?: L(R.string.not_reachable)); return }
+        val a = picked ?: run {
+            status = ConnectionStatus.Offline(lastError.message ?: L(R.string.not_reachable))
+            checkLocalNetwork(candidates.map { it.first })
+            return
+        }
+        localNetworkBlocked = false
         if (client != null && client?.baseUrl != a.client.baseUrl) stopActivityFeed()
         client = a.client
         usingRemote = a.remote
@@ -337,6 +345,16 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         status = ConnectionStatus.Online
         lastSeen = Date()
         refresh()
+    }
+
+    /** Could not connect: blocked by the local network permission? Then ask (once) and let Live say so. */
+    private fun checkLocalNetwork(urls: List<String>) {
+        if (LocalNetwork.granted) { localNetworkBlocked = false; return }
+        scope.launch {
+            val local = urls.any { LocalNetwork.mayBeLocal(it) }
+            localNetworkBlocked = local && !LocalNetwork.granted
+            if (local) LocalNetwork.askAfterFailure(urls)
+        }
     }
 
     fun applyConfig(c: FrigateConfig?) {

@@ -8,16 +8,17 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import android.content.pm.PackageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import nl.wiebenieuwenhuis.tender.api.Format
 import nl.wiebenieuwenhuis.tender.app.AppModel
+import nl.wiebenieuwenhuis.tender.app.LocalNetwork
 import nl.wiebenieuwenhuis.tender.ui.AppRoot
 import nl.wiebenieuwenhuis.tender.ui.theme.TenderTheme
 
@@ -33,22 +34,26 @@ class MainActivity : ComponentActivity() {
         pendingUri = intent?.data
         setContent { TenderTheme { AppRoot(this) } }
         ProcessLifecycleOwner.get().lifecycle.addObserver(foreground)
-        askForLocalNetwork()
+        LocalNetwork.update(this)
     }
 
-    /**
-     * Android 17 blocks connections to local network addresses (a server at home, or a name the
-     * home DNS points at one) for apps without this permission: they time out. Asked at launch;
-     * once granted, every server connects again.
-     */
-    private val localNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) AppModel.scope.launch { AppModel.refreshAll(reloadConfig = true) }
+    private var permissionResult: CompletableDeferred<Boolean>? = null
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        LocalNetwork.update(this)
+        val waiting = permissionResult
+        permissionResult = null
+        if (waiting != null) waiting.complete(granted)
+        // Answered after the activity was recreated (rotated): nobody waits, so refresh here.
+        else if (granted) AppModel.scope.launch { AppModel.refreshAll(reloadConfig = true) }
     }
 
-    private fun askForLocalNetwork() {
-        if (android.os.Build.VERSION.SDK_INT < 37) return
-        if (checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return
-        localNetwork.launch(LOCAL_NETWORK)
+    /** Shows the system's permission dialog and waits for the answer (false when Android shows none). */
+    suspend fun requestPermission(permission: String): Boolean {
+        permissionResult?.complete(false)
+        val result = CompletableDeferred<Boolean>()
+        permissionResult = result
+        permissionLauncher.launch(permission)
+        return result.await()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -70,6 +75,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         ProcessLifecycleOwner.get().lifecycle.removeObserver(foreground)
+        permissionResult?.complete(false)
         if (current === this) current = null
         super.onDestroy()
     }
@@ -79,6 +85,8 @@ class MainActivity : ComponentActivity() {
         private var started = false
         override fun onStart(owner: LifecycleOwner) {
             Format.refreshClock()
+            // Back from the app's settings, where local network access may have been switched on.
+            current?.let { LocalNetwork.update(it) }
             if (!started) { started = true; return }
             AppModel.scope.launch { AppModel.refreshAll(reloadConfig = true) }
         }
@@ -86,8 +94,6 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
-
         /** The running activity, for things that need one (full screen, picture in picture). */
         var current: MainActivity? = null
             private set
