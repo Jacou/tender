@@ -847,6 +847,12 @@ enum FrigateFormat {
 }
 
 extension String {
+    /// A noun inside a sentence ("New zone"): lowercase, except in German, where nouns keep
+    /// their capital ("Neue Zone").
+    var inSentence: String {
+        Bundle.main.preferredLocalizations.first == "de" ? self : lowercased()
+    }
+
     var capitalizedFirst: String {
         guard let f = first else { return self }
         return f.uppercased() + dropFirst()

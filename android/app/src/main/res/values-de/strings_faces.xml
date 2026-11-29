@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="faces_unknown">Unbekannt</string>
+    <string name="faces_select">Auswählen</string>
+    <string name="faces_add_face">Gesicht hinzufügen</string>
+    <plurals name="faces_n_faces">
+        <item quantity="one">1 Gesicht</item>
+        <item quantity="other">%1$d Gesichter</item>
+    </plurals>
+    <string name="faces_off">Die Gesichtserkennung ist auf deinen Servern aus.</string>
+    <string name="faces_recent">Neueste Erkennungen</string>
+    <string name="faces_faces">Gesichter</string>
+    <string name="faces_all">Alle</string>
+    <string name="faces_add_first">Du musst mindestens ein Gesicht zur Bibliothek hinzufügen, damit die Gesichtserkennung funktioniert.</string>
+    <string name="faces_no_faces">Keine Gesichter verfügbar</string>
+    <string name="faces_upload_image">Bild hochladen</string>
+    <string name="faces_photo_library">Fotos</string>
+    <string name="faces_files">Dateien</string>
+    <string name="faces_no_attempts">Es gibt keine neuen Versuche zur Gesichtserkennung</string>
+    <string name="faces_no_recent_result">Keine neuen Bilder mit diesem Ergebnis.</string>
+    <string name="faces_name">Name</string>
+    <string name="faces_rename_face">Gesicht umbenennen</string>
+    <string name="faces_delete_name">%1$s löschen?</string>
+    <string name="faces_delete_name_message">Dadurch werden alle zugehörigen Gesichter endgültig gelöscht.</string>
+    <plurals name="faces_delete_n_faces_q">
+        <item quantity="one">1 Gesicht löschen?</item>
+        <item quantity="other">%1$d Gesichter löschen?</item>
+    </plurals>
+    <string name="faces_cannot_undo">Diese Aktion kann nicht rückgängig gemacht werden.</string>
+    <string name="faces_name_taken">Es gibt bereits ein Gesicht mit diesem Namen.</string>
+    <string name="faces_not_a_picture">Diese Datei ist kein Bild.</string>
+    <string name="faces_uploaded">Bild erfolgreich hochgeladen.</string>
+    <string name="faces_trained">Gesicht erfolgreich trainiert.</string>
+    <string name="faces_reclassified">Gesicht erfolgreich neu klassifiziert.</string>
+    <string name="faces_tries_hint">Die Versuche für dieses Objekt; die markierten werden verwendet.</string>
+    <string name="faces_not_recognized">Frigate hat dieses Gesicht nicht erkannt.</string>
+    <string name="faces_frigate_thought">Frigate dachte: %1$s, %2$s</string>
+    <string name="faces_train_as">Gesicht trainieren als:</string>
+    <string name="faces_reclassify_as">Gesicht neu klassifizieren als:</string>
+    <string name="faces_new_face">Neues Gesicht</string>
+    <string name="faces_reprocess">Gesicht erneut verarbeiten</string>
+    <plurals name="faces_delete_n_faces">
+        <item quantity="one">1 Gesicht löschen</item>
+        <item quantity="other">%1$d Gesichter löschen</item>
+    </plurals>
+    <string name="faces_delete_face">Gesicht löschen</string>
+</resources>

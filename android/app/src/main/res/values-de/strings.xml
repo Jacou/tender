@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tender</string>
+    <string name="more_than_hour">&gt; 1 Std.</string>
+    <string name="today">Heute</string>
+    <string name="yesterday">Gestern</string>
+    <string name="just_now">Gerade eben</string>
+    <string name="minutes_ago">vor %1$d Min.</string>
+    <string name="hours_ago">vor %1$d Std.</string>
+    <plurals name="days_ago">
+        <item quantity="one">vor %1$d Tag</item>
+        <item quantity="other">vor %1$d Tagen</item>
+    </plurals>
+    <string name="error_invalid_url">Die Serveradresse ist keine gültige URL.</string>
+    <string name="error_http">Der Server antwortete mit %1$d%2$s.</string>
+    <string name="error_unauthorized">Anmeldung fehlgeschlagen. Prüfe Benutzername und Passwort.</string>
+    <string name="error_not_frigate">Diese Adresse antwortet nicht wie ein Frigate-Server.</string>
+    <string name="no_recordings_in_span">Keine Aufnahmen in diesem Zeitraum</string>
+    <string name="problem_disk_small">Der Speicher ist zu klein, um Aufnahmen so lange wie eingestellt zu behalten</string>
+    <string name="problem_detector_very_slow">Detektor %1$s ist sehr langsam (%2$d ms)</string>
+    <string name="problem_detector_slow">Detektor %1$s ist langsam (%2$d ms)</string>
+    <string name="problem_camera_offline">%1$s ist offline</string>
+    <string name="problem_camera_skips">%1$s überspringt %2$d%% der Erkennungen</string>
+    <string name="connecting">Verbinden…</string>
+    <string name="offline_last_seen">Offline · zuletzt gesehen %1$s</string>
+    <string name="offline">Offline</string>
+    <plurals name="n_cameras">
+        <item quantity="one">%1$d Kamera</item>
+        <item quantity="other">%1$d Kameras</item>
+    </plurals>
+    <string name="remote">Extern</string>
+    <string name="local">Lokal</string>
+    <string name="not_reachable">Nicht erreichbar</string>
+    <string name="all_servers">Alle Server</string>
+    <string name="server">Server</string>
+    <string name="back">Zurück</string>
+    <string name="try_again">Erneut versuchen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="ok">OK</string>
+    <string name="done">Fertig</string>
+    <string name="save">Speichern</string>
+    <string name="delete">Löschen</string>
+    <string name="remove">Entfernen</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="rename">Umbenennen</string>
+    <string name="close">Schließen</string>
+    <string name="add">Hinzufügen</string>
+    <string name="not_saved">Nicht gespeichert</string>
+    <string name="show_password">Passwort anzeigen</string>
+    <string name="hide_password">Passwort ausblenden</string>
+    <string name="tab_live">Live</string>
+    <string name="tab_review">Überprüfen</string>
+    <string name="tab_explore">Erkunden</string>
+    <string name="tab_more">Mehr</string>
+    <string name="exports">Exporte</string>
+    <string name="classification">Klassifizierung</string>
+    <string name="face_library">Gesichterbibliothek</string>
+    <string name="chat">Chat</string>
+    <string name="settings">Einstellungen</string>
+    <string name="exports_subtitle">In Frigate gespeicherte Clips</string>
+    <string name="classification_subtitle">Bring Frigate bei, was es sieht</string>
+    <string name="face_library_subtitle">Erkenne die Personen, die Frigate sieht</string>
+    <string name="chat_subtitle">Frag Frigate zu deinen Kameras</string>
+    <string name="settings_subtitle">Server und Liveansicht</string>
+    <plurals name="n_clips">
+        <item quantity="one">1 Clip</item>
+        <item quantity="other">%1$d Clips</item>
+    </plurals>
+</resources>

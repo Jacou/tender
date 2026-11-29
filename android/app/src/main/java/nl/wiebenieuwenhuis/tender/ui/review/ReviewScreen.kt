@@ -76,6 +76,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.window.core.layout.WindowSizeClass
@@ -274,7 +275,13 @@ private fun KindBar(vm: ReviewModel, modifier: Modifier) {
                 onClick = { if (vm.kind != k) { vm.endSelecting(); vm.kind = k } },
                 shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
                 icon = {},
-                label = { Text(title, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                // Shrinks a little where the words are long (German "Erkennungen · 181"), so the
+                // count stays readable instead of being cut off.
+                label = {
+                    Text(title, maxLines = 1, softWrap = false,
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                            minFontSize = 10.sp, maxFontSize = androidx.compose.material3.LocalTextStyle.current.fontSize))
+                },
             )
         }
     }

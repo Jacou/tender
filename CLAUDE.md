@@ -3,11 +3,11 @@
 Two native apps for Frigate NVR in one repo:
 
 - `ios/`: SwiftUI app for iOS, iPadOS and Mac Catalyst (`ios/Frigate.xcodeproj`, scheme `Frigate`).
-  Strings in English, translations in `ios/Frigate/Localizable.xcstrings`. Release scripts in
+  Strings in English, Dutch and German translations in `ios/Frigate/Localizable.xcstrings`. Release scripts in
   `ios/scripts/`.
 - `android/`: Kotlin and Jetpack Compose port of the iOS app; see
   [android/docs/PORTING.md](android/docs/PORTING.md). Strings in `res/values`, Dutch in
-  `res/values-nl`.
+  `res/values-nl`, German in `res/values-de`.
 
 Keep the apps at the same level: a feature or fix in one belongs in the other too, unless the
 platform does not allow it.
@@ -16,3 +16,5 @@ platform does not allow it.
   adapted to Material 3).
 - Follow Frigate's web UI (source in `../frigate`) for names, flows and API use.
 - `scripts/lucide-icons.py` writes the camera group icons for both apps.
+- Every new string gets its Dutch and German translation in both apps. German uses "du" and
+  Frigate's own German terms (Live, Überprüfen, Erkunden, Alarme, Erkennungen).

@@ -3,6 +3,12 @@
   "strings": {
     "amazon": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amazon"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -19,6 +25,12 @@
     },
     "an_post": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An Post"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -35,6 +47,12 @@
     },
     "baby_crying": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weinendes Baby"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -51,6 +69,12 @@
     },
     "bark": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bellen"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -67,6 +91,12 @@
     },
     "bicycle": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fahrrad"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -83,6 +113,12 @@
     },
     "bird": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vogel"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -99,6 +135,12 @@
     },
     "boat": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boot"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -115,6 +157,12 @@
     },
     "bus": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bus"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -131,6 +179,12 @@
     },
     "canada_post": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canada Post"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -147,6 +201,12 @@
     },
     "car": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -163,6 +223,12 @@
     },
     "cat": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Katze"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -179,6 +245,12 @@
     },
     "deer": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reh"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -195,6 +267,12 @@
     },
     "dhl": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DHL"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -211,6 +289,12 @@
     },
     "dog": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hund"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -227,6 +311,12 @@
     },
     "dpd": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DPD"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -243,6 +333,12 @@
     },
     "face": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesicht"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -259,6 +355,12 @@
     },
     "fedex": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FedEx"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -275,6 +377,12 @@
     },
     "fire_alarm": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feueralarm"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -291,6 +399,12 @@
     },
     "fox": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuchs"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -307,6 +421,12 @@
     },
     "garbage_truck": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Müllwagen"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -323,6 +443,12 @@
     },
     "glass_breaking": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glasbruch"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -339,6 +465,12 @@
     },
     "gls": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GLS"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -355,6 +487,12 @@
     },
     "horse": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pferd"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -371,6 +509,12 @@
     },
     "license_plate": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kennzeichen"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -387,6 +531,12 @@
     },
     "motorcycle": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motorrad"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -403,6 +553,12 @@
     },
     "nzpost": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NZ Post"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -419,6 +575,12 @@
     },
     "on_demand": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manuell"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -435,6 +597,12 @@
     },
     "package": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paket"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -451,6 +619,12 @@
     },
     "person": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Person"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -467,6 +641,12 @@
     },
     "postnl": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostNL"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -483,6 +663,12 @@
     },
     "postnord": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostNord"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -499,6 +685,12 @@
     },
     "purolator": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purolator"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -515,6 +707,12 @@
     },
     "rabbit": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaninchen"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -531,6 +729,12 @@
     },
     "royal_mail": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Royal Mail"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -547,6 +751,12 @@
     },
     "skunk": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stinktier"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -563,6 +773,12 @@
     },
     "speech": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprache"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -579,6 +795,12 @@
     },
     "squirrel": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eichhörnchen"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -595,6 +817,12 @@
     },
     "truck": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lkw"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -611,6 +839,12 @@
     },
     "ups": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UPS"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -627,6 +861,12 @@
     },
     "usps": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USPS"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -643,6 +883,12 @@
     },
     "waste_bin": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abfallbehälter"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -659,6 +905,12 @@
     },
     "yell": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schrei"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",

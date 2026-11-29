@@ -307,7 +307,7 @@ fun ZoneEditorScreen(route: ZoneEditorRoute) {
     val kindName = d?.let { kindTitle(it.kind) } ?: ""
     val canSave = d != null && d.title.isNotBlank() && d.points.size >= 3 && !saving
     ScreenScaffold(
-        title = if (d?.isNew == true) stringResource(R.string.setup_new_shape, kindName.lowercase()) else kindName,
+        title = if (d?.isNew == true) stringResource(R.string.setup_new_shape, kindName.inSentence()) else kindName,
         subtitle = conn?.camera(camera)?.displayName ?: Format.prettyName(camera),
         actions = {
             ProgressButton(stringResource(R.string.save), busy = saving && !deleting, onClick = { save() }, enabled = canSave,
@@ -379,7 +379,7 @@ fun ZoneEditorScreen(route: ZoneEditorRoute) {
                 }
 
                 if (!d.isNew) {
-                    DestructiveWideButton(stringResource(R.string.setup_delete_shape, kindName.lowercase()), onClick = { confirmDelete = true },
+                    DestructiveWideButton(stringResource(R.string.setup_delete_shape, kindName.inSentence()), onClick = { confirmDelete = true },
                         busy = deleting, enabled = !saving)
                 }
             }
@@ -541,3 +541,7 @@ private fun ShapeCanvas(
     }
 }
 
+/** A noun inside a sentence ("New zone"): lowercase, except in German, where nouns keep their capital ("Neue Zone"). */
+@Composable
+private fun String.inSentence(): String =
+    if (androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "de") this else lowercase()

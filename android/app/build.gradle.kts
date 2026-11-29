@@ -52,7 +52,7 @@ android {
         buildConfig = true
     }
     androidResources {
-        localeFilters += listOf("en", "nl")
+        localeFilters += listOf("en", "nl", "de")
     }
 }
 

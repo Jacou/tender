@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exports_export">Exportieren</string>
+    <string name="exports_case">Fall</string>
+    <string name="exports_cases">Fälle</string>
+    <string name="exports_not_in_case">In keinem Fall</string>
+    <string name="exports_none">Keine Exporte</string>
+    <string name="exports_none_message">Clips, die du in Frigate exportierst oder bei der Wiedergabe in Frigate speicherst, erscheinen hier.</string>
+    <string name="exports_none_in_case">Keine Exporte in diesem Fall</string>
+    <string name="exports_none_in_case_message">Halte einen Export gedrückt, um ihn in diesen Fall zu verschieben.</string>
+    <string name="exports_exporting">Wird exportiert…</string>
+    <string name="exports_rename_export">Export umbenennen</string>
+    <string name="exports_name">Name</string>
+    <string name="exports_delete_title">Diesen Export löschen?</string>
+    <string name="exports_delete_message">Das Video wird vom Frigate-Server entfernt.</string>
+    <string name="exports_new_case">Neuer Fall</string>
+    <string name="exports_new_case_ellipsis">Neuer Fall…</string>
+    <string name="exports_new_case_on">Neuer Fall auf</string>
+    <string name="exports_case_name">Fallname</string>
+    <string name="exports_goes_into_it">%1$s kommt hinein.</string>
+    <string name="exports_the_export">Der Export</string>
+    <string name="exports_create">Erstellen</string>
+    <string name="exports_rename_case">Fall umbenennen</string>
+    <string name="exports_delete_case">Fall löschen</string>
+    <string name="exports_delete_case_title">Diesen Fall löschen?</string>
+    <string name="exports_delete_case_only">Nur Fall löschen</string>
+    <string name="exports_delete_case_and_exports">Fall und Exporte löschen</string>
+    <string name="exports_case_empty">Der Fall ist leer.</string>
+    <plurals name="exports_case_keeps">
+        <item quantity="one">Sein Export bleibt außerhalb eines Falls verfügbar, es sei denn, du löschst ihn auch.</item>
+        <item quantity="other">Seine %1$d Exporte bleiben außerhalb eines Falls verfügbar, es sei denn, du löschst sie auch.</item>
+    </plurals>
+    <plurals name="exports_n_exports">
+        <item quantity="one">%1$d Export</item>
+        <item quantity="other">%1$d Exporte</item>
+    </plurals>
+    <string name="exports_more_options">Weitere Optionen</string>
+    <string name="exports_move_to_case">In Fall verschieben</string>
+    <string name="exports_remove_from_case">Aus Fall entfernen</string>
+    <string name="exports_something_wrong">Etwas ist schiefgelaufen</string>
+    <string name="exports_share">Teilen</string>
+    <string name="exports_delete_export">Export löschen</string>
+    <string name="exports_preparing">Clip wird vorbereitet…</string>
+    <string name="exports_downloading">Wird heruntergeladen…</string>
+    <string name="exports_saved">Im Ordner Movies gespeichert</string>
+    <string name="exports_save_to_device">Auf Gerät speichern</string>
+    <string name="exports_play">Abspielen</string>
+    <string name="exports_pause">Pause</string>
+    <string name="exports_not_found">Dieser Export ist nicht mehr auf dem Server.</string>
+    <string name="exports_could_not_load">Der Export konnte nicht geladen werden</string>
+</resources>

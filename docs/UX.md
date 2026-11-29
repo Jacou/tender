@@ -74,7 +74,7 @@ screen breaks one, it is a bug.
 - Prefer an icon over a word where the icon is clear (sorting, objects in a picture). Object
   icons sit at the top left of a picture, everywhere.
 - Text in bars, buttons and chips never wraps: short labels, `lineLimit(1)`, `fixedSize()`.
-  Check it at iPhone width in Dutch, which is longer than English.
+  Check it at iPhone width in Dutch and German, which are longer than English.
 - Spacing is the same everywhere: the same space above a title, between sections and around
   cards. Videos and pictures have rounded corners, like cards.
 - Lists that scroll sideways run to the edge of the screen, not to the edge of the padding.
@@ -108,8 +108,9 @@ screen breaks one, it is a bug.
 
 ## Text
 
-- Every string is written in English in the code and translated in `Localizable.xcstrings`
-  (Dutch for now). Use Frigate's words for Frigate's features.
+- Every string is written in English in the code and translated into Dutch and German
+  (`Localizable.xcstrings`; `res/values-nl` and `res/values-de`). Use Frigate's words for
+  Frigate's features; German uses "du".
 
 ## Before building something new
 

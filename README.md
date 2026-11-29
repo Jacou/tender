@@ -120,7 +120,7 @@ of them.
 | Classification | Frigate's custom classification models: examples, training and the new-model wizard |
 | Chat | Ask Frigate's GenAI chat about your cameras and events, with streamed answers (when a server has a GenAI provider with the chat role, Frigate 0.18+) |
 | Settings | Servers (add, edit, remove, reorder; login and a remote address), Live settings, and per server Frigate's own settings: cameras, record, detect, objects, motion, review, audio, enrichments, profiles, users, zones and masks (with an editor), streams, camera address, add-camera wizard, system status and logs, config editor, Frigate's web interface, restart |
-| Everywhere | Pinch to zoom on live and recorded video, lighter streams on mobile data, landscape with an overlay that hides on tap, English and Dutch (follows the device language) |
+| Everywhere | Pinch to zoom on live and recorded video, lighter streams on mobile data, landscape with an overlay that hides on tap, English, Dutch and German (follows the device language) |
 
 What Frigate allows only admins (switching cameras and masks, deleting, renaming, settings) is
 hidden from viewers or shown disabled, as in Frigate's web UI.
@@ -203,7 +203,7 @@ The Android app has no store release yet.
 ## Contributing
 
 Contributions are welcome, also when made with an AI coding agent. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for what a change needs: both apps, Dutch strings, the UX
+[CONTRIBUTING.md](CONTRIBUTING.md) for what a change needs: both apps, Dutch and German strings, the UX
 rules, and what was tested.
 
 ## Repository layout

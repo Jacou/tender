@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_events">Ereignisse</string>
+    <string name="playback_timeline">Zeitleiste</string>
+    <string name="playback_detail">Details</string>
+    <string name="playback_pick_date">Datum wählen</string>
+    <string name="playback_pick_a_day">Wähle einen Tag</string>
+    <string name="playback_previous_month">Vorheriger Monat</string>
+    <string name="playback_next_month">Nächster Monat</string>
+    <string name="playback_recordings">Aufnahmen</string>
+    <string name="playback_alerts">Alarme</string>
+    <string name="playback_detections">Erkennungen</string>
+    <string name="playback_a11y_recordings">Aufnahmen</string>
+    <string name="playback_a11y_no_recordings">keine Aufnahmen</string>
+    <string name="playback_a11y_alerts">%1$d Alarme</string>
+    <string name="playback_a11y_detections">%1$d Erkennungen</string>
+
+    <string name="playback_back_10">10 Sekunden zurück</string>
+    <string name="playback_forward_10">10 Sekunden vor</string>
+    <string name="playback_play">Abspielen</string>
+    <string name="playback_pause">Pause</string>
+    <string name="playback_playing">Wird abgespielt</string>
+    <string name="playback_speed">Wiedergabegeschwindigkeit</string>
+    <string name="playback_fullscreen">Vollbild</string>
+    <string name="playback_exit_fullscreen">Vollbild beenden</string>
+    <string name="playback_zoom_in">Vergrößern</string>
+    <string name="playback_zoom_out">Verkleinern</string>
+    <string name="playback_failed">Wiedergabe fehlgeschlagen</string>
+    <string name="playback_no_recordings_for">Keine Aufnahmen für %1$s</string>
+    <string name="playback_no_recording_now">Keine Aufnahme zu dieser Zeit</string>
+    <string name="playback_press_play_next">Tippe auf Abspielen, um bei der nächsten Aufnahme fortzufahren</string>
+    <string name="playback_no_video">Kein Video</string>
+    <string name="playback_no_preview">Keine Vorschau</string>
+
+    <plurals name="playback_n_events">
+        <item quantity="one">%1$s · %2$d Ereignis</item>
+        <item quantity="other">%1$s · %2$d Ereignisse</item>
+    </plurals>
+    <plurals name="playback_n_of_m_events">
+        <item quantity="one">%1$s · %2$d von %3$d Ereignis</item>
+        <item quantity="other">%1$s · %2$d von %3$d Ereignissen</item>
+    </plurals>
+    <string name="playback_no_events_day">Keine Ereignisse an diesem Tag.</string>
+    <string name="playback_no_events_filter">Keine Ereignisse passen zu den Filtern.</string>
+    <string name="playback_clear_filters">Filter löschen</string>
+    <string name="playback_alert">Alarm</string>
+    <string name="playback_detection">Erkennung</string>
+    <string name="playback_zone">Zone: %1$s</string>
+    <string name="playback_event">Ereignis</string>
+    <string name="playback_event_at">%1$s um %2$s</string>
+    <plurals name="playback_objects">
+        <item quantity="one">%1$d Objekt</item>
+        <item quantity="other">%1$d Objekte</item>
+    </plurals>
+
+    <string name="playback_filter_type">Typ</string>
+    <string name="playback_filter_labels">Labels</string>
+    <string name="playback_filter_zones">Zonen</string>
+    <string name="playback_all_types">Alle Typen</string>
+    <string name="playback_all_labels">Alle Labels</string>
+    <string name="playback_all_zones">Alle Zonen</string>
+
+    <string name="playback_life_detected">%1$s erkannt</string>
+    <string name="playback_life_entered_zone">%1$s hat eine Zone betreten</string>
+    <string name="playback_life_entered">%1$s hat %2$s betreten</string>
+    <string name="playback_life_active">%1$s wurde aktiv</string>
+    <string name="playback_life_stationary">%1$s wurde stationär</string>
+    <string name="playback_life_attribute">%1$s erkannt als %2$s</string>
+    <string name="playback_life_attribute_word">Attribut</string>
+    <string name="playback_life_gone">%1$s hat das Bild verlassen</string>
+    <string name="playback_life_heard">%1$s gehört</string>
+    <string name="playback_life_external">%1$s (extern)</string>
+
+    <string name="playback_save_video">Video speichern</string>
+    <string name="playback_export_ellipsis">Exportieren…</string>
+    <string name="playback_save_event_gallery">Ereignis in Galerie speichern</string>
+    <string name="playback_save_event_frigate">Ereignis in Frigate speichern</string>
+    <string name="playback_share_event">Ereignis teilen</string>
+    <string name="playback_delete_event">Ereignis löschen</string>
+    <string name="playback_save_picture_gallery">Bild in Galerie speichern</string>
+    <string name="playback_saving_picture">Bild wird gespeichert…</string>
+    <string name="playback_from_playhead">Ab der Abspielposition</string>
+    <string name="playback_save_seconds">%1$d Sekunden speichern</string>
+    <plurals name="playback_save_minutes">
+        <item quantity="one">%1$d Minute speichern</item>
+        <item quantity="other">%1$d Minuten speichern</item>
+    </plurals>
+    <string name="playback_to_gallery">In die Galerie</string>
+    <string name="playback_to_frigate_exports">In die Exporte von Frigate</string>
+    <string name="playback_delete_title">Dieses Element und seine Aufnahmen löschen?</string>
+    <string name="playback_deleting">Wird gelöscht…</string>
+    <string name="playback_something_wrong">Etwas ist schiefgelaufen</string>
+    <string name="playback_preparing_video">Video wird vorbereitet…</string>
+    <string name="playback_saving_clip">Clip von %1$s wird gespeichert…</string>
+    <string name="playback_saved_to_gallery">In der Galerie gespeichert</string>
+    <string name="playback_not_saved_gallery">Speichern in der Galerie fehlgeschlagen</string>
+    <string name="playback_saving_to_frigate">Wird in Frigate gespeichert…</string>
+    <string name="playback_saved_to_frigate">In den Exporten von Frigate gespeichert</string>
+    <string name="playback_some_saved">%1$d von %2$d gespeichert; die anderen haben keine Aufnahmen</string>
+
+    <string name="playback_export_recordings">Aufnahmen exportieren</string>
+    <string name="playback_save_to_frigate">In Frigate speichern</string>
+    <string name="playback_export_n">%1$d exportieren</string>
+    <string name="playback_this_camera">Diese Kamera</string>
+    <string name="playback_several_cameras">Mehrere Kameras</string>
+    <string name="playback_time_span">Zeitraum</string>
+    <string name="playback_from">Von</string>
+    <string name="playback_to">Bis</string>
+    <string name="playback_end_after_start">Das Ende muss nach dem Start liegen.</string>
+    <string name="playback_cameras">Kameras</string>
+    <string name="playback_n_selected">%1$d / %2$d ausgewählt</string>
+    <string name="playback_cameras_footer">Kameras mit verfolgten Objekten in diesem Zeitraum sind vorausgewählt.</string>
+    <plurals name="playback_tracked_objects">
+        <item quantity="one">%1$d verfolgtes Objekt</item>
+        <item quantity="other">%1$d verfolgte Objekte</item>
+    </plurals>
+    <string name="playback_name">Name</string>
+    <string name="playback_optional_base_name">Optionaler Basisname</string>
+    <string name="playback_base_name_footer">Jeder Export bekommt dahinter den Namen der Kamera.</string>
+    <string name="playback_case">Fall</string>
+    <string name="playback_no_case">Kein Fall</string>
+    <string name="playback_new_case">Neuer Fall</string>
+    <string name="playback_case_name">Fallname</string>
+    <string name="playback_case_footer">Fälle gruppieren Exporte, wie in den Exporten von Frigate.</string>
+    <string name="quality_auto">Auto</string>
+    <string name="quality_original">Original</string>
+    <string name="quality_low">Niedrig</string>
+    <string name="playback_quality">Qualität</string>
+    <string name="playback_quality_auto_detail">Original, niedrige Qualität bei langsamer Verbindung</string>
+    <string name="playback_low_quality_note">Niedrige Qualität (begrenzte Bandbreite)</string>
+    <string name="playback_no_audio">Kein Ton</string>
+    <string name="playback_audio">Audio</string>
+    <string name="playback_audio_codec_rate">%1$s %2$s kHz</string>
+    <string name="playback_audio_rate">%1$s kHz Audio</string>
+    <string name="playback_export_quality_auto">Verwendet den Hauptstream und weicht auf den Substream mit niedrigerer Qualität aus, wo der Hauptstream nicht verfügbar ist.</string>
+    <string name="playback_export_quality_main">Exportiert nur den Hauptstream in Originalqualität. Zeiträume, in denen der Hauptstream nicht verfügbar ist, fehlen.</string>
+    <string name="playback_export_quality_sub">Exportiert nur den Substream mit niedrigerer Qualität. Zeiträume, in denen der Substream nicht verfügbar ist, fehlen.</string>
+</resources>

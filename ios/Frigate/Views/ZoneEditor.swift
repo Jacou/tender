@@ -101,7 +101,7 @@ struct ZoneEditorView: View {
                     Button { closePresented(dismiss) } label: { HeaderTextLabel(title: "Cancel") }
                         .buttonStyle(.plain)
                     Spacer()
-                    Text(draft.isNew ? L("New \(kindTitle.lowercased())") : kindTitle).font(.system(size: 16, weight: .semibold))
+                    Text(draft.isNew ? L("New \(kindTitle.inSentence)") : kindTitle).font(.system(size: 16, weight: .semibold))
                     Spacer()
                     Button { Task { await save() } } label: {
                         HeaderTextLabel(title: "Save", loading: saving && !deleting, prominent: true)
@@ -190,7 +190,7 @@ struct ZoneEditorView: View {
                     Button(role: .destructive) { confirmDelete = true } label: {
                         HStack(spacing: 8) {
                             if deleting { ProgressView().controlSize(.small) }
-                            Text(L("Delete \(kindTitle.lowercased())"))
+                            Text(L("Delete \(kindTitle.inSentence)"))
                         }
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.destructive)

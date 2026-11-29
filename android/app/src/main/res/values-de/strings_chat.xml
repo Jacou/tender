@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_new">Neuer Chat</string>
+    <string name="chat_unavailable">Chat ist nicht verfügbar</string>
+    <string name="chat_unavailable_message">Richte in Frigate einen GenAI-Anbieter mit der Chat-Rolle ein, um Fragen zu deinen Kameras zu stellen.</string>
+    <string name="chat_ask">Fragen</string>
+    <string name="chat_asking">Du fragst %1$s, den Server mit Chat.</string>
+    <string name="chat_intro_title">Frag zu deinen Kameras</string>
+    <string name="chat_intro_message">Der KI-Assistent von Frigate sieht sich deine Ereignisse, Kameras und Aufnahmen an, um zu antworten.</string>
+    <string name="chat_suggest_events">Neueste Ereignisse zeigen</string>
+    <string name="chat_suggest_status">Kamerastatus zeigen</string>
+    <string name="chat_suggest_away">Was ist passiert, während ich weg war?</string>
+    <string name="chat_thinking">Denkt nach…</string>
+    <string name="chat_placeholder">Stell eine Frage…</string>
+    <string name="chat_stop">Stopp</string>
+    <string name="chat_send">Senden</string>
+    <string name="chat_used">%1$s verwendet</string>
+    <string name="chat_something_wrong">Etwas ist schiefgelaufen</string>
+    <string name="chat_approve_title">%1$s genehmigen?</string>
+    <string name="chat_approve_message">Diese Aktion ändert etwas in Frigate. Prüfe die Details, bevor du sie genehmigst.</string>
+    <string name="chat_approve">Genehmigen</string>
+    <string name="chat_reject">Ablehnen</string>
+    <string name="chat_approved">Genehmigt</string>
+    <string name="chat_rejected">Abgelehnt</string>
+    <string name="chat_pending_placeholder">Genehmige oder lehne die offene Aktion ab, um fortzufahren</string>
+</resources>
