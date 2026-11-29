@@ -8,6 +8,8 @@ import Observation
 final class NetworkStatus {
     static let shared = NetworkStatus()
     private(set) var isExpensive = false
+    /// The device has a network at all (Wi-Fi, mobile data, Ethernet).
+    private(set) var isOnline = true
     /// Goes up each time the network changes; not for the first reading at launch.
     private(set) var changes = 0
     private var signature: String?
@@ -16,12 +18,14 @@ final class NetworkStatus {
     private init() {
         monitor.pathUpdateHandler = { path in
             let expensive = path.isExpensive || path.usesInterfaceType(.cellular)
+            let online = path.status == .satisfied
             // The gateway tells one Wi-Fi network from another.
             let types: [NWInterface.InterfaceType] = [.wifi, .cellular, .wiredEthernet, .other]
             let sig = "\(path.status) \(types.filter { path.usesInterfaceType($0) }) \(path.gateways)"
             Task { @MainActor in
                 let status = NetworkStatus.shared
                 status.isExpensive = expensive
+                status.isOnline = online
                 if let old = status.signature, old != sig { status.changes += 1 }
                 status.signature = sig
             }

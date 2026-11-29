@@ -4760,6 +4760,16 @@
         }
       }
     },
+    "No network connection. Connect to Wi-Fi or mobile data and try again.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen netwerkverbinding. Maak verbinding met wifi of mobiele data en probeer het opnieuw."
+          }
+        }
+      }
+    },
     "No new servers found. Enter the address below.": {
       "localizations": {
         "nl": {
@@ -7858,6 +7868,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Het serveradres is geen geldige URL."
+          }
+        }
+      }
+    },
+    "The server didn't answer in time. Check your connection, or the address and port, and try again.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De server antwoordde niet op tijd. Controleer je verbinding, of het adres en de poort, en probeer het opnieuw."
           }
         }
       }

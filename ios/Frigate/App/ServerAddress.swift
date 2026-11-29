@@ -43,52 +43,70 @@ enum ServerAddress {
         }
     }
 
+    /// What trying the candidates found: the first that answers like Frigate, and whether none
+    /// replied at all (each timed out or lost its connection), which is a slow or missing network
+    /// as often as a wrong address. A wrong host or a closed port fails at once instead.
+    struct Reach {
+        var url: URL?
+        var noReply = false
+    }
+
     /// The first of `candidates` that answers like Frigate: with its version, or asking for a
     /// login (port 8971). All are tried at once. A better guess still wins over a faster one, but
-    /// once one has answered the others get only `grace` more. Nil when none answered within
+    /// once one has answered the others get only `grace` more. No URL when none answered within
     /// `timeout` (a single candidate is returned untried: nothing to choose).
     static func firstReachable(_ candidates: [URL], timeout: TimeInterval = 4, grace: TimeInterval = 1,
-                               certificate: ClientCertificate.Choice? = nil) async -> URL? {
-        guard candidates.count > 1 else { return candidates.first }
+                               certificate: ClientCertificate.Choice? = nil) async -> Reach {
+        guard candidates.count > 1 else { return Reach(url: candidates.first) }
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = timeout
         config.timeoutIntervalForResource = timeout
         let delegate = certificate.map { ClientCertificateDelegate(choice: $0) } ?? .shared
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
-        return await withTaskGroup(of: (Int, Bool).self) { group in
+        return await withTaskGroup(of: (Int, Answer).self) { group in
             for (i, url) in candidates.enumerated() {
                 group.addTask { (i, await answers(url, session: session)) }
             }
-            var results = [Bool?](repeating: nil, count: candidates.count)
+            var results = [Answer?](repeating: nil, count: candidates.count)
             var graceStarted = false
-            for await (i, ok) in group {
+            for await (i, answer) in group {
                 if i < 0 {
                     // Grace is over: the best that answered.
                     group.cancelAll()
-                    return results.firstIndex(of: true).map { candidates[$0] }
+                    return Reach(url: results.firstIndex(of: .frigate).map { candidates[$0] })
                 }
-                results[i] = ok
+                results[i] = answer
                 for (j, r) in results.enumerated() {
                     guard let r else { break }          // a better guess is still out
-                    if r { group.cancelAll(); return candidates[j] }
+                    if r == .frigate { group.cancelAll(); return Reach(url: candidates[j]) }
                 }
-                if ok, !graceStarted {
+                if answer == .frigate, !graceStarted {
                     graceStarted = true
-                    group.addTask { try? await Task.sleep(for: .seconds(grace)); return (-1, false) }
+                    group.addTask { try? await Task.sleep(for: .seconds(grace)); return (-1, .other) }
                 }
             }
-            return nil
+            return Reach(url: nil, noReply: results.allSatisfy { $0 == .noReply })
         }
     }
 
-    private static func answers(_ base: URL, session: URLSession) async -> Bool {
-        guard let (data, response) = try? await session.data(from: base.appendingPathComponent("api/version")),
-              let http = response as? HTTPURLResponse else { return false }
+    private enum Answer { case frigate, other, noReply }
+
+    private static func answers(_ base: URL, session: URLSession) async -> Answer {
+        let data: Data, response: URLResponse
+        do { (data, response) = try await session.data(from: base.appendingPathComponent("api/version")) } catch {
+            switch (error as? URLError)?.code {
+            case .timedOut, .networkConnectionLost, .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff:
+                return .noReply
+            default:
+                return .other
+            }
+        }
+        guard let http = response as? HTTPURLResponse else { return .other }
         // A proxy asking for a client certificate: there is something; the login says what.
-        if http.statusCode == 401 || ClientCertificate.isRefusal(http, body: data) { return true }
-        guard http.statusCode == 200, let text = String(data: data, encoding: .utf8) else { return false }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines).first?.isNumber == true
+        if http.statusCode == 401 || ClientCertificate.isRefusal(http, body: data) { return .frigate }
+        guard http.statusCode == 200, let text = String(data: data, encoding: .utf8) else { return .other }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).first?.isNumber == true ? .frigate : .other
     }
 
     /// True when the address names the full URL, so there is nothing to guess.

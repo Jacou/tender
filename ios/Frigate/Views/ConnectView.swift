@@ -302,6 +302,15 @@ struct ConnectView: View {
         useRemote = !(s.remoteURL ?? "").isEmpty
     }
 
+    /// Tries the addresses (and the remote ones) at once.
+    private func reach(_ guesses: [URL], _ remoteGuesses: [URL], timeout: TimeInterval,
+                       certificate: ClientCertificate.Choice) async -> (ServerAddress.Reach, ServerAddress.Reach) {
+        async let local = ServerAddress.firstReachable(guesses, timeout: timeout, certificate: certificate)
+        async let remote = remoteGuesses.isEmpty ? ServerAddress.Reach()
+            : ServerAddress.firstReachable(remoteGuesses, timeout: timeout, certificate: certificate)
+        return await (local, remote)
+    }
+
     private func testAndSave() async {
         focus = nil
         error = nil
@@ -316,13 +325,26 @@ struct ConnectView: View {
         if wantsRemote && remoteGuesses.isEmpty { error = FrigateError.invalidURL.localizedDescription; return }
         // The test uses the certificate chosen here (or none), before anything is saved.
         let choice = ClientCertificate.Choice(certificateIdentity, for: guesses + remoteGuesses)
-        async let foundLocal = ServerAddress.firstReachable(guesses, certificate: choice)
-        async let foundRemote = remoteGuesses.isEmpty ? nil : ServerAddress.firstReachable(remoteGuesses, certificate: choice)
-        let (found, remoteFound) = await (foundLocal, foundRemote)
+        var (localReach, remoteReach) = await reach(guesses, remoteGuesses, timeout: 4, certificate: choice)
+        // Nothing replied at all (each try timed out): often a slow or new connection, such as the
+        // first request on mobile data. Once more with longer to answer.
+        if localReach.url == nil, remoteReach.url == nil, localReach.noReply, remoteGuesses.isEmpty || remoteReach.noReply,
+           NetworkStatus.shared.isOnline {
+            (localReach, remoteReach) = await reach(guesses, remoteGuesses, timeout: 12, certificate: choice)
+        }
+        let found = localReach.url, remoteFound = remoteReach.url
         let base = found ?? guesses[0]
         let remoteBase = remoteFound ?? remoteGuesses.first
         // Nothing answered: say so now instead of waiting for a login to time out as well.
         if found == nil && remoteFound == nil {
+            if !NetworkStatus.shared.isOnline {
+                error = L("No network connection. Connect to Wi-Fi or mobile data and try again.")
+                return
+            }
+            if localReach.noReply && (remoteGuesses.isEmpty || remoteReach.noReply) {
+                error = L("The server didn't answer in time. Check your connection, or the address and port, and try again.")
+                return
+            }
             let typed = ServerAddress.parse(url)
             let host = typed.map { p in p.host + (p.port.map { ":\($0)" } ?? "") } ?? url
             error = typed?.port == nil

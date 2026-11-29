@@ -1,5 +1,6 @@
 package nl.wiebenieuwenhuis.tender.ui.servers
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -119,6 +120,7 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
     }
     val canSave = ServerConfig.normalizedUrl(url) != null
 
+    val context = LocalContext.current
     fun testAndSave() = scope.launch {
         error = null
         val guesses = ServerAddress.candidates(url)
@@ -131,14 +133,25 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
         val testHttp = ClientCertificate.testClient(certAlias, guesses + remoteGuesses)
         try {
             // Without http(s) or a port, try the usual ones (all at once) and keep the first that answers.
-            val (found, remoteFound) = coroutineScope {
-                val a = async { ServerAddress.firstReachable(guesses, http = testHttp) }
-                val b = async { if (remoteGuesses.isEmpty()) null else ServerAddress.firstReachable(remoteGuesses, http = testHttp) }
+            suspend fun reach(timeoutMs: Long) = coroutineScope {
+                val a = async { ServerAddress.firstReachable(guesses, timeoutMs, http = testHttp) }
+                val b = async { if (remoteGuesses.isEmpty()) ServerAddress.Reach(null) else ServerAddress.firstReachable(remoteGuesses, timeoutMs, http = testHttp) }
                 a.await() to b.await()
             }
+            var (localReach, remoteReach) = reach(4000)
+            fun nothingReplied() = localReach.noReply && (remoteGuesses.isEmpty() || remoteReach.noReply)
+            // Nothing replied at all (each try timed out): often a slow or new connection, such as
+            // the first request on mobile data. Once more with longer to answer.
+            if (localReach.url == null && remoteReach.url == null && nothingReplied() && isOnline(context)) {
+                val again = reach(12_000); localReach = again.first; remoteReach = again.second
+            }
+            val found = localReach.url
+            val remoteFound = remoteReach.url
             val base = found ?: guesses.first()
             val remoteBase = remoteFound ?: remoteGuesses.firstOrNull()
             if (found == null && remoteFound == null) {
+                if (!isOnline(context)) { error = L(R.string.no_network); return@launch }
+                if (nothingReplied()) { error = L(R.string.server_no_reply); return@launch }
                 val typed = ServerAddress.parse(url)
                 val host = typed?.let { p -> p.host + (p.port?.let { ":$it" } ?: "") } ?: url
                 error = if (typed?.port == null) L(R.string.no_server_answered_port, host) else L(R.string.no_server_answered, host)
@@ -358,4 +371,11 @@ class NetworkScanner {
             }
             .map { it.split(".").take(3).joinToString(".") }.distinct()
     }.getOrDefault(emptyList())
+}
+
+/** The device has a network with internet access (Wi-Fi, mobile data, Ethernet). */
+private fun isOnline(context: android.content.Context): Boolean {
+    val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+    return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
