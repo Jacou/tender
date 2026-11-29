@@ -249,7 +249,8 @@ struct PlaybackView: View {
     var body: some View {
         Group {
             // Into and out of full screen with a cross-fade.
-            if isWide && tabletop { tabletopBody } else if isWide && fullscreen { landscapeBody.transition(.opacity) } else if isWide { wideBody.transition(.opacity) } else if isLandscape { landscapeBody } else { portraitBody }
+            // Full screen wins over the tabletop layout: chosen there, the video takes the whole screen.
+            if isWide && fullscreen { landscapeBody.transition(.opacity) } else if isWide && tabletop { tabletopBody } else if isWide { wideBody.transition(.opacity) } else if isLandscape { landscapeBody } else { portraitBody }
         }
         .onTabletop($tabletop)
         .statusBarHidden(tabletop)
@@ -387,6 +388,11 @@ struct PlaybackView: View {
             horizontalTimeline.padding(.horizontal, 16)
             SegmentedBar(options: [Tab.events, .detail], selection: $sideTab) { tabTitle($0) }
                 .padding(.horizontal, 16)
+            Stable(key: FilterBarKey(filter: filter, reviewIDs: reviews.map(\.id), camera: camera)) {
+                ReviewFilterBar(filter: $filter, reviews: reviews,
+                                zones: (conn?.config?.cameras[camera]?.zones?.keys).map(Array.init) ?? [])
+            }
+            .stable()
             if sideTab == .detail { detailList() } else { eventsList }
         }
         .padding(.top, 4)
@@ -403,7 +409,10 @@ struct PlaybackView: View {
                 HStack(spacing: 10) {
                     Spacer()
                     PlaybackOverlayControls(player: player, togglePlay: togglePlay)
+                    // What sits on the video elsewhere; the upper half is only the picture here.
+                    qualityMenu
                     saveMenu
+                    FullscreenButton(isOn: false) { setFullscreen(true) }
                     Spacer()
                 }
                 .disabled(map.isEmpty)

@@ -111,7 +111,6 @@ struct CameraView: View {
         .task { await watchRecording() }
         // The window left full screen on the Mac (green button, Esc): the video stops filling it.
         .onChange(of: model.immersive) { _, on in if !on && filling { setFilling(false) } }
-        .onChange(of: tabletop) { _, on in if on && filling { setFilling(false) } }
         // Closed (iPhone Duo) while the video filled the window: the phone's layout has no such state.
         .onChange(of: isWide) { _, wide in if !wide && filling { setFilling(false) } }
         .onDisappear {
@@ -210,13 +209,13 @@ struct CameraView: View {
             if !filling && !tabletop { header }
             if let conn, let client = conn.client, let camera {
                 Group {
-                    if isWide && tabletop {
+                    if isWide && tabletop && !filling {
                         TabletopLayout {
                             playerView(client: client, camera: camera)
                         } bottom: {
                             VStack(spacing: 0) {
                                 header.padding(.top, 8)
-                                controls(client: client, camera: camera, fullscreen: false)
+                                controls(client: client, camera: camera) { setFilling(true) }
                                 today(conn: conn, grid: true).frame(maxHeight: .infinity, alignment: .top)
                             }
                         }
@@ -689,7 +688,8 @@ struct CameraView: View {
 
     // MARK: Controls
 
-    private func controls(client: FrigateClient, camera: CameraConfig, fullscreen: Bool = true) -> some View {
+    /// `fullscreen`: what Fullscreen does; by default (phone) it turns the screen to landscape.
+    private func controls(client: FrigateClient, camera: CameraConfig, fullscreen: (() -> Void)? = nil) -> some View {
         HStack(spacing: 0) {
             controlButton(player.muted ? "speaker.slash" : "speaker.wave.2", "Audio", active: !player.muted,
                           enabled: player.hasAudio || player.activeMode != "mjpeg") {
@@ -712,8 +712,8 @@ struct CameraView: View {
                 controlButton("arrow.up.and.down.and.arrow.left.and.right", "PTZ") { showPTZ = true }
             }
             // Full screen on the phone is the landscape view, as in playback: turn the screen.
-            if fullscreen {
-                controlButton("arrow.up.left.and.arrow.down.right", "Fullscreen") { setPhoneFullscreen(true) }
+            controlButton("arrow.up.left.and.arrow.down.right", "Fullscreen") {
+                if let fullscreen { fullscreen() } else { setPhoneFullscreen(true) }
             }
         }
         // Nothing to hear, capture or record while the camera is off.
