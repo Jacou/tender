@@ -32,6 +32,8 @@ struct CameraView: View {
     @State private var showDebug = false
     /// PTZ pads drawn on the video in landscape (a sheet would cover the picture).
     @State private var landscapePTZ = false
+    /// The part of a panoramic picture on screen, for the position bar.
+    @State private var panoramaViewport = CGRect(x: 0, y: 0, width: 1, height: 1)
     @State private var snapshotBusy = false
     /// The phone was turned to landscape by the full-screen button (not by hand).
     @State private var turnedForFullscreen = false
@@ -341,16 +343,27 @@ struct CameraView: View {
     private func playerView(client: FrigateClient, camera: CameraConfig) -> some View {
         ZStack {
             Color.black
-            LivePlayerView(client: client, camera: camera.name, state: player, pip: true)
-                .zoomable(contentAspect: videoAspect(camera))
-                // Wide screens: a tap shows or hides the controls over the video, as in playback.
-                .onTapGesture { if isWide { toggleOverlay() } }
-            if !player.playing { LivePoster(client: client, camera: camera.name).allowsHitTesting(false) }
+            // The picture shown until the video plays zooms with it, so a filled panorama opens filled.
+            ZStack {
+                LivePlayerView(client: client, camera: camera.name, state: player, pip: true)
+                if !player.playing { LivePoster(client: client, camera: camera.name).allowsHitTesting(false) }
+            }
+            .zoomable(contentAspect: videoAspect(camera),
+                      fill: fillsPanorama(camera) ? Panorama.fill(server: route.serverID, camera: camera.name) : nil,
+                      // Only for a panorama: it redraws the screen on every pinch frame.
+                      onViewport: fillsPanorama(camera) ? { panoramaViewport = $0 } : nil)
+            // Wide screens: a tap shows or hides the controls over the video, as in playback.
+            .onTapGesture { if isWide { toggleOverlay() } }
             streamStatus
             offCover(camera: camera)
         }
         // Full screen on a wide screen: the whole window, the picture fitted inside it.
-        .modifier(FitAspect(ratio: isWide && filling ? nil : videoAspect(camera)))
+        .modifier(FitAspect(ratio: isWide && filling ? nil : (fillsPanorama(camera) ? Panorama.boxAspect : videoAspect(camera))))
+        .overlay(alignment: .bottom) {
+            if fillsPanorama(camera) && panoramaViewport.width < 0.98 {
+                PanoramaPosition(viewport: panoramaViewport).padding(.bottom, 8)
+            }
+        }
         // Wide: the video fits the height too, so its overlays must hug the picture.
         .frame(maxWidth: isWide ? nil : .infinity)
         // Time top left, like the playback screens.
@@ -687,6 +700,12 @@ struct CameraView: View {
 
     private func videoAspect(_ camera: CameraConfig) -> CGFloat {
         player.videoSize.width > 0 ? player.videoSize.width / player.videoSize.height : camera.aspectRatio
+    }
+
+    /// A panoramic camera on a phone held upright: a 16:9 box, filled and panned. Wide screens
+    /// (iPad, Mac, an open iPhone Duo) have room for the whole picture.
+    private func fillsPanorama(_ camera: CameraConfig) -> Bool {
+        !isWide && Panorama.isPanoramic(videoAspect(camera))
     }
 
     private func videoHeight(_ size: CGSize, _ camera: CameraConfig) -> CGFloat {

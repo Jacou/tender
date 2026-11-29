@@ -643,7 +643,9 @@ struct PlaybackView: View {
         ZStack {
             PlayerLayerView(player: player.player)
                 // Another camera starts unzoomed; the player layer itself stays (no black flash).
-                .zoomable(contentAspect: player.videoAspect ?? cameraAspect, resetKey: camera)
+                .zoomable(contentAspect: player.videoAspect ?? cameraAspect,
+                          fill: !isWide && Panorama.isPanoramic(player.videoAspect ?? cameraAspect) ? Panorama.fill(server: route.serverID, camera: camera) : nil,
+                          resetKey: camera)
                 .overlay { if gapTime != nil && !preview.showing { gapPlaceholder } }
                 .overlay { if preview.showing { PreviewSurface(preview: preview) } }
                 .onTapGesture { toggleOverlay() }
