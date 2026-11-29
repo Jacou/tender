@@ -14,11 +14,13 @@ not affiliated with or endorsed by the Frigate project.
 Both apps have the same screens and follow Frigate's web UI for names and flows. A feature or
 fix in one goes into the other too, unless the platform does not allow it.
 
-> **This app is fully vibe coded.** Every line of code, the Xcode and Gradle projects, the
-> TestFlight setup and this README were written by an AI coding agent (Claude Code) from the
-> design mockups and plain-language feedback. The apps were then tested in the iOS Simulator and
-> the Android emulator against real Frigate 0.18 servers. No code was written by hand. Expect
-> rough edges, and review the code before trusting it with anything important.
+> **This app is built entirely by an AI coding agent** (Claude Code): every line of code, the
+> Xcode and Gradle projects, the TestFlight and Play release setup and this README. A person
+> steers it with plain-language feedback, UX rules ([docs/UX.md](docs/UX.md)) and testing; the
+> agent builds both apps, tests them in the iOS Simulator and the Android emulator against real
+> Frigate servers (0.18, and 0.19 dev builds), and reviews changes before they go in. No code is
+> written or reviewed line by line by hand, so expect rough edges and review the code before
+> trusting it with anything important.
 
 ## Screenshots
 
