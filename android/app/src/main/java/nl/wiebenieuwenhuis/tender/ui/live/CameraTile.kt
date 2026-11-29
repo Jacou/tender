@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -183,7 +184,8 @@ fun TileLivePlayer(conn: ServerConnection, client: FrigateClient, camera: Camera
 fun MotionDot(modifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "motion")
     val a by t.animateFloat(1f, 0.35f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "alpha")
-    Box(modifier.size(7.dp).alpha(a).background(Palette.status.recording, CircleShape))
+    // Read in the layer only: each frame redraws the dot without composing it again.
+    Box(modifier.size(7.dp).graphicsLayer { alpha = a }.background(Palette.status.recording, CircleShape))
 }
 
 /** Detection or recording switched off in Frigate: its symbol struck through, in orange. */

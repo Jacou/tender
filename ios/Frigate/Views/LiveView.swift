@@ -103,7 +103,8 @@ struct LiveView: View {
                 // Keep object badges, status and counts fresh while the tab is visible.
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(10))
-                    await model.refreshAll()
+                    // Not while nobody can see it (on the Mac a covered or minimised window).
+                    if AppVisibility.shared.isVisible { await model.refreshAll() }
                 }
             }
         }
@@ -535,7 +536,6 @@ struct TileLivePlayer: View {
     var fill = true
     @State private var state: LivePlayerState
     @State private var visible = false
-    @Environment(\.scenePhase) private var scenePhase
 
     init(client: FrigateClient, camera: CameraConfig, stream: String, fill: Bool = true) {
         self.client = client
@@ -560,27 +560,66 @@ struct TileLivePlayer: View {
                 // Without the snapshot fallback: the snapshot underneath already shows.
                 state.stream = stream
                 state.preferred = .mse
-                state.suspended = false
+                state.suspended = !AppVisibility.shared.isVisible
             }
             // The stream's connection is shared (LiveConnection): a camera opened from this tile
             // keeps it, so the tile can stop at once.
             .onDisappear { visible = false; state.suspended = true }
-            .onChange(of: scenePhase) { _, phase in state.suspended = phase != .active }
+            // Also on the Mac while another app is in front, as long as the window can be seen
+            // (a second screen, windows side by side).
+            .onChange(of: AppVisibility.shared.isVisible) { _, seen in if visible { state.suspended = !seen } }
     }
 }
 
 /// Pulsing red dot shown while Frigate sees motion, like the web UI.
 struct MotionDot: View {
-    @State private var dim = false
     var body: some View {
-        Circle()
-            .fill(Theme.recording)
+        PulsingDot(color: UIColor(Theme.recording))
             .frame(width: 6, height: 6)
-            .shadow(color: Theme.recording.opacity(0.8), radius: 2)
-            .opacity(dim ? 0.35 : 1)
-            .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: dim)
-            .onAppear { dim = true }
+            .accessibilityElement()
             .accessibilityLabel("Motion")
+    }
+}
+
+/// The pulse runs in Core Animation, outside the app: a SwiftUI animation would draw the whole
+/// window again for every frame of it, for as long as a camera sees motion.
+private struct PulsingDot: UIViewRepresentable {
+    let color: UIColor
+
+    func makeUIView(context: Context) -> DotView { DotView(color: color) }
+    func updateUIView(_ view: DotView, context: Context) {}
+
+    final class DotView: UIView {
+        init(color: UIColor) {
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            backgroundColor = color
+            layer.shadowColor = color.cgColor
+            layer.shadowOpacity = 0.8
+            layer.shadowRadius = 2
+            layer.shadowOffset = .zero
+        }
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            layer.cornerRadius = bounds.width / 2
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, layer.animation(forKey: "pulse") == nil else { return }
+            let pulse = CABasicAnimation(keyPath: "opacity")
+            pulse.fromValue = 1
+            pulse.toValue = 0.35
+            pulse.duration = 0.8
+            pulse.autoreverses = true
+            pulse.repeatCount = .infinity
+            pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            // Kept when the app goes to the background and back.
+            pulse.isRemovedOnCompletion = false
+            layer.add(pulse, forKey: "pulse")
+        }
     }
 }
 

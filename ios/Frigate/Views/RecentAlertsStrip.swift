@@ -137,11 +137,13 @@ struct LoopingVideo: View {
                 fresh.isMuted = true
                 looper = AVPlayerLooper(player: fresh, templateItem: AVPlayerItem(asset: asset))
                 player = fresh
-                fresh.play()
+                if AppVisibility.shared.isVisible { fresh.play() }
             }
-            // The system pauses video in the background; carry on when the app is back.
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-                if looper != nil { player.play() }
+            // Paused while it cannot be seen (the Mac keeps playing a covered window), carried
+            // on when it can.
+            .onChange(of: AppVisibility.shared.isVisible) { _, visible in
+                guard looper != nil else { return }
+                if visible { player.play() } else { player.pause() }
             }
             .onDisappear { stop() }
     }
