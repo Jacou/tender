@@ -181,7 +181,17 @@ class LiveEntry internal constructor(internal val key: String, context: android.
             playWhenReady = true
         }
 
-    /** Sound on: the audio track is switched on as well; off again when muted. */
+    /**
+     * Sound on: the audio track is switched on as well; off again when muted.
+     *
+     * Switching the track on mid-stream does not reconnect or re-buffer the picture (Media3
+     * 1.11, ProgressiveMediaPeriod.selectTracks): a switched-off track is still loaded, its
+     * samples only dropped as playback passes them, so the new audio stream starts inside its
+     * own buffer at the current position and the video stream is kept as it is. Only when that
+     * buffer has nothing at the current position (no audio yet, or a gap in it) does Media3 seek, which
+     * on this unseekable stream reopens the connection, as a reconnect does; MseDataSource can be
+     * opened again for that, and the watchdog still covers a stall.
+     */
     fun setMuted(muted: Boolean) {
         exo.volume = if (muted) 0f else 1f
         val params = exo.trackSelectionParameters
@@ -337,9 +347,18 @@ private class MseDataSource(private val session: LiveEntry) : BaseDataSource(tru
     private var uri: Uri? = null
     private var chunk: ByteArray? = null
     private var position = 0
+    /** Counts connections, so a closed one's late messages are not taken for the new one's. */
+    @Volatile private var generation = 0
 
     override fun open(dataSpec: DataSpec): Long {
         transferInitializing(dataSpec)
+        // Media3 opens the same source again when it restarts the load (a seek, a retry).
+        val connection = ++generation
+        closed = false
+        error = null
+        queue.clear()
+        chunk = null
+        position = 0
         uri = dataSpec.uri
         val req = Request.Builder().url(session.client.liveSocketUrl(session.stream, "mse")).build()
         socket = Http.client.newWebSocket(req, object : WebSocketListener() {
@@ -350,7 +369,7 @@ private class MseDataSource(private val session: LiveEntry) : BaseDataSource(tru
             private var pendingInit: ByteArray? = null
             private var first = true
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                if (closed) return
+                if (closed || connection != generation) return
                 val data = bytes.toByteArray()
                 if (first) {
                     first = false
@@ -363,6 +382,7 @@ private class MseDataSource(private val session: LiveEntry) : BaseDataSource(tru
                 queue.put(data)
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
+                if (connection != generation) return
                 val o = runCatching { FrigateJson.parseToJsonElement(text) }.getOrNull().obj() ?: return
                 when (o["type"].str()) {
                     "mse" -> session.codecs = o["value"].str()
@@ -370,10 +390,10 @@ private class MseDataSource(private val session: LiveEntry) : BaseDataSource(tru
                 }
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                error = t.message ?: "connection closed"
+                if (connection == generation) error = t.message ?: "connection closed"
             }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (!closed) error = "connection closed"
+                if (!closed && connection == generation) error = "connection closed"
             }
         })
         transferStarted(dataSpec)
