@@ -15,8 +15,15 @@ extension Color {
 }
 
 enum Theme {
-    /// Below this width a wide layout stacks instead of putting lists beside the video.
+    /// Below this width a wide layout on a phone (iPhone Duo open and upright) stacks instead of
+    /// putting lists beside the video.
     static let sideBySideWidth: CGFloat = 700
+
+    /// Whether a wide layout this wide stacks. Only on a phone: an iPad in Split View or Stage
+    /// Manager and a Mac window keep the side-by-side layout at every width.
+    static func stacksWide(_ width: CGFloat) -> Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && width < sideBySideWidth
+    }
     static let background = Color(hex: 0x0A0B0D)
     static let card = Color(hex: 0x15171B)
     static let cardBorder = Color(hex: 0x23272E)

@@ -247,7 +247,7 @@ struct CameraView: View {
                                 if !filling {
                                     // A narrow window (iPhone Duo open and upright) has room under
                                     // the video for all of today's events instead of one row.
-                                    let grid = geo.size.width < Theme.sideBySideWidth
+                                    let grid = Theme.stacksWide(geo.size.width)
                                     today(conn: conn, grid: grid)
                                         .frame(maxHeight: grid ? .infinity : nil, alignment: .top)
                                     if !grid { Spacer(minLength: 0) }

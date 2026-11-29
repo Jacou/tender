@@ -317,7 +317,7 @@ struct PlaybackView: View {
         VStack(spacing: 0) {
             header
             GeometryReader { geo in
-                if geo.size.width < Theme.sideBySideWidth {
+                if Theme.stacksWide(geo.size.width) {
                     stackedWide(width: geo.size.width - 32)
                 } else {
                 // Explicit size: the video fills the column at 16:9 but leaves room for the timeline.
