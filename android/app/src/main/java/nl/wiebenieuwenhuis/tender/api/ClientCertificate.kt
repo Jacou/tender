@@ -1,0 +1,207 @@
+package nl.wiebenieuwenhuis.tender.api
+
+import android.os.Handler
+import android.os.Looper
+import android.security.KeyChain
+import android.webkit.ClientCertRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import nl.wiebenieuwenhuis.tender.TenderApplication
+import nl.wiebenieuwenhuis.tender.app.ServerConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Response
+import java.net.InetAddress
+import java.net.Socket
+import java.security.KeyStore
+import java.security.Principal
+import java.security.PrivateKey
+import java.security.cert.X509Certificate
+import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509ExtendedKeyManager
+import javax.net.ssl.X509TrustManager
+import kotlin.concurrent.thread
+
+/**
+ * A client certificate for a server behind a proxy that asks for one (mutual TLS, such as
+ * Cloudflare's mTLS or nginx with `ssl_verify_client`). It lives in the Android key store
+ * (installed in Settings, or from the system picker) and the server keeps only its alias. It is
+ * offered to that server's hosts (its address and remote address) only when they ask for a
+ * certificate; other servers never see it. As `ClientCertificate.swift`.
+ */
+object ClientCertificate {
+    /** Host (lowercased) -> alias, for the saved servers. */
+    private val byHost = ConcurrentHashMap<String, String>()
+    /** The connect screen's certificate while it tests addresses, before anything is saved. */
+    @Volatile private var draft: Pair<String?, Set<String>>? = null
+    private val material = ConcurrentHashMap<String, Pair<PrivateKey, Array<X509Certificate>>>()
+
+    @Volatile private var started = false
+
+    /** Call when the servers change. */
+    fun update(servers: List<ServerConfig>) {
+        val map = HashMap<String, String>()
+        for (s in servers) {
+            val alias = s.certAlias ?: continue
+            for (raw in listOfNotNull(s.url, s.remoteUrl)) host(raw)?.let { map[it] = alias }
+        }
+        if (map == HashMap(byHost)) { started = true; return }
+        byHost.clear(); byHost.putAll(map)
+        if (started) forgetAnswers() else started = true
+    }
+
+    /**
+     * The connect screen: use `alias` (or none) for these addresses until they are set empty.
+     * Returns once the connections made with the previous choice are closed, so a test right after
+     * it uses the new one.
+     */
+    suspend fun setDraft(alias: String?, urls: List<HttpUrl>) {
+        // Also without a certificate: the addresses being tested then get none, not the saved server's.
+        val new = urls.takeIf { it.isNotEmpty() }?.let { alias to it.map { u -> u.host.lowercase() }.toSet() }
+        if (new == draft) return
+        draft = new
+        withContext(NonCancellable + Dispatchers.IO) { closeConnections() }
+        forgetWebViewAnswers()
+    }
+
+    /**
+     * After a certificate is added, changed or removed: connections and TLS sessions made before
+     * would be reused without (or with the old) certificate, and web views remember their answer
+     * per host for the life of the process.
+     */
+    private fun forgetAnswers() {
+        thread(name = "client-certificate") { closeConnections() }
+        forgetWebViewAnswers()
+    }
+
+    /**
+     * Off the main thread: closing a TLS connection sends its close_notify over the network.
+     * A fresh TLS context first, so no new connection resumes a session made with the old choice
+     * (Android's TLS cannot list its sessions to invalidate them one by one).
+     */
+    private fun closeConnections() {
+        context = null
+        Http.renewTls()
+    }
+
+    private fun forgetWebViewAnswers() {
+        Handler(Looper.getMainLooper()).post { WebView.clearClientCertPreferences(null) }
+    }
+
+    private fun host(raw: String): String? =
+        ServerConfig.normalizedUrl(raw)?.toHttpUrlOrNull()?.host?.lowercase()
+
+    fun alias(forHost: String?): String? {
+        val host = forHost?.lowercase() ?: return null
+        draft?.let { (alias, hosts) -> if (host in hosts) return alias }
+        return byHost[host]
+    }
+
+    /** The key and its chain. Reads the key store, so never on the main thread. */
+    fun material(alias: String): Pair<PrivateKey, Array<X509Certificate>>? {
+        material[alias]?.let { return it }
+        val ctx = TenderApplication.context
+        val m = runCatching {
+            val key = KeyChain.getPrivateKey(ctx, alias) ?: return null
+            val chain = KeyChain.getCertificateChain(ctx, alias) ?: return null
+            key to chain
+        }.getOrNull() ?: return null
+        material[alias] = m
+        return m
+    }
+
+    /** The certificate's name (its common name), for the settings row. */
+    fun name(alias: String): String {
+        val subject = material(alias)?.second?.firstOrNull()?.subjectX500Principal?.name ?: return alias
+        return Regex("CN=([^,]+)").find(subject)?.groupValues?.get(1) ?: alias
+    }
+
+    /**
+     * A proxy turned the request away before it reached Frigate: Cloudflare's block page (an HTML
+     * 403 from its servers), or nginx's "No required SSL certificate was sent" (400). Frigate's
+     * own 403s (a viewer on an admin page) are JSON, also when they pass through Cloudflare.
+     */
+    fun isRefusal(res: Response, body: ByteArray): Boolean {
+        val server = res.header("Server")?.lowercase() ?: ""
+        val html = res.header("Content-Type")?.lowercase()?.contains("text/html") == true
+        if (res.code == 403 && server.contains("cloudflare") && html) return true
+        return res.code == 400 && body.take(2048).toByteArray().decodeToString().contains("SSL certificate")
+    }
+
+    /** Chooses the certificate by the host being connected to. */
+    private val keyManager = object : X509ExtendedKeyManager() {
+        private fun choose(host: String?, issuers: Array<out Principal>?): String? {
+            alias(host)?.let { return it }
+            // No host to go by: offer a saved certificate only to a server asking for its issuer.
+            if (host != null || issuers.isNullOrEmpty()) return null
+            val wanted = issuers.map { it.name }.toSet()
+            return (byHost.values.toSet() + listOfNotNull(draft?.first)).firstOrNull { a ->
+                material(a)?.second?.firstOrNull()?.issuerX500Principal?.name in wanted
+            }
+        }
+
+        override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?): String? =
+            choose((socket as? SSLSocket)?.handshakeSession?.peerHost, issuers)
+
+        override fun chooseEngineClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, engine: SSLEngine?): String? =
+            choose(engine?.peerHost, issuers)
+
+        override fun getPrivateKey(alias: String?): PrivateKey? = alias?.let { material(it)?.first }
+        override fun getCertificateChain(alias: String?): Array<X509Certificate>? = alias?.let { material(it)?.second }
+        override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
+        override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
+        override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: Socket?): String? = null
+    }
+
+    /** The system's trust (and the app's network security config), unchanged. */
+    val trustManager: X509TrustManager by lazy {
+        val f = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+        f.init(null as KeyStore?)
+        f.trustManagers.filterIsInstance<X509TrustManager>().first()
+    }
+
+    /** The current TLS context; replaced (with its remembered sessions) after a certificate change. */
+    @Volatile private var context: SSLContext? = null
+
+    private fun currentContext(): SSLContext = context ?: synchronized(this) {
+        context ?: SSLContext.getInstance("TLS").apply { init(arrayOf(keyManager), arrayOf(trustManager), null) }
+            .also { context = it }
+    }
+
+    /** For OkHttp: every new socket comes from the current TLS context. A new one per [Http.renewTls]. */
+    fun newSocketFactory(): SSLSocketFactory = object : SSLSocketFactory() {
+        private val f: SSLSocketFactory get() = currentContext().socketFactory
+        override fun getDefaultCipherSuites(): Array<String> = f.defaultCipherSuites
+        override fun getSupportedCipherSuites(): Array<String> = f.supportedCipherSuites
+        override fun createSocket(): Socket = f.createSocket()
+        override fun createSocket(s: Socket?, host: String?, port: Int, autoClose: Boolean): Socket = f.createSocket(s, host, port, autoClose)
+        override fun createSocket(host: String?, port: Int): Socket = f.createSocket(host, port)
+        override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
+            f.createSocket(host, port, localHost, localPort)
+        override fun createSocket(host: InetAddress?, port: Int): Socket = f.createSocket(host, port)
+        override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
+            f.createSocket(address, port, localAddress, localPort)
+    }
+
+    /** Web views: the certificate when the host asks for one that a server has. */
+    fun answer(request: ClientCertRequest) {
+        val alias = alias(request.host) ?: return request.ignore()
+        thread(name = "client-cert") {
+            val m = material(alias)
+            if (m != null) request.proceed(m.first, m.second) else request.ignore()
+        }
+    }
+}
+
+/** A web view client that presents the server's client certificate when asked. */
+open class CertificateWebViewClient : WebViewClient() {
+    override fun onReceivedClientCertRequest(view: WebView, request: ClientCertRequest) = ClientCertificate.answer(request)
+}
