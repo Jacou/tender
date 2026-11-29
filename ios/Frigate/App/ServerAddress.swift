@@ -47,12 +47,14 @@ enum ServerAddress {
     /// login (port 8971). All are tried at once. A better guess still wins over a faster one, but
     /// once one has answered the others get only `grace` more. Nil when none answered within
     /// `timeout` (a single candidate is returned untried: nothing to choose).
-    static func firstReachable(_ candidates: [URL], timeout: TimeInterval = 4, grace: TimeInterval = 1) async -> URL? {
+    static func firstReachable(_ candidates: [URL], timeout: TimeInterval = 4, grace: TimeInterval = 1,
+                               certificate: ClientCertificate.Choice? = nil) async -> URL? {
         guard candidates.count > 1 else { return candidates.first }
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = timeout
         config.timeoutIntervalForResource = timeout
-        let session = URLSession(configuration: config, delegate: ClientCertificateDelegate.shared, delegateQueue: nil)
+        let delegate = certificate.map { ClientCertificateDelegate(choice: $0) } ?? .shared
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         return await withTaskGroup(of: (Int, Bool).self) { group in
             for (i, url) in candidates.enumerated() {

@@ -26,7 +26,8 @@ final class FrigateClient: @unchecked Sendable {
     var version: String?
     private let decoder = JSONDecoder()
 
-    init(baseURL: URL) {
+    /// `certificate`: the connect screen's choice while it tests, else the saved servers'.
+    init(baseURL: URL, certificate: ClientCertificate.Choice? = nil) {
         self.baseURL = baseURL
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
@@ -34,7 +35,8 @@ final class FrigateClient: @unchecked Sendable {
         config.httpShouldSetCookies = true
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         // The delegate presents a client certificate when the server (its proxy) asks for one.
-        self.session = URLSession(configuration: config, delegate: ClientCertificateDelegate.shared, delegateQueue: nil)
+        let delegate = certificate.map { ClientCertificateDelegate(choice: $0) } ?? .shared
+        self.session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
     }
 
     /// Builds a URL relative to the server root, e.g. `api/review`.

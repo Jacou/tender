@@ -46,10 +46,11 @@ enum class SearchSource(val raw: String) { Thumbnail("thumbnail"), Description("
 data class ExportItem(val camera: String, val start: Double, val end: Double, val name: String)
 
 /** Thin client for the Frigate HTTP API of one server, as `FrigateClient.swift`. */
-class FrigateClient(val baseUrl: HttpUrl) {
+/** `base`: a client of its own (the connect screen's test), else the app's shared one. */
+class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null) {
     /** The server's version ("0.18.2-cfa08c5"), once connected. */
     @Volatile var version: String? = null
-    val http: OkHttpClient get() = Http.client
+    val http: OkHttpClient get() = base ?: Http.client
 
     /** Builds a URL relative to the server root, e.g. `api/review`. */
     fun url(path: String, query: Map<String, String?> = emptyMap()): HttpUrl {
@@ -102,7 +103,7 @@ class FrigateClient(val baseUrl: HttpUrl) {
     }
 
     suspend fun perform(req: Request, timeoutSeconds: Long? = null): ByteArray {
-        val client = timeoutSeconds?.let { Http.withTimeout(it) } ?: http
+        val client = timeoutSeconds?.let { Http.withTimeout(it, http) } ?: http
         client.newCall(req).await().use { res ->
             val bytes = withContext(Dispatchers.IO) { res.body.bytes() }
             if (ClientCertificate.isRefusal(res, bytes)) throw FrigateException.ProxyRefused()
@@ -456,7 +457,7 @@ class FrigateClient(val baseUrl: HttpUrl) {
     /** Downloads a file into `dest`, reporting bytes received and expected (0 when unknown). */
     suspend fun download(url: String, dest: File, progress: ((Long, Long) -> Unit)? = null) {
         val req = Request.Builder().url(url).build()
-        Http.withTimeout(120).newCall(req).await().use { res ->
+        Http.withTimeout(120, http).newCall(req).await().use { res ->
             if (!res.isSuccessful) throw FrigateException.Http(res.code, null)
             withContext(Dispatchers.IO) {
                 val total = res.body.contentLength().coerceAtLeast(0)
@@ -488,7 +489,7 @@ class FrigateClient(val baseUrl: HttpUrl) {
         if (toolDecisions != null) payload["tool_decisions"] = toolDecisions
         val body = jsonOf(payload).toString().toRequestBody(JSON_TYPE)
         val req = Request.Builder().url(url("api/chat/completion")).header("X-CSRF-TOKEN", "1").post(body).build()
-        Http.withTimeout(180).newCall(req).await().use { res ->
+        Http.withTimeout(180, http).newCall(req).await().use { res ->
             if (!res.isSuccessful) {
                 val text = res.body.string()
                 val obj = runCatching { FrigateJson.parseToJsonElement(text) }.getOrNull()

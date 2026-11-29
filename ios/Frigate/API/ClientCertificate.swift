@@ -199,8 +199,19 @@ enum ClientCertificate {
 
     /// Host (lowercased) → identity, for the saved servers.
     private static let byHost = Locked<[String: SecIdentity]>([:])
-    /// The connect screen's certificate while it tests addresses, before anything is saved.
-    private static let draft = Locked<(identity: SecIdentity?, hosts: Set<String>)?>(nil)
+
+    /// The connect screen's certificate (or none) for the addresses it tests, before anything is
+    /// saved. Only the test's own sessions use it; the rest of the app keeps the saved choice.
+    /// With no identity, the addresses being tested get no certificate, not the saved server's.
+    struct Choice: @unchecked Sendable {
+        let identity: SecIdentity?
+        let hosts: Set<String>
+
+        init(_ identity: SecIdentity?, for urls: [URL]) {
+            self.identity = identity
+            hosts = Set(urls.compactMap { $0.host?.lowercased() })
+        }
+    }
 
     /// Call when the servers change.
     static func update(servers: [ServerConfig]) {
@@ -218,20 +229,13 @@ enum ClientCertificate {
         if changed { HLSProxy.shared.renewSessions() }
     }
 
-    /// The connect screen: use `identity` for these addresses until it is set for none. Also with
-    /// no identity: the addresses being tested then get no certificate, not the saved server's.
-    static func setDraft(_ identity: SecIdentity?, for urls: [URL]) {
-        let hosts = Set(urls.compactMap { $0.host?.lowercased() })
-        draft.withLock { $0 = hosts.isEmpty ? nil : (identity, hosts) }
-    }
-
     private static func hosts(of raws: String?...) -> [String] {
         raws.compactMap { $0.flatMap(ServerConfig.normalizedURL)?.host?.lowercased() }
     }
 
-    static func identity(forHost host: String) -> SecIdentity? {
+    static func identity(forHost host: String, choice: Choice? = nil) -> SecIdentity? {
         let host = host.lowercased()
-        if let d = draft.withLock({ $0 }), d.hosts.contains(host) { return d.identity }
+        if let choice, choice.hosts.contains(host) { return choice.identity }
         return byHost.withLock { $0[host] }
     }
 
@@ -258,20 +262,24 @@ enum ClientCertificate {
 
     /// The answer to an authentication challenge: the certificate when the host asks for one
     /// that we have, the system's handling for everything else.
-    static func answer(_ challenge: URLAuthenticationChallenge) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+    static func answer(_ challenge: URLAuthenticationChallenge, choice: Choice? = nil) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate,
-              let identity = identity(forHost: challenge.protectionSpace.host) else { return (.performDefaultHandling, nil) }
+              let identity = identity(forHost: challenge.protectionSpace.host, choice: choice) else { return (.performDefaultHandling, nil) }
         return (.useCredential, URLCredential(identity: identity, certificates: nil, persistence: .forSession))
     }
 }
 
-/// Session delegate that presents the client certificate. Shared by the app's URL sessions.
+/// Session delegate that presents the client certificate. `shared` for the app's URL sessions; the
+/// connect screen's test sessions get one with its choice.
 final class ClientCertificateDelegate: NSObject, URLSessionDelegate, @unchecked Sendable {
     static let shared = ClientCertificateDelegate()
 
+    private let choice: ClientCertificate.Choice?
+    init(choice: ClientCertificate.Choice? = nil) { self.choice = choice }
+
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
                     completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        let (disposition, credential) = ClientCertificate.answer(challenge)
+        let (disposition, credential) = ClientCertificate.answer(challenge, choice: choice)
         completionHandler(disposition, credential)
     }
 }

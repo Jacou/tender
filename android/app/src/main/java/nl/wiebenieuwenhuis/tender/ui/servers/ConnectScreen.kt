@@ -127,12 +127,13 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
         val remoteGuesses = if (wantsRemote) ServerAddress.candidates(remoteUrl) else emptyList()
         if (wantsRemote && remoteGuesses.isEmpty()) { error = FrigateException.InvalidUrl().message; return@launch }
         testing = true
-        ClientCertificate.setDraft(certAlias, guesses + remoteGuesses)
+        // The test uses the certificate chosen here (or none), before anything is saved.
+        val testHttp = ClientCertificate.testClient(certAlias, guesses + remoteGuesses)
         try {
             // Without http(s) or a port, try the usual ones (all at once) and keep the first that answers.
             val (found, remoteFound) = coroutineScope {
-                val a = async { ServerAddress.firstReachable(guesses) }
-                val b = async { if (remoteGuesses.isEmpty()) null else ServerAddress.firstReachable(remoteGuesses) }
+                val a = async { ServerAddress.firstReachable(guesses, http = testHttp) }
+                val b = async { if (remoteGuesses.isEmpty()) null else ServerAddress.firstReachable(remoteGuesses, http = testHttp) }
                 a.await() to b.await()
             }
             val base = found ?: guesses.first()
@@ -155,7 +156,7 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
             var reached = false
             for (u in listOfNotNull(found, remoteFound)) {
                 try {
-                    ServerConnection.authenticate(FrigateClient(u), server, password)
+                    ServerConnection.authenticate(FrigateClient(u, testHttp), server, password)
                     reached = true; break
                 } catch (e: Exception) { lastError = e }
             }
@@ -166,7 +167,7 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
             if (!onboarding) nav.popBackStack()
         } finally {
             testing = false
-            ClientCertificate.setDraft(null, emptyList())
+            ClientCertificate.closeTestClient(testHttp)
         }
     }
 

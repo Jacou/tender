@@ -314,11 +314,10 @@ struct ConnectView: View {
         let wantsRemote = useRemote && !remoteURL.trimmingCharacters(in: .whitespaces).isEmpty
         let remoteGuesses = wantsRemote ? ServerAddress.candidates(remoteURL) : []
         if wantsRemote && remoteGuesses.isEmpty { error = FrigateError.invalidURL.localizedDescription; return }
-        // Requests while testing carry the certificate chosen here, before anything is saved.
-        ClientCertificate.setDraft(certificateIdentity, for: guesses + remoteGuesses)
-        defer { ClientCertificate.setDraft(nil, for: []) }
-        async let foundLocal = ServerAddress.firstReachable(guesses)
-        async let foundRemote = remoteGuesses.isEmpty ? nil : ServerAddress.firstReachable(remoteGuesses)
+        // The test uses the certificate chosen here (or none), before anything is saved.
+        let choice = ClientCertificate.Choice(certificateIdentity, for: guesses + remoteGuesses)
+        async let foundLocal = ServerAddress.firstReachable(guesses, certificate: choice)
+        async let foundRemote = remoteGuesses.isEmpty ? nil : ServerAddress.firstReachable(remoteGuesses, certificate: choice)
         let (found, remoteFound) = await (foundLocal, foundRemote)
         let base = found ?? guesses[0]
         let remoteBase = remoteFound ?? remoteGuesses.first
@@ -342,8 +341,10 @@ struct ConnectView: View {
         // Only what answered (or was typed in full): an address that did not answer just costs time.
         let urls = [found, remoteFound].compactMap { $0 }
         for u in urls {
+            let client = FrigateClient(baseURL: u, certificate: choice)
+            defer { client.session.finishTasksAndInvalidate() }
             do {
-                _ = try await ServerConnection.authenticate(client: FrigateClient(baseURL: u), server: server, password: password)
+                _ = try await ServerConnection.authenticate(client: client, server: server, password: password)
                 reached = true
                 break
             } catch {

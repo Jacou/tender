@@ -60,7 +60,7 @@ object Http {
             .pingInterval(20, TimeUnit.SECONDS)
             .build()
 
-    fun withTimeout(seconds: Long): OkHttpClient = client.newBuilder()
+    fun withTimeout(seconds: Long, base: OkHttpClient = client): OkHttpClient = base.newBuilder()
         .connectTimeout(minOf(seconds, 8), TimeUnit.SECONDS)
         .readTimeout(seconds, TimeUnit.SECONDS)
         .callTimeout(seconds + 2, TimeUnit.SECONDS)

@@ -11,8 +11,10 @@ import nl.wiebenieuwenhuis.tender.app.ServerConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.net.InetAddress
 import java.net.Socket
@@ -42,8 +44,6 @@ import kotlin.concurrent.thread
 object ClientCertificate {
     /** Host (lowercased) -> alias, for the saved servers. */
     private val byHost = ConcurrentHashMap<String, String>()
-    /** The connect screen's certificate while it tests addresses, before anything is saved. */
-    @Volatile private var draft: Pair<String?, Set<String>>? = null
     private val material = ConcurrentHashMap<String, Pair<PrivateKey, Array<X509Certificate>>>()
 
     @Volatile private var started = false
@@ -61,18 +61,28 @@ object ClientCertificate {
     }
 
     /**
-     * The connect screen: use `alias` (or none) for these addresses until they are set empty.
-     * Returns once the connections made with the previous choice are closed, so a test right after
-     * it uses the new one.
+     * The connect screen's certificate (or none) for the addresses it tests, before anything is
+     * saved. Only the test's own client uses it; the rest of the app keeps the saved choice.
      */
-    suspend fun setDraft(alias: String?, urls: List<HttpUrl>) {
-        // Also without a certificate: the addresses being tested then get none, not the saved server's.
-        val new = urls.takeIf { it.isNotEmpty() }?.let { alias to it.map { u -> u.host.lowercase() }.toSet() }
-        if (new == draft) return
-        draft = new
-        withContext(NonCancellable + Dispatchers.IO) { closeConnections() }
-        forgetWebViewAnswers()
+    data class Choice(val alias: String?, val hosts: Set<String>)
+
+    /**
+     * A client for the connect screen's test: `alias` (also none: then no certificate, not the saved
+     * server's) for these addresses. Its own TLS context and connection pool, so it neither reuses
+     * nor leaves behind connections made with another choice. Close it with [closeTestClient].
+     */
+    fun testClient(alias: String?, urls: List<HttpUrl>): OkHttpClient {
+        val choice = Choice(alias, urls.map { it.host.lowercase() }.toSet())
+        val context = newContext(HostKeyManager(choice))
+        return Http.client.newBuilder()
+            .connectionPool(ConnectionPool())
+            .sslSocketFactory(newSocketFactory { context }, trustManager)
+            .build()
     }
+
+    /** Off the main thread: closing a TLS connection sends its close_notify over the network. */
+    suspend fun closeTestClient(client: OkHttpClient) =
+        withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
 
     /**
      * After a certificate is added, changed or removed: connections and TLS sessions made before
@@ -101,9 +111,9 @@ object ClientCertificate {
     private fun host(raw: String): String? =
         ServerConfig.normalizedUrl(raw)?.toHttpUrlOrNull()?.host?.lowercase()
 
-    fun alias(forHost: String?): String? {
+    fun alias(forHost: String?, choice: Choice? = null): String? {
         val host = forHost?.lowercase() ?: return null
-        draft?.let { (alias, hosts) -> if (host in hosts) return alias }
+        if (choice != null && host in choice.hosts) return choice.alias
         return byHost[host]
     }
 
@@ -138,10 +148,10 @@ object ClientCertificate {
         return res.code == 400 && body.take(2048).toByteArray().decodeToString().contains("SSL certificate")
     }
 
-    /** Chooses the certificate by the host being connected to. */
-    private val keyManager = object : X509ExtendedKeyManager() {
+    /** Chooses the certificate by the host being connected to; `choice` first, for the connect screen. */
+    private class HostKeyManager(private val choice: Choice? = null) : X509ExtendedKeyManager() {
         /** Without a host to go by, no certificate: never one server's certificate for another. */
-        private fun choose(host: String?): String? = alias(host)
+        private fun choose(host: String?): String? = alias(host, choice)
 
         override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?): String? =
             choose(socket?.let { hostOf(it) })
@@ -166,9 +176,11 @@ object ClientCertificate {
     /** The current TLS context; replaced (with its remembered sessions) after a certificate change. */
     @Volatile private var context: SSLContext? = null
 
+    private fun newContext(keyManager: X509ExtendedKeyManager): SSLContext =
+        SSLContext.getInstance("TLS").apply { init(arrayOf(keyManager), arrayOf(trustManager), null) }
+
     private fun currentContext(): SSLContext = context ?: synchronized(this) {
-        context ?: SSLContext.getInstance("TLS").apply { init(arrayOf(keyManager), arrayOf(trustManager), null) }
-            .also { context = it }
+        context ?: newContext(HostKeyManager()).also { context = it }
     }
 
     /**
@@ -182,8 +194,10 @@ object ClientCertificate {
         socketHosts[socket] ?: (socket as? SSLSocket)?.handshakeSession?.peerHost
 
     /** For OkHttp: every new socket comes from the current TLS context. A new one per [Http.renewTls]. */
-    fun newSocketFactory(): SSLSocketFactory = object : SSLSocketFactory() {
-        private val f: SSLSocketFactory get() = currentContext().socketFactory
+    fun newSocketFactory(): SSLSocketFactory = newSocketFactory { currentContext() }
+
+    private fun newSocketFactory(context: () -> SSLContext): SSLSocketFactory = object : SSLSocketFactory() {
+        private val f: SSLSocketFactory get() = context().socketFactory
         private fun named(socket: Socket, host: String?): Socket = socket.also { if (host != null) socketHosts[it] = host }
         override fun getDefaultCipherSuites(): Array<String> = f.defaultCipherSuites
         override fun getSupportedCipherSuites(): Array<String> = f.supportedCipherSuites
