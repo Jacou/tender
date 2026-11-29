@@ -32,7 +32,9 @@ a certificate itself.
 
 When the proxy turns the app away, the server shows "The proxy in front of Frigate refused the
 connection. If it asks for a client certificate, add one." The app recognises Cloudflare's block
-page (an HTML 403) and nginx's "No required SSL certificate was sent" (400). A proxy that ends the
+page (an HTML 403) and nginx's "No required SSL certificate was sent" (400), only from a host that
+asked for a client certificate in the TLS handshake (Cloudflare's other blocks, such as WAF, country
+or bot rules, show the same page; they get the usual error). A proxy that ends the
 TLS handshake instead (Traefik, Caddy and HAProxy with verification required) looks like an
 unreachable server.
 

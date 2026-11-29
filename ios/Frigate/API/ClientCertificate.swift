@@ -250,10 +250,16 @@ enum ClientCertificate {
         applies(to: url) ? HLSProxy.shared.url(for: url) : url
     }
 
-    /// A proxy turned the request away before it reached Frigate: Cloudflare's block page (an
-    /// HTML 403 from its servers), or nginx's "No required SSL certificate was sent" (400).
-    /// Frigate's own 403s (a viewer on an admin page) are JSON, also when they pass through Cloudflare.
+    /// Hosts (lowercased) that asked for a client certificate in a TLS handshake, in this run.
+    private static let asking = Locked<Set<String>>([])
+
+    /// A proxy that asks for a client certificate turned the request away before it reached
+    /// Frigate: Cloudflare's block page (an HTML 403 from its servers), or nginx's "No required SSL
+    /// certificate was sent" (400). Only for a host that asked for a certificate in its handshake:
+    /// Cloudflare's other blocks (WAF, country, bots) look the same. Frigate's own 403s (a viewer
+    /// on an admin page) are JSON, also when they pass through Cloudflare.
     static func isRefusal(_ http: HTTPURLResponse, body: Data) -> Bool {
+        guard let host = http.url?.host?.lowercased(), asking.withLock({ $0.contains(host) }) else { return false }
         let server = (http.value(forHTTPHeaderField: "Server") ?? "").lowercased()
         let html = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased().contains("text/html")
         if http.statusCode == 403 && server.contains("cloudflare") && html { return true }
@@ -263,8 +269,10 @@ enum ClientCertificate {
     /// The answer to an authentication challenge: the certificate when the host asks for one
     /// that we have, the system's handling for everything else.
     static func answer(_ challenge: URLAuthenticationChallenge, choice: Choice? = nil) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate,
-              let identity = identity(forHost: challenge.protectionSpace.host, choice: choice) else { return (.performDefaultHandling, nil) }
+        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate else { return (.performDefaultHandling, nil) }
+        let host = challenge.protectionSpace.host
+        asking.withLock { _ = $0.insert(host.lowercased()) }
+        guard let identity = identity(forHost: host, choice: choice) else { return (.performDefaultHandling, nil) }
         return (.useCredential, URLCredential(identity: identity, certificates: nil, persistence: .forSession))
     }
 }

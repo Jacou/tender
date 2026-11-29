@@ -136,12 +136,20 @@ object ClientCertificate {
         return Regex("CN=([^,]+)").find(subject)?.groupValues?.get(1) ?: alias
     }
 
+    /** Hosts (lowercased) that asked for a client certificate in a TLS handshake, in this run. */
+    private val asking: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    private fun asked(host: String?) { host?.lowercase()?.let { asking.add(it) } }
+
     /**
-     * A proxy turned the request away before it reached Frigate: Cloudflare's block page (an HTML
-     * 403 from its servers), or nginx's "No required SSL certificate was sent" (400). Frigate's
-     * own 403s (a viewer on an admin page) are JSON, also when they pass through Cloudflare.
+     * A proxy that asks for a client certificate turned the request away before it reached
+     * Frigate: Cloudflare's block page (an HTML 403 from its servers), or nginx's "No required SSL
+     * certificate was sent" (400). Only for a host that asked for a certificate in its handshake:
+     * Cloudflare's other blocks (WAF, country, bots) look the same. Frigate's own 403s (a viewer on
+     * an admin page) are JSON, also when they pass through Cloudflare.
      */
     fun isRefusal(res: Response, body: ByteArray): Boolean {
+        if (res.request.url.host.lowercase() !in asking) return false
         val server = res.header("Server")?.lowercase() ?: ""
         val html = res.header("Content-Type")?.lowercase()?.contains("text/html") == true
         if (res.code == 403 && server.contains("cloudflare") && html) return true
@@ -151,7 +159,11 @@ object ClientCertificate {
     /** Chooses the certificate by the host being connected to; `choice` first, for the connect screen. */
     private class HostKeyManager(private val choice: Choice? = null) : X509ExtendedKeyManager() {
         /** Without a host to go by, no certificate: never one server's certificate for another. */
-        private fun choose(host: String?): String? = alias(host, choice)
+        /** Called only when the server asks for a certificate. */
+        private fun choose(host: String?): String? {
+            asked(host)
+            return alias(host, choice)
+        }
 
         override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?): String? =
             choose(socket?.let { hostOf(it) })
@@ -214,6 +226,7 @@ object ClientCertificate {
 
     /** Web views: the certificate when the host asks for one that a server has. */
     fun answer(request: ClientCertRequest) {
+        asked(request.host)
         val alias = alias(request.host) ?: return request.ignore()
         thread(name = "client-cert") {
             val m = material(alias)
