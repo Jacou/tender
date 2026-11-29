@@ -165,6 +165,9 @@ private struct BorderlessButtonsOnMac: ViewModifier {
 /// Where the height is compact (a phone held sideways) the width counts as compact too. Regular in
 /// both (iPad, Mac, an unfolded iPhone Duo) keeps the wide layouts. Always sets the value (no
 /// branch), so folding does not rebuild the app's views.
+/// A sheet does not inherit this: SwiftUI gives it the window's own size classes, so on a Pro Max
+/// in landscape a sheet reads a regular width (checked in the simulator). No sheet's content looks
+/// at the size class today; one that does should apply this modifier itself.
 private struct CompactWhenShort: ViewModifier {
     @Environment(\.horizontalSizeClass) private var horizontal
     @Environment(\.verticalSizeClass) private var vertical
