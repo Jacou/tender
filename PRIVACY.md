@@ -15,6 +15,9 @@ from the app.
 
 - The Frigate servers you add: name, address and (optional) username. Passwords are stored in
   the iOS Keychain, or on Android encrypted with a key in the Android Keystore.
+- A client certificate, if you add one to a server: on iOS the certificate file and its password
+  in the iOS Keychain, on this device only; on Android only the name of a certificate installed
+  in the Android key store.
 - App settings, such as your selected server and display preferences.
 
 This data stays on your device and is removed when you delete the app.

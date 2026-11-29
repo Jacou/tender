@@ -117,7 +117,7 @@ of them.
 | Face Library | Recent recognitions and known faces: train, reclassify, upload, rename, delete |
 | Classification | Frigate's custom classification models: examples, training and the new-model wizard |
 | Chat | Ask Frigate's GenAI chat about your cameras and events, with streamed answers (when a server has a GenAI provider with the chat role, Frigate 0.18+) |
-| Settings | Servers (add, edit, remove, reorder; login and a remote address), Live settings, and per server Frigate's own settings: cameras, record, detect, objects, motion, review, audio, enrichments, profiles, users, zones and masks (with an editor), streams, camera address, add-camera wizard, system status and logs, config editor, Frigate's web interface, restart |
+| Settings | Servers (add, edit, remove, reorder; login, a remote address and a client certificate), Live settings, and per server Frigate's own settings: cameras, record, detect, objects, motion, review, audio, enrichments, profiles, users, zones and masks (with an editor), streams, camera address, add-camera wizard, system status and logs, config editor, Frigate's web interface, restart |
 | Everywhere | Pinch to zoom on live and recorded video, lighter streams on mobile data, landscape with an overlay that hides on tap, English and Dutch (follows the device language) |
 
 What Frigate allows only admins (switching cameras and masks, deleting, renaming, settings) is
@@ -127,6 +127,10 @@ Credentials are kept in the Keychain on iOS and in `EncryptedSharedPreferences` 
 When a username is set the app logs in through `/api/login`; unauthenticated ports work without
 one. An optional remote address is used when the primary address is unreachable.
 
+For a proxy that asks for a client certificate (Cloudflare mTLS, nginx `ssl_verify_client`), a
+server can carry one: a `.p12` in the Keychain (this device only) on iOS and the Mac, a certificate
+from the Android key store on Android. See [docs/client-certificates.md](docs/client-certificates.md).
+
 ## Implementation notes
 
 - **Recordings are played in one-hour chunks.** Frigate's `/vod` endpoint returns 503 for ranges
@@ -135,6 +139,13 @@ one. An optional remote address is used when the primary address is unreachable.
 - **HEVC recordings (iOS).** Many cameras deliver H.265 tagged `hev1`, which AVPlayer refuses over HLS.
   `HLSProxy` serves VOD through `127.0.0.1` and rewrites the init segment to `hvc1`; downloaded
   clips get the same patch. This is the same effect as Frigate's `-tag:v hvc1` recording option.
+  Proxy URLs start with a random per-launch token, so other apps on the device cannot use it.
+- **Client certificates.** On iOS the app's URL sessions and web views answer the certificate
+  challenge (`ClientCertificate.swift`); AVPlayer cannot, so playback of a server with a certificate
+  goes through `HLSProxy`, media segments included. On Android one OkHttp client (API, Coil,
+  ExoPlayer, websockets) carries a key manager that picks the certificate by host, and the web
+  views use `CertificateWebViewClient`. Changing a certificate drops pooled connections and the web
+  views' remembered answers.
 - **Motion activity** is requested per camera: when several cameras are requested at once, Frigate
   merges them into one series.
 - **Live objects** come from Frigate's websocket: `camera_activity` once on connecting, then the
