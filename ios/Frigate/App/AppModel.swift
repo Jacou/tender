@@ -646,11 +646,6 @@ final class AppModel {
     var liveGridOnCellular: Bool = UserDefaults.standard.bool(forKey: "liveGridOnCellular") {
         didSet { UserDefaults.standard.set(liveGridOnCellular, forKey: "liveGridOnCellular") }
     }
-    /// Mac: keep live tiles playing while another app is in front (a second screen). Off, the
-    /// tiles show their refreshing picture until Tender is in front again.
-    var tilesLiveInBackground: Bool = UserDefaults.standard.bool(forKey: "tilesLiveInBackground") {
-        didSet { UserDefaults.standard.set(tilesLiveInBackground, forKey: "tilesLiveInBackground") }
-    }
     /// Switch a tile to live video while its camera sees motion or a moving object, like
     /// Frigate's "Automatic live view". On by default.
     var autoLive: Bool = UserDefaults.standard.object(forKey: "autoLive") as? Bool ?? true {

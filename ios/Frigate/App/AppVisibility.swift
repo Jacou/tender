@@ -1,22 +1,21 @@
 import Observation
 import UIKit
 
-/// Whether the app can be seen, and whether it is the app in front.
+/// Whether the app can be seen.
 ///
 /// On iOS this follows the app being active. On the Mac a Catalyst scene stays active while
 /// another app is in front and even while its window is covered, minimised or on a display
 /// that sleeps, so live video and refreshing pictures kept running where nobody saw them.
-/// AppKit tells both through notifications that Catalyst does not wrap; they are read by name.
+/// There it follows whether any part of the window is on screen, whichever app is in front:
+/// a window on a second screen or beside another app keeps playing.
 @Observable @MainActor
 final class AppVisibility {
     static let shared = AppVisibility()
 
-    /// The app is active and some part of its window is on screen. Video and refreshing
-    /// pictures run only then.
-    var isVisible: Bool { active && onScreen }
-    /// Tender is the app in front. Always true on iOS while it is active.
-    private(set) var frontmost = true
+    /// Some part of the app's window can be seen. Video and refreshing pictures run only then.
+    var isVisible: Bool { Self.isMac ? onScreen : active }
 
+    private static let isMac = ProcessInfo.processInfo.isMacCatalystApp
     private var active = UIApplication.shared.applicationState == .active
     private var onScreen = true
 
@@ -28,12 +27,7 @@ final class AppVisibility {
         center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { AppVisibility.shared.active = false }
         }
-        guard ProcessInfo.processInfo.isMacCatalystApp else { return }
-        for (name, front) in [("NSApplicationDidBecomeActiveNotification", true), ("NSApplicationDidResignActiveNotification", false)] {
-            center.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { AppVisibility.shared.frontmost = front }
-            }
-        }
+        guard Self.isMac else { return }
         center.addObserver(forName: Notification.Name("NSApplicationDidChangeOcclusionStateNotification"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { AppVisibility.shared.readOcclusion() }
         }

@@ -3865,16 +3865,6 @@
         }
       }
     },
-    "Keeps tiles playing while another app is in front, for Tender on a second screen. Off, they show a picture until you come back. Video always stops while the window is covered or minimised.": {
-      "localizations": {
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tegels blijven spelen terwijl een andere app vooraan staat, voor Tender op een tweede scherm. Uit tonen ze een afbeelding tot je terugkomt. Video stopt altijd als het venster bedekt of geminimaliseerd is."
-          }
-        }
-      }
-    },
     "Labels on live video": {
       "localizations": {
         "nl": {
@@ -8088,16 +8078,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tegels houden de vorm van de camera in plaats van allemaal even groot bijgesneden te worden. Brede camera's nemen twee kolommen en staande twee rijen, zoals in Frigate."
-          }
-        }
-      }
-    },
-    "Tiles live in the background": {
-      "localizations": {
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tegels live op de achtergrond"
           }
         }
       }

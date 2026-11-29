@@ -536,7 +536,6 @@ struct TileLivePlayer: View {
     var fill = true
     @State private var state: LivePlayerState
     @State private var visible = false
-    @Environment(AppModel.self) private var model
 
     init(client: FrigateClient, camera: CameraConfig, stream: String, fill: Bool = true) {
         self.client = client
@@ -561,18 +560,14 @@ struct TileLivePlayer: View {
                 // Without the snapshot fallback: the snapshot underneath already shows.
                 state.stream = stream
                 state.preferred = .mse
-                state.suspended = !plays
+                state.suspended = !AppVisibility.shared.isVisible
             }
             // The stream's connection is shared (LiveConnection): a camera opened from this tile
             // keeps it, so the tile can stop at once.
             .onDisappear { visible = false; state.suspended = true }
-            .onChange(of: plays) { _, plays in if visible { state.suspended = !plays } }
-    }
-
-    /// Seen, and on the Mac in front unless tiles stay live in the background.
-    private var plays: Bool {
-        let vis = AppVisibility.shared
-        return vis.isVisible && (vis.frontmost || model.tilesLiveInBackground)
+            // Also on the Mac while another app is in front, as long as the window can be seen
+            // (a second screen, windows side by side).
+            .onChange(of: AppVisibility.shared.isVisible) { _, seen in if visible { state.suspended = !seen } }
     }
 }
 
