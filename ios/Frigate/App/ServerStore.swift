@@ -39,16 +39,17 @@ struct ServerConfig: Codable, Identifiable, Hashable {
 enum Keychain {
     private static let service = "nl.wiebenieuwenhuis.frigate.servers"
 
-    static func write(_ value: String, account: String) {
+    @discardableResult
+    static func write(_ value: String, account: String, accessible: CFString = kSecAttrAccessibleAfterFirstUnlock) -> OSStatus {
         delete(account: account)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecValueData as String: Data(value.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+            kSecAttrAccessible as String: accessible,
         ]
-        SecItemAdd(query as CFDictionary, nil)
+        return SecItemAdd(query as CFDictionary, nil)
     }
 
     static func read(account: String) -> String? {
