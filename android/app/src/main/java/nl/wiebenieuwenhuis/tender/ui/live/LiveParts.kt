@@ -241,6 +241,33 @@ fun ServerProblemsBanner(conn: ServerConnection) {
     }
 }
 
+/**
+ * Android 17 without local network access: servers at home cannot connect. Shown at the top of
+ * Live while that is the case, with a way to the app's settings where it can be allowed.
+ */
+@Composable
+fun LocalNetworkBanner(servers: List<String>) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val tint = MaterialTheme.colorScheme.error
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.12f))
+            .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Warning, null, tint = tint)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.local_network_off), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.local_network_off_info, servers.joinToString(", ")), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onClick = { nl.wiebenieuwenhuis.tender.app.LocalNetwork.openSettings(ctx) }) {
+            Text(stringResource(R.string.settings), maxLines = 1)
+        }
+    }
+}
+
 // MARK: - Recent alerts
 
 private data class AlertEntry(val serverId: String, val item: ReviewItem)

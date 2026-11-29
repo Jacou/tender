@@ -64,6 +64,7 @@ import nl.wiebenieuwenhuis.tender.api.CameraConfig
 import nl.wiebenieuwenhuis.tender.api.Format
 import nl.wiebenieuwenhuis.tender.api.nowSeconds
 import nl.wiebenieuwenhuis.tender.app.AppModel
+import nl.wiebenieuwenhuis.tender.app.LocalNetwork
 import nl.wiebenieuwenhuis.tender.app.ConnectionStatus
 import nl.wiebenieuwenhuis.tender.app.Prefs
 import nl.wiebenieuwenhuis.tender.app.ServerConnection
@@ -178,6 +179,11 @@ fun LiveScreen() {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Android 17 blocks servers at home until local network access is allowed.
+                val blocked = if (LocalNetwork.granted) emptyList() else conns.filter { it.localNetworkBlocked }
+                if (blocked.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "local-network") {
+                    LocalNetworkBanner(blocked.map { it.server.name })
+                }
                 if (AppModel.showRecentAlerts) item(span = { GridItemSpan(maxLineSpan) }, key = "alerts") { RecentAlertsStrip() }
                 if (conns.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "groups") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
