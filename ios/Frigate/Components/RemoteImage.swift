@@ -37,7 +37,14 @@ struct RemoteImage: View {
             }
         }
         .clipped()
-        .task(id: url) { await load() }
+        // Also when the interval changes: a tile loaded while its camera was offline (no refresh)
+        // otherwise never started refreshing once the camera came online, and stayed blank.
+        .task(id: LoadKey(url: url, refresh: refresh)) { await load() }
+    }
+
+    private struct LoadKey: Hashable {
+        let url: URL?
+        let refresh: TimeInterval?
     }
 
     private func load() async {
