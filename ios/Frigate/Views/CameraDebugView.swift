@@ -8,6 +8,7 @@ struct CameraDebugView: View {
     let camera: String
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.openURL) private var openURL
     @State private var image: UIImage?
     @State private var failed = false
     enum Tab: Hashable { case debugging, objects }
@@ -86,6 +87,16 @@ struct CameraDebugView: View {
                 .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 12)
+            // As Frigate's Debug page: a link to the camera's own web interface.
+            if let url = conn?.config?.cameraWebURL(camera) {
+                Button { openURL(url) } label: {
+                    SettingsRow(icon: "safari", tint: Theme.accent,
+                                title: L("Open the web interface"),
+                                value: url.host ?? "", chevronIcon: "arrow.up.right")
+                }
+                .buttonStyle(.plain)
+                .card(radius: 12)
+            }
             SegmentedBar(options: [Tab.debugging, .objects], selection: $tab) {
                 $0 == .debugging ? L("Debugging") : L("Object List")
             }

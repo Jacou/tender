@@ -131,6 +131,35 @@ data class CameraConfig(
 }
 
 class FrigateConfig(val raw: JsonObject) {
+    /** go2rtc's stream sources by name (go2rtc.streams), to find where a restreamed camera lives. */
+    val go2rtcSources: Map<String, List<String>> =
+        raw["go2rtc"]["streams"].obj()?.mapValues { (_, v) -> v.str()?.let { listOf(it) } ?: (v.arr()?.mapNotNull { it.str() } ?: emptyList()) } ?: emptyMap()
+
+    /**
+     * The camera's own web interface, as Frigate's Debug page links to it: its `webui_url`, or else
+     * http:// on the host of its stream (through go2rtc for restreams), without the login. Null when
+     * Frigate does not tell (viewers on 0.19 get no stream addresses).
+     */
+    fun cameraWebUrl(name: String): String? {
+        val cam = cameras[name] ?: return null
+        cam.raw["webui_url"].str()?.takeIf { it.isNotBlank() }?.let { return it }
+        val sources = mutableListOf<String>()
+        for (path in cam.ffmpegInputs.mapNotNull { it.first }) {
+            val local = Regex("""^\w+://(127\.0\.0\.1|localhost):8554/([^?#]+)""").find(path)
+            if (local != null) sources += go2rtcSources[local.groupValues[2]] ?: emptyList() else sources += path
+        }
+        sources += go2rtcSources[name] ?: emptyList()
+        // "rtsp://user:pass@192.168.1.10:554/…", also inside "ffmpeg:rtsp://…#video=copy". The login can
+        // hold characters a URL parser rejects, so the host is cut out by hand.
+        val pattern = Regex("""[a-z][a-z0-9+.-]*://(?:[^@\s]*@)?(\[[^\]]+\]|[^/:?#@\s]+)""")
+        for (source in sources) {
+            val host = pattern.find(source)?.groupValues?.get(1) ?: continue
+            if (host.isEmpty() || host in setOf("127.0.0.1", "localhost", "0.0.0.0")) continue
+            return "http://$host"
+        }
+        return null
+    }
+
     val cameras: Map<String, CameraConfig> =
         raw["cameras"].obj()?.mapNotNull { (k, v) -> v.obj()?.let { k to CameraConfig.from(k, it) } }?.toMap() ?: emptyMap()
     val cameraGroups: Map<String, CameraGroupConfig> =

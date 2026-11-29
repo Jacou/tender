@@ -29,9 +29,11 @@ struct FrigateConfig: Decodable {
     var faceRecognitionThreshold = 0.9
     /// Face scores below this are unknown (face_recognition.unknown_score).
     var faceUnknownScore = 0.8
+    /// go2rtc's stream sources by name (go2rtc.streams), to find where a restreamed camera lives.
+    var go2rtcSources: [String: [String]] = [:]
 
     enum CodingKeys: String, CodingKey {
-        case cameras, genai, lpr, ui, birdseye
+        case cameras, genai, lpr, ui, birdseye, go2rtc
         case cameraGroups = "camera_groups"
         case semanticSearch = "semantic_search"
         case faceRecognition = "face_recognition"
@@ -42,6 +44,22 @@ struct FrigateConfig: Decodable {
     private struct UISettings: Decodable { var time_format: String? }
     private struct BirdseyeSettings: Decodable { var inactivity_threshold: Double? }
     private struct FaceSettings: Decodable { var enabled: Bool?; var recognition_threshold: Double?; var unknown_score: Double? }
+    private struct Go2rtcSettings: Decodable {
+        var streams: [String: Sources]?
+        /// One source or a list; other kinds of values (go2rtc allows a few) count as none.
+        struct Sources: Decodable {
+            var urls: [String]
+            init(from decoder: Decoder) throws {
+                let c = try decoder.singleValueContainer()
+                if let one = try? c.decode(String.self) { urls = [one] }
+                else { urls = ((try? c.decode([AnyString].self)) ?? []).compactMap(\.value) }
+            }
+        }
+        struct AnyString: Decodable {
+            var value: String?
+            init(from decoder: Decoder) throws { value = try? decoder.singleValueContainer().decode(String.self) }
+        }
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -60,7 +78,39 @@ struct FrigateConfig: Decodable {
             faceRecognitionThreshold = face.recognition_threshold ?? 0.9
             faceUnknownScore = face.unknown_score ?? 0.8
         }
+        if let g = (try? c.decodeIfPresent(Go2rtcSettings.self, forKey: .go2rtc)) ?? nil {
+            go2rtcSources = (g.streams ?? [:]).mapValues(\.urls)
+        }
         recognizesPlates = cameras.values.contains { $0.enabled != false && ($0.lpr?.enabled ?? global) }
+    }
+
+    /// The camera's own web interface, as Frigate's Debug page links to it: its `webui_url`, or
+    /// else http:// on the host of its stream (through go2rtc for restreams), without the login.
+    /// Nil when Frigate does not tell (viewers on 0.19 get no stream addresses).
+    func cameraWebURL(_ name: String) -> URL? {
+        guard let cam = cameras[name] else { return nil }
+        if let s = cam.webuiUrl, !s.isEmpty, let url = URL(string: s) { return url }
+        var sources: [String] = []
+        for path in (cam.ffmpeg?.inputs ?? []).compactMap(\.path) {
+            if let c = URLComponents(string: path), ["127.0.0.1", "localhost"].contains(c.host ?? ""), c.port == 8554 {
+                sources += go2rtcSources[String(c.path.dropFirst())] ?? []
+            } else {
+                sources.append(path)
+            }
+        }
+        sources += go2rtcSources[name] ?? []
+        // "rtsp://user:pass@192.168.1.10:554/…", also inside "ffmpeg:rtsp://…#video=copy". The
+        // login can hold characters a URL parser rejects, so the host is cut out by hand.
+        let pattern = try? NSRegularExpression(pattern: #"[a-z][a-z0-9+.-]*://(?:[^@\s]*@)?(\[[^\]]+\]|[^/:?#@\s]+)"#)
+        for source in sources {
+            let ns = source as NSString
+            guard let m = pattern?.firstMatch(in: source, range: NSRange(location: 0, length: ns.length)),
+                  m.range(at: 1).location != NSNotFound else { continue }
+            let host = ns.substring(with: m.range(at: 1))
+            guard !host.isEmpty, !["127.0.0.1", "localhost", "0.0.0.0"].contains(host) else { continue }
+            return URL(string: "http://\(host)")
+        }
+        return nil
     }
 
     /// Cameras shown on the dashboard, in UI order. A camera switched off at runtime stays (it
@@ -109,6 +159,8 @@ struct CameraConfig: Decodable {
     var liveOrder: [String]?
     var objects: Objects?
     var review: Review?
+    /// The camera's own web interface (Frigate's `webui_url`), when set in the config.
+    var webuiUrl: String?
 
     /// Recording, and (Frigate 0.19) whether a second, lower quality stream is recorded too.
     struct Record: Decodable {
@@ -164,6 +216,7 @@ struct CameraConfig: Decodable {
     enum CodingKeys: String, CodingKey {
         case name, enabled, detect, record, audio, live, ui, zones, onvif, ffmpeg, lpr, notifications, type, objects, review
         case friendlyName = "friendly_name"
+        case webuiUrl = "webui_url"
         case enabledInConfig = "enabled_in_config"
     }
 

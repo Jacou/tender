@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material.icons.outlined.CenterFocusWeak
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.VideocamOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
@@ -195,6 +196,17 @@ fun CameraDebugScreen(route: CameraDebugRoute) {
         }
         @Composable fun Options() {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // As Frigate's Debug page: a link to the camera's own web interface.
+                conn?.config?.cameraWebUrl(route.camera)?.let { url ->
+                    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                    SectionCard {
+                        nl.wiebenieuwenhuis.tender.ui.settings.SettingsRow(
+                            Icons.Outlined.Public,
+                            stringResource(R.string.settings_open_web_interface),
+                            android.net.Uri.parse(url).host ?: "", chevron = false,
+                        ) { runCatching { uri.openUri(url) } }
+                    }
+                }
                 SecondaryTabRow(tab) {
                     Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.debugging)) })
                     Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.object_list)) })
