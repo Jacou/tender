@@ -360,8 +360,8 @@ struct ConnectView: View {
         // Before saving the server, which picks up its certificate.
         switch certificate {
         case .keep: break
-        case .set(let file, let pass, _):
-            do { try ClientCertificate.save(p12: file, password: pass, for: server.id) } catch {
+        case .set(let file, let pass, let identity):
+            do { try ClientCertificate.save(p12: file, password: pass, identity: identity, for: server.id) } catch {
                 self.error = error.localizedDescription
                 return
             }

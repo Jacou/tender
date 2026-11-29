@@ -8062,6 +8062,16 @@
         }
       }
     },
+    "This certificate is already in the Mac's keychain. Remove it in Keychain Access, then add it again.": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit certificaat staat al in de sleutelhanger van de Mac. Verwijder het in Sleutelhangertoegang en voeg het daarna opnieuw toe."
+          }
+        }
+      }
+    },
     "This file does not hold a certificate with its private key.": {
       "localizations": {
         "nl": {
