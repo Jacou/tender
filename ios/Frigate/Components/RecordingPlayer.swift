@@ -57,6 +57,9 @@ final class RecordingPlayer {
     /// seek; the position shows `startAt` until the player reports where it is.
     func load(_ url: URL, startAt: Double = 0, autoplay: Bool = true, startInPlaylist: Bool = false) {
         reloads = 0
+        // Another video (often another camera): its shape is unknown until its item says. A
+        // retry of the same video (replaceItem alone) keeps the shape.
+        videoSize = .zero
         replaceItem(url, startAt: startAt, autoplay: autoplay, seekToStart: !startInPlaylist)
     }
 
@@ -83,7 +86,12 @@ final class RecordingPlayer {
         item.preferredForwardBufferDuration = 2
         sizeObserver = item.observe(\.presentationSize, options: [.new]) { [weak self] item, _ in
             let size = item.presentationSize
-            Task { @MainActor in if size.width > 0, size.height > 0 { self?.videoSize = size } }
+            let id = ObjectIdentifier(item)
+            Task { @MainActor in
+                // Only the current item: a late report from the one before must not bring its shape back.
+                guard let self, self.player.currentItem.map(ObjectIdentifier.init) == id, size.width > 0, size.height > 0 else { return }
+                self.videoSize = size
+            }
         }
         itemStatusObserver = item.observe(\.status) { [weak self] item, _ in
             let failed = item.status == .failed
@@ -325,6 +333,8 @@ final class RecordingPlayer {
         wantsToPlay = false
         player.pause()
         player.replaceCurrentItem(with: nil)
+        sizeObserver = nil
+        videoSize = .zero
     }
 }
 
