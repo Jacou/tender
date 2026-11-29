@@ -105,4 +105,6 @@
     <string name="switching_camera_on_info">Het beeld verschijnt zodra Frigate de stream heeft.</string>
     <string name="switch_detection_on">Detectie aanzetten</string>
     <string name="switch_recording_on">Opname aanzetten</string>
+    <string name="local_network_off">Toegang tot het lokale netwerk staat uit</string>
+    <string name="local_network_off_info">Geen verbinding met %1$s op je thuisnetwerk. Sta Apparaten in de buurt toe voor Tender in Instellingen.</string>
 </resources>

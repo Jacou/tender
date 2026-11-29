@@ -105,4 +105,6 @@
     <string name="switching_camera_on_info">The picture appears once Frigate has the stream.</string>
     <string name="switch_detection_on">Switch detection on</string>
     <string name="switch_recording_on">Switch recording on</string>
+    <string name="local_network_off">Local network access is off</string>
+    <string name="local_network_off_info">No connection to %1$s on your home network. Allow Nearby devices for Tender in Settings.</string>
 </resources>

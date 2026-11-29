@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -60,6 +61,7 @@ import nl.wiebenieuwenhuis.tender.api.L
 import nl.wiebenieuwenhuis.tender.api.ServerAddress
 import nl.wiebenieuwenhuis.tender.api.await
 import nl.wiebenieuwenhuis.tender.app.AppModel
+import nl.wiebenieuwenhuis.tender.app.LocalNetwork
 import nl.wiebenieuwenhuis.tender.app.ServerConfig
 import nl.wiebenieuwenhuis.tender.app.ServerConnection
 import nl.wiebenieuwenhuis.tender.ui.ConnectRoute
@@ -97,7 +99,8 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val scanner = remember { NetworkScanner() }
-    LaunchedEffect(Unit) { if (existing == null) scanner.scan() }
+    // Android 17: scanning needs local network access; without it the Scan button asks first.
+    LaunchedEffect(Unit) { if (existing == null && LocalNetwork.granted) scanner.scan() }
 
     val title = when {
         onboarding -> stringResource(R.string.connect_to_frigate)
@@ -120,6 +123,10 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
         if (wantsRemote && remoteGuesses.isEmpty()) { error = FrigateException.InvalidUrl().message; return@launch }
         testing = true
         try {
+            // Android 17: a server at home (or a name that resolves to one) needs local network access.
+            val local = !LocalNetwork.granted &&
+                (LocalNetwork.mayBeLocal(url) || (wantsRemote && LocalNetwork.mayBeLocal(remoteUrl)))
+            if (local) LocalNetwork.request()
             // Without http(s) or a port, try the usual ones (all at once) and keep the first that answers.
             val (found, remoteFound) = coroutineScope {
                 val a = async { ServerAddress.firstReachable(guesses) }
@@ -131,7 +138,8 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
             if (found == null && remoteFound == null) {
                 val typed = ServerAddress.parse(url)
                 val host = typed?.let { p -> p.host + (p.port?.let { ":$it" } ?: "") } ?: url
-                error = if (typed?.port == null) L(R.string.no_server_answered_port, host) else L(R.string.no_server_answered, host)
+                error = if (local && !LocalNetwork.granted) L(R.string.local_network_needed, host)
+                else if (typed?.port == null) L(R.string.no_server_answered_port, host) else L(R.string.no_server_answered, host)
                 return@launch
             }
             val baseStr = base.toString().trimEnd('/')
@@ -223,13 +231,25 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
 @Composable
 private fun Discovered(scanner: NetworkScanner, url: String, onPick: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val scope = rememberCoroutineScope()
+        val ctx = LocalContext.current
+        var refused by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel(stringResource(R.string.found_on_network), Modifier.weight(1f))
-            if (scanner.scanning) SmallSpinner(size = 14.dp)
-            else {
-                val scope = rememberCoroutineScope()
-                TextButton(onClick = { scope.launch { scanner.scan() } }) { Text(stringResource(R.string.scan_again)) }
+            when {
+                scanner.scanning -> SmallSpinner(size = 14.dp)
+                // Android 17 after a refusal: only the app's settings can allow it now.
+                !LocalNetwork.granted && refused -> TextButton(onClick = { LocalNetwork.openSettings(ctx) }) { Text(stringResource(R.string.settings)) }
+                !LocalNetwork.granted -> TextButton(onClick = {
+                    scope.launch { if (LocalNetwork.request()) scanner.scan() else refused = true }
+                }) { Text(stringResource(R.string.scan)) }
+                else -> TextButton(onClick = { scope.launch { scanner.scan() } }) { Text(stringResource(R.string.scan_again)) }
             }
+        }
+        if (!LocalNetwork.granted) {
+            Text(stringResource(R.string.scan_needs_local_network), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Column
         }
         val known = AppModel.servers.mapNotNull { runCatching { ServerConfig.normalizedUrl(it.url)?.toHttpUrl()?.host }.getOrNull() }.toSet()
         val found = scanner.found.filter { it.url.host !in known }

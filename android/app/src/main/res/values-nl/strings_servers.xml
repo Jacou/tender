@@ -69,4 +69,7 @@
         <item quantity="one">van %1$d online server</item>
         <item quantity="other">van %1$d online servers</item>
     </plurals>
+    <string name="local_network_needed">Tender heeft toegang tot het lokale netwerk nodig om %1$s te bereiken. Sta Apparaten in de buurt toe voor Tender in Instellingen.</string>
+    <string name="scan">Zoeken</string>
+    <string name="scan_needs_local_network">Zoeken naar servers heeft toegang tot je lokale netwerk nodig.</string>
 </resources>

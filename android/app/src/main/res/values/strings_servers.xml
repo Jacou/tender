@@ -69,4 +69,7 @@
         <item quantity="one">from %1$d online server</item>
         <item quantity="other">from %1$d online servers</item>
     </plurals>
+    <string name="local_network_needed">Tender needs local network access to reach %1$s. Allow Nearby devices for Tender in Settings.</string>
+    <string name="scan">Scan</string>
+    <string name="scan_needs_local_network">Looking for servers needs access to your local network.</string>
 </resources>

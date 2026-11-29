@@ -7,15 +7,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.withResumed
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import nl.wiebenieuwenhuis.tender.api.Format
 import nl.wiebenieuwenhuis.tender.app.AppModel
+import nl.wiebenieuwenhuis.tender.app.LocalNetwork
 import nl.wiebenieuwenhuis.tender.ui.AppRoot
 import nl.wiebenieuwenhuis.tender.ui.theme.TenderTheme
 
@@ -31,6 +35,38 @@ class MainActivity : ComponentActivity() {
         pendingUri = intent?.data
         setContent { TenderTheme { AppRoot(this) } }
         ProcessLifecycleOwner.get().lifecycle.addObserver(foreground)
+        LocalNetwork.update(this)
+    }
+
+    private var permissionResult: CompletableDeferred<Boolean>? = null
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        LocalNetwork.update(this)
+        val waiting = permissionResult
+        permissionResult = null
+        if (waiting != null) waiting.complete(granted)
+        // Answered after the activity was recreated (rotated): nobody waits, so refresh here.
+        else if (granted) AppModel.scope.launch { AppModel.refreshAll(reloadConfig = true) }
+    }
+
+    /**
+     * Shows the system's permission dialog and waits for the answer (false when Android shows
+     * none). The dialog is launched only while the activity is resumed: asked from a connection
+     * that fails during start-up, it waits until the app is really in front. `onLaunched` runs
+     * once it has been launched.
+     */
+    suspend fun requestPermission(permission: String, onLaunched: () -> Unit = {}): Boolean {
+        permissionResult?.complete(false)
+        val result = CompletableDeferred<Boolean>()
+        try {
+            lifecycle.withResumed {
+                permissionResult = result
+                permissionLauncher.launch(permission)
+                onLaunched()
+            }
+        } catch (e: androidx.lifecycle.LifecycleDestroyedException) {
+            return false
+        }
+        return result.await()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -52,6 +88,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         ProcessLifecycleOwner.get().lifecycle.removeObserver(foreground)
+        permissionResult?.complete(false)
         if (current === this) current = null
         super.onDestroy()
     }
@@ -61,6 +98,8 @@ class MainActivity : ComponentActivity() {
         private var started = false
         override fun onStart(owner: LifecycleOwner) {
             Format.refreshClock()
+            // Back from the app's settings, where local network access may have been switched on.
+            current?.let { LocalNetwork.update(it) }
             if (!started) { started = true; return }
             AppModel.scope.launch { AppModel.refreshAll(reloadConfig = true) }
         }

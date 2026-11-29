@@ -93,6 +93,9 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
     var status by mutableStateOf<ConnectionStatus>(ConnectionStatus.Connecting)
     var client by mutableStateOf<FrigateClient?>(null)
     var usingRemote by mutableStateOf(false)
+    /** Offline while an address of the server is on the local network and Android 17 blocks it. */
+    var localNetworkBlocked by mutableStateOf(false)
+        private set
     var version by mutableStateOf<String?>(null)
     var config by mutableStateOf<FrigateConfig?>(null)
         private set
@@ -324,7 +327,12 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
             jobs.forEach { it.cancel() }
             result
         }
-        val a = picked ?: run { status = ConnectionStatus.Offline(lastError.message ?: L(R.string.not_reachable)); return }
+        val a = picked ?: run {
+            status = ConnectionStatus.Offline(lastError.message ?: L(R.string.not_reachable))
+            checkLocalNetwork(candidates.map { it.first }, lastError)
+            return
+        }
+        localNetworkBlocked = false
         if (client != null && client?.baseUrl != a.client.baseUrl) stopActivityFeed()
         client = a.client
         usingRemote = a.remote
@@ -337,6 +345,22 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         status = ConnectionStatus.Online
         lastSeen = Date()
         refresh()
+    }
+
+    /**
+     * Could not connect: blocked by the local network permission? Then Live says so, at once and
+     * also while the permission dialog is open, and the app asks (once). A connection that times
+     * out or is refused counts even when the name does not resolve to a local address here.
+     */
+    private fun checkLocalNetwork(urls: List<String>, error: Throwable) {
+        if (LocalNetwork.granted) { localNetworkBlocked = false; return }
+        val blocked = LocalNetwork.looksBlocked(error)
+        if (blocked) localNetworkBlocked = true
+        scope.launch {
+            val local = urls.any { LocalNetwork.mayBeLocal(it) }
+            localNetworkBlocked = (local || blocked) && !LocalNetwork.granted
+            if (local || blocked) LocalNetwork.askAfterFailure(urls, blocked)
+        }
     }
 
     fun applyConfig(c: FrigateConfig?) {
