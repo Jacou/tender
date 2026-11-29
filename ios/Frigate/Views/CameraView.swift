@@ -219,9 +219,10 @@ struct CameraView: View {
                                     }
                                     .animation(.easeOut(duration: 0.2), value: showOverlayControls)
                                     // Exactly the picture's size: as wide as fits, never so tall
-                                    // that today's row drops out of the window.
-                                    .frame(width: videoHeight(geo.size, camera) * videoAspect(camera),
-                                           height: videoHeight(geo.size, camera))
+                                    // that today's row drops out of the window. Full screen: the
+                                    // whole window, so a zoomed picture can fill it.
+                                    .frame(width: filling ? geo.size.width : videoHeight(geo.size, camera) * videoAspect(camera),
+                                           height: filling ? geo.size.height : videoHeight(geo.size, camera))
                                     .frame(maxWidth: .infinity)
                                 if !filling {
                                     today(conn: conn)
@@ -341,14 +342,15 @@ struct CameraView: View {
         ZStack {
             Color.black
             LivePlayerView(client: client, camera: camera.name, state: player, pip: true)
-                .zoomable()
+                .zoomable(contentAspect: videoAspect(camera))
                 // Wide screens: a tap shows or hides the controls over the video, as in playback.
                 .onTapGesture { if isWide { toggleOverlay() } }
             if !player.playing { LivePoster(client: client, camera: camera.name).allowsHitTesting(false) }
             streamStatus
             offCover(camera: camera)
         }
-        .aspectRatio(player.videoSize.width > 0 ? player.videoSize.width / player.videoSize.height : camera.aspectRatio, contentMode: .fit)
+        // Full screen on a wide screen: the whole window, the picture fitted inside it.
+        .modifier(FitAspect(ratio: isWide && filling ? nil : videoAspect(camera)))
         // Wide: the video fits the height too, so its overlays must hug the picture.
         .frame(maxWidth: isWide ? nil : .infinity)
         // Time top left, like the playback screens.
@@ -520,7 +522,7 @@ struct CameraView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             LivePlayerView(client: client, camera: camera.name, state: player, pip: true)
-                .zoomable()
+                .zoomable(contentAspect: videoAspect(camera))
                 .ignoresSafeArea()
                 .onTapGesture { toggleOverlay() }
             if !player.playing { LivePoster(client: client, camera: camera.name).ignoresSafeArea().allowsHitTesting(false) }
@@ -1095,7 +1097,7 @@ struct FullscreenLiveView: View {
         ZStack(alignment: .topLeading) {
             Color.black.ignoresSafeArea()
             LivePlayerView(client: client, camera: camera.name, state: state)
-                .zoomable()
+                .zoomable(contentAspect: state.videoSize.width > 0 ? state.videoSize.width / state.videoSize.height : camera.aspectRatio)
                 .ignoresSafeArea()
                 .onChange(of: scenePhase) { _, phase in state.suspended = phase != .active }
             if !state.playing {
@@ -1238,5 +1240,14 @@ struct PTZControls: View {
                 send(down ? command : "STOP")
             }, perform: {})
             .accessibilityLabel(command.replacingOccurrences(of: "_", with: " ").lowercased())
+    }
+}
+
+/// `aspectRatio(_:contentMode: .fit)` when there is a ratio; none at all otherwise. (A nil ratio
+/// would not mean "none": SwiftUI then takes the content's own shape, square for a video view.)
+private struct FitAspect: ViewModifier {
+    let ratio: CGFloat?
+    func body(content: Content) -> some View {
+        if let ratio { content.aspectRatio(ratio, contentMode: .fit) } else { content }
     }
 }

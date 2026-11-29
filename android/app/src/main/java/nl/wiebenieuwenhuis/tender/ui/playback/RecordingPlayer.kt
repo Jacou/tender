@@ -1,5 +1,6 @@
 package nl.wiebenieuwenhuis.tender.ui.playback
 
+import androidx.compose.ui.draw.clipToBounds
 import nl.wiebenieuwenhuis.tender.ui.explore.detectPinch
 import nl.wiebenieuwenhuis.tender.ui.explore.pinchStep
 import android.view.TextureView
@@ -53,6 +54,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.LaunchedEffect
+import nl.wiebenieuwenhuis.tender.ui.explore.clampOffset
+import nl.wiebenieuwenhuis.tender.ui.explore.fillScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -263,26 +269,45 @@ fun PlayerTexture(player: ExoPlayer, aspect: Float, modifier: Modifier = Modifie
 }
 
 /**
- * A recording with pinch to zoom and drag to pan while zoomed; a tap toggles the controls and a
- * double tap zooms back out.
+ * A recording with pinch to zoom and drag to pan while zoomed; a tap toggles the controls. A
+ * double tap zooms back out, or fills the box with a letterboxed picture.
+ *
+ * `key`: when it changes (another camera in the same player), the zoom starts over.
+ *
+ * Double-tap is only listened for while it does something (zoomed in, or a letterboxed picture
+ * to fill): with a double-tap handler a single tap waits out the double-tap timeout (about 300 ms)
+ * before it toggles the controls, and an unzoomed picture that already fills its box need not.
  */
 @Composable
-fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, onTap: () -> Unit) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
+fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, key: Any? = null, onTap: () -> Unit) {
+    var scale by remember(key) { mutableFloatStateOf(1f) }
+    var offset by remember(key) { mutableStateOf(Offset.Zero) }
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    val aspect = player.videoAspect.takeIf { it > 0f }
+    // A new box or picture shape: the picture still covers the box.
+    LaunchedEffect(box, aspect) {
+        if (box != IntSize.Zero) offset = clampOffset(offset, scale, box, aspect)
+    }
     val zoomed = scale > 1.01f
+    val canFill = fillScale(box, aspect) > 1.2f
     Box(
         modifier
+            // Zoomed in, the video stays inside its frame instead of covering the controls.
+            .clipToBounds()
             .background(Color.Black)
-            .pointerInput(zoomed) {
+            .onSizeChanged { box = it }
+            .pointerInput(key, zoomed, canFill, aspect) {
                 detectTapGestures(
                     onTap = { onTap() },
-                    onDoubleTap = if (zoomed) ({ scale = 1f; offset = Offset.Zero }) else null,
+                    onDoubleTap = if (zoomed || canFill) ({
+                        if (zoomed) { scale = 1f; offset = Offset.Zero }
+                        else { scale = fillScale(size, aspect); offset = Offset.Zero }
+                    }) else null,
                 )
             }
-            .pointerInput(Unit) {
+            .pointerInput(key, aspect) {
                 detectPinch({ scale > 1f }) { centroid, pan, zoom ->
-                    pinchStep(scale, offset, centroid, pan, zoom, size, 6f).let { (s, o) -> scale = s; offset = o }
+                    pinchStep(scale, offset, centroid, pan, zoom, size, 6f, aspect).let { (s, o) -> scale = s; offset = o }
                 }
             },
     ) {

@@ -20,22 +20,48 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.geometry.Size
 
 /**
  * One step of a pinch, as in a photo viewer: zooms by `zoom` around the fingers' `centroid` (in the
  * box's pixels) and moves along with them by `pan`, so what was between the fingers stays there.
  * Keeps the content covering the box. For content drawn with `graphicsLayer` scale and translation
  * around its centre.
+ *
+ * `aspect`: the picture's shape when it is shown fitted in the box with black bars (a video). Panning
+ * then stops at the picture's edges instead of the bars, and a picture zoomed past the bars fills the box.
  */
-fun pinchStep(scale: Float, offset: Offset, centroid: Offset, pan: Offset, zoom: Float, size: IntSize, maxScale: Float): Pair<Float, Offset> {
-    val next = (scale * zoom).coerceIn(1f, maxScale)
+fun pinchStep(scale: Float, offset: Offset, centroid: Offset, pan: Offset, zoom: Float, size: IntSize, maxScale: Float,
+              aspect: Float? = null): Pair<Float, Offset> {
+    val next = (scale * zoom).coerceIn(1f, maxOf(maxScale, fillScale(size, aspect) * 3))
     if (next <= 1f) return 1f to Offset.Zero
     val c = centroid - Offset(size.width / 2f, size.height / 2f)
     val o = c - (c - pan - offset) * (next / scale)
-    val maxX = size.width * (next - 1) / 2
-    val maxY = size.height * (next - 1) / 2
-    return next to Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
+    return next to clampOffset(o, next, size, aspect)
 }
+
+/** The picture's size at scale 1: fitted in the box, or the box itself. */
+fun pictureSize(size: IntSize, aspect: Float?): Size {
+    val w = size.width.toFloat(); val h = size.height.toFloat()
+    if (aspect == null || aspect <= 0f || w <= 0f || h <= 0f) return Size(w, h)
+    return if (w / h > aspect) Size(h * aspect, h) else Size(w, w / aspect)
+}
+
+/** The scale at which the picture covers the box. */
+fun fillScale(size: IntSize, aspect: Float?): Float {
+    val p = pictureSize(size, aspect)
+    if (p.width <= 0f || p.height <= 0f) return 1f
+    return maxOf(size.width / p.width, size.height / p.height)
+}
+
+/** Covering the box where the picture is larger than it, centred where it is not. */
+fun clampOffset(o: Offset, scale: Float, size: IntSize, aspect: Float?): Offset {
+    val p = pictureSize(size, aspect)
+    val maxX = maxOf(0f, (p.width * scale - size.width) / 2)
+    val maxY = maxOf(0f, (p.height * scale - size.height) / 2)
+    return Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
+}
+
 
 /**
  * Pinch and pan, calling `onStep` with the fingers' centroid, pan and zoom for each move. Two
@@ -45,13 +71,24 @@ fun pinchStep(scale: Float, offset: Offset, centroid: Offset, pan: Offset, zoom:
  */
 suspend fun PointerInputScope.detectPinch(zoomed: () -> Boolean, onStep: (centroid: Offset, pan: Offset, zoom: Float) -> Unit) {
     awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false)
+        val down = awaitFirstDown(requireUnconsumed = false)
+        // One finger on a zoomed picture pans only once it has moved past the touch slop: until
+        // then it may be a tap or double-tap (back out), which a consumed touch would cancel.
+        // After two fingers it pans at once.
+        var panning = false
         do {
             val event = awaitPointerEvent()
             val fingers = event.changes.count { it.pressed }
             val settled = event.changes.none { it.pressed != it.previousPressed }
-            if (settled && (fingers >= 2 || (fingers == 1 && zoomed()))) {
-                onStep(event.calculateCentroid(), event.calculatePan(), event.calculateZoom())
+            if (fingers >= 2) panning = true
+            else if (fingers == 1 && zoomed() && !panning) {
+                val finger = event.changes.first { it.pressed }
+                panning = (finger.position - down.position).getDistance() > viewConfiguration.touchSlop
+            }
+            if (fingers >= 2 || (fingers == 1 && zoomed() && panning)) {
+                if (settled) onStep(event.calculateCentroid(), event.calculatePan(), event.calculateZoom())
+                // Also while a finger lands or lifts: the screen around it must not start scrolling
+                // (or see a tap) in the middle of a pinch or pan.
                 event.changes.forEach { if (it.positionChanged()) it.consume() }
             }
         } while (event.changes.any { it.pressed })

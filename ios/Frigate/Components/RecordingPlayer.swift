@@ -11,6 +11,10 @@ final class RecordingPlayer {
     var isBuffering = false
     var rate: Float = 1
     var error: String?
+    /// The video's own size once the item knows it (zero before): zoom goes by its shape.
+    var videoSize: CGSize = .zero
+    /// The video's width / height, nil until known.
+    var videoAspect: CGFloat? { videoSize.width > 0 && videoSize.height > 0 ? videoSize.width / videoSize.height : nil }
     var isScrubbing = false
     /// Incremented each time the current item plays to its end.
     var finishedCount = 0
@@ -18,6 +22,7 @@ final class RecordingPlayer {
     private var timeObserver: Any?
     private var statusObserver: NSKeyValueObservation?
     private var itemStatusObserver: NSKeyValueObservation?
+    private var sizeObserver: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
     private var stallObserver: NSObjectProtocol?
     private(set) var url: URL?
@@ -52,6 +57,9 @@ final class RecordingPlayer {
     /// seek; the position shows `startAt` until the player reports where it is.
     func load(_ url: URL, startAt: Double = 0, autoplay: Bool = true, startInPlaylist: Bool = false) {
         reloads = 0
+        // Another video (often another camera): its shape is unknown until its item says. A
+        // retry of the same video (replaceItem alone) keeps the shape.
+        videoSize = .zero
         replaceItem(url, startAt: startAt, autoplay: autoplay, seekToStart: !startInPlaylist)
     }
 
@@ -76,6 +84,15 @@ final class RecordingPlayer {
         // early start in checkProgress). Once it plays, the buffer goes back to automatic so it
         // keeps loading ahead.
         item.preferredForwardBufferDuration = 2
+        sizeObserver = item.observe(\.presentationSize, options: [.new]) { [weak self] item, _ in
+            let size = item.presentationSize
+            let id = ObjectIdentifier(item)
+            Task { @MainActor in
+                // Only the current item: a late report from the one before must not bring its shape back.
+                guard let self, self.player.currentItem.map(ObjectIdentifier.init) == id, size.width > 0, size.height > 0 else { return }
+                self.videoSize = size
+            }
+        }
         itemStatusObserver = item.observe(\.status) { [weak self] item, _ in
             let failed = item.status == .failed
             let message = item.error?.localizedDescription
@@ -316,6 +333,8 @@ final class RecordingPlayer {
         wantsToPlay = false
         player.pause()
         player.replaceCurrentItem(with: nil)
+        sizeObserver = nil
+        videoSize = .zero
     }
 }
 

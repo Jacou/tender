@@ -170,7 +170,7 @@ struct EventDetailView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             PlayerLayerView(player: player.player)
-                .zoomable()
+                .zoomable(contentAspect: player.videoAspect)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -324,7 +324,7 @@ struct EventDetailView: View {
     private var videoPlayer: some View {
         ZStack {
             PlayerLayerView(player: player.player)
-                .zoomable()
+                .zoomable(contentAspect: player.videoAspect)
                 // On the video itself, as in playback: on the stack around it the zoom's
                 // double-tap swallowed single taps.
                 .onTapGesture {
