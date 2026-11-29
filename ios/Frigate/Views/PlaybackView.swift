@@ -642,8 +642,8 @@ struct PlaybackView: View {
     private var videoPlayer: some View {
         ZStack {
             PlayerLayerView(player: player.player)
-                .zoomable(contentAspect: player.videoAspect ?? cameraAspect)
-                .id(camera) // Another camera starts at its own zoom.
+                // Another camera starts unzoomed; the player layer itself stays (no black flash).
+                .zoomable(contentAspect: player.videoAspect ?? cameraAspect, resetKey: camera)
                 .overlay { if gapTime != nil && !preview.showing { gapPlaceholder } }
                 .overlay { if preview.showing { PreviewSurface(preview: preview) } }
                 .onTapGesture { toggleOverlay() }
@@ -1452,8 +1452,7 @@ extension PlaybackView {
         ZStack {
             Color.black.ignoresSafeArea()
             PlayerLayerView(player: player.player)
-                .zoomable(contentAspect: player.videoAspect ?? cameraAspect)
-                .id(camera)
+                .zoomable(contentAspect: player.videoAspect ?? cameraAspect, resetKey: camera)
                 .overlay { if gapTime != nil && !preview.showing { gapPlaceholder } }
                 .overlay { if preview.showing { PreviewSurface(preview: preview) } }
                 .ignoresSafeArea()

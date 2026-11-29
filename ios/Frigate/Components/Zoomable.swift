@@ -9,9 +9,13 @@ import SwiftUI
 /// With `contentAspect` (a video shown fitted in the frame, with black bars) the zoom knows where
 /// the picture is: panning stops at the picture's edges, not at the bars, and once the picture is
 /// zoomed past the bars it fills the frame. Double-tap then fills the frame in one step.
+///
+/// `resetKey`: when it changes (another camera in the same player), the zoom starts over. The
+/// content itself is kept, so a player layer is not rebuilt.
 struct Zoomable: ViewModifier {
     var maxScale: CGFloat = 6
     var contentAspect: CGFloat? = nil
+    var resetKey: AnyHashable? = nil
 
     @State private var scale: CGFloat = 1
     @State private var lastScale: CGFloat = 1
@@ -51,6 +55,7 @@ struct Zoomable: ViewModifier {
                 // A new frame or picture shape: the picture still covers the frame.
                 .onChange(of: geo.size) { _, size in offset = clamp(offset, size: size); lastOffset = offset }
                 .onChange(of: contentAspect) { _, _ in offset = clamp(offset, size: geo.size); lastOffset = offset }
+                .onChange(of: resetKey) { _, _ in reset() }
                 .onTapGesture(count: 2) { location in
                     let filled = fillScale(geo.size)
                     withAnimation(.easeOut(duration: 0.2)) {
@@ -250,8 +255,8 @@ private struct PinchRecognizer: UIGestureRecognizerRepresentable {
 }
 
 extension View {
-    func zoomable(maxScale: CGFloat = 6, contentAspect: CGFloat? = nil) -> some View {
-        modifier(Zoomable(maxScale: maxScale, contentAspect: contentAspect))
+    func zoomable(maxScale: CGFloat = 6, contentAspect: CGFloat? = nil, resetKey: AnyHashable? = nil) -> some View {
+        modifier(Zoomable(maxScale: maxScale, contentAspect: contentAspect, resetKey: resetKey))
     }
 }
 
