@@ -8,16 +8,27 @@ import UIKit
 /// that sleeps, so live video and refreshing pictures kept running where nobody saw them.
 /// There it follows whether any part of the window is on screen, whichever app is in front:
 /// a window on a second screen or beside another app keeps playing.
+///
+/// A window that goes out of sight on the Mac counts as hidden only after a while, so a quick
+/// switch to another Space and back, or a window dragged over it for a moment, does not stop
+/// and restart anything.
 @Observable @MainActor
 final class AppVisibility {
     static let shared = AppVisibility()
 
     /// Some part of the app's window can be seen. Video and refreshing pictures run only then.
+    /// On the Mac it turns false once the window has been out of sight for `hideDelay`.
     var isVisible: Bool { Self.isMac ? onScreen : active }
+    /// Mac: the window has been out of sight for `longHideDelay`. The activity feed closes then
+    /// and everything refreshes when it is back; a shorter absence keeps the feed and its data.
+    private(set) var hiddenLong = false
 
     private static let isMac = ProcessInfo.processInfo.isMacCatalystApp
+    private static let hideDelay: Duration = .seconds(10)
+    private static let longHideDelay: Duration = .seconds(60)
     private var active = UIApplication.shared.applicationState == .active
     private var onScreen = true
+    private var hiding: Task<Void, Never>?
 
     private init() {
         let center = NotificationCenter.default
@@ -52,6 +63,25 @@ final class AppVisibility {
               app.responds(to: NSSelectorFromString("occlusionState")),
               let state = app.value(forKey: "occlusionState") as? UInt
         else { return }
-        onScreen = state & (1 << 1) != 0
+        setOnScreen(state & (1 << 1) != 0)
+    }
+
+    /// Back in sight at once; out of sight only after the delays above.
+    private func setOnScreen(_ seen: Bool) {
+        if seen {
+            hiding?.cancel()
+            hiding = nil
+            onScreen = true
+            hiddenLong = false
+        } else if hiding == nil && onScreen {
+            hiding = Task { [weak self] in
+                try? await Task.sleep(for: Self.hideDelay)
+                guard let self, !Task.isCancelled else { return }
+                self.onScreen = false
+                try? await Task.sleep(for: Self.longHideDelay - Self.hideDelay)
+                guard !Task.isCancelled else { return }
+                self.hiddenLong = true
+            }
+        }
     }
 }
