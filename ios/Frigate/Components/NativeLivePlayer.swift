@@ -192,9 +192,13 @@ struct NativeLivePlayer: UIViewRepresentable {
                 enqueueAudio(sample)
             case .video(let sample, let shown):
                 // This stream's first frame: the bridge (the tile's stream) is no longer needed.
+                // Its catch-up frames count too: they start at the keyframe the rest needs (they
+                // are decoded, not shown). The layer starts over for the new stream, or it kept
+                // the tile stream's size and showed a larger stream as a blown-up corner; the
+                // tile's last picture stays until this stream's first frame is shown.
                 if bridge != nil {
-                    guard shown else { return }   // catch-up frames of a stream still bridged
                     endBridge()
+                    view?.displayLayer.flush()
                 }
                 enqueue(sample, shown: shown)
             case .restarted:
