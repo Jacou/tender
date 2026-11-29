@@ -33,6 +33,8 @@
     <string name="remove_server_message">Only from this app: nothing changes on the server.</string>
     <string name="no_server_answered_port">No Frigate server answered at %1$s. Check the address, or add the port (for example :8971).</string>
     <string name="no_server_answered">No Frigate server answered at %1$s. Check the address and port.</string>
+    <string name="no_network">No network connection. Connect to Wi-Fi or mobile data and try again.</string>
+    <string name="server_no_reply">The server didn\'t answer in time. Check your connection, or the address and port, and try again.</string>
     <string name="could_not_reach">Could not reach the server.</string>
     <string name="found_on_network">Found on your network</string>
     <string name="scan_again">Scan again</string>

@@ -33,6 +33,8 @@
     <string name="remove_server_message">Alleen uit deze app: op de server verandert niets.</string>
     <string name="no_server_answered_port">Geen Frigate-server gevonden op %1$s. Controleer het adres, of voeg de poort toe (bijvoorbeeld :8971).</string>
     <string name="no_server_answered">Geen Frigate-server gevonden op %1$s. Controleer het adres en de poort.</string>
+    <string name="no_network">Geen netwerkverbinding. Maak verbinding met wifi of mobiele data en probeer het opnieuw.</string>
+    <string name="server_no_reply">De server antwoordde niet op tijd. Controleer je verbinding, of het adres en de poort, en probeer het opnieuw.</string>
     <string name="could_not_reach">Kon de server niet bereiken.</string>
     <string name="found_on_network">Gevonden op je netwerk</string>
     <string name="scan_again">Opnieuw zoeken</string>

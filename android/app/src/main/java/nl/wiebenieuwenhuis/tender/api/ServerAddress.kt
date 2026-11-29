@@ -9,6 +9,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /**
  * Turns whatever someone types as a server address into the URLs worth trying, best guess
@@ -57,10 +58,18 @@ object ServerAddress {
      * login. All are tried at once; a better guess still wins over a faster one, but once one
      * has answered the others get only `graceMs` more.
      */
-    suspend fun firstReachable(candidates: List<HttpUrl>, timeoutMs: Long = 4000, graceMs: Long = 1000, http: OkHttpClient = Http.client): HttpUrl? {
-        if (candidates.size <= 1) return candidates.firstOrNull()
+    suspend fun firstReachable(candidates: List<HttpUrl>, timeoutMs: Long = 4000, graceMs: Long = 1000, http: OkHttpClient = Http.client): Reach {
+        if (candidates.isEmpty()) return Reach(null)
+        // A full address is kept whatever it answers, so the login says what is wrong, unless
+        // nothing replied at all.
+        if (candidates.size == 1) {
+            val only = candidates.first()
+            val answer = withTimeoutOrNull(timeoutMs) { answers(only, timeoutMs, http) } ?: Answer.NO_REPLY
+            return if (answer == Answer.NO_REPLY) Reach(null, noReply = true) else Reach(only)
+        }
         return coroutineScope {
             val results = arrayOfNulls<Boolean>(candidates.size)
+            val noReply = BooleanArray(candidates.size)
             val done = CompletableDeferred<HttpUrl?>()
             var graceStarted = false
             val lock = Any()
@@ -75,8 +84,9 @@ object ServerAddress {
             }
             val jobs = candidates.mapIndexed { i, url ->
                 launch {
-                    val ok = withTimeoutOrNull(timeoutMs) { answers(url, http) } ?: false
-                    synchronized(lock) { results[i] = ok }
+                    val answer = withTimeoutOrNull(timeoutMs) { answers(url, timeoutMs, http) } ?: Answer.NO_REPLY
+                    val ok = answer == Answer.FRIGATE
+                    synchronized(lock) { results[i] = ok; noReply[i] = answer == Answer.NO_REPLY }
                     check()
                     if (ok) synchronized(lock) {
                         if (!graceStarted) {
@@ -92,20 +102,45 @@ object ServerAddress {
             val r = done.await()
             jobs.forEach { it.cancel() }
             coroutineContext.cancelChildren()
-            r
+            Reach(r, noReply = r == null && noReply.all { it })
         }
     }
 
-    private suspend fun answers(base: HttpUrl, http: OkHttpClient): Boolean = runCatching {
+    /**
+     * What trying the candidates found: the first that answers like Frigate, and whether none
+     * replied at all (each timed out), which is a slow or missing network as often as a wrong
+     * address. A wrong host or a closed port fails at once instead.
+     */
+    data class Reach(val url: HttpUrl?, val noReply: Boolean = false)
+
+    private enum class Answer { FRIGATE, OTHER, NO_REPLY }
+
+    private suspend fun answers(base: HttpUrl, timeoutMs: Long, http: OkHttpClient): Answer = try {
         val url = base.newBuilder().addPathSegment("api").addPathSegment("version").build()
-        Http.withTimeout(4, http).newCall(Request.Builder().url(url).build()).await().use { res ->
-            if (res.code == 401) return@use true
-            // A proxy asking for a client certificate: the address is right, the error comes later.
-            if (res.code == 400 || res.code == 403) return@use ClientCertificate.isRefusal(res, res.peekBody(4096).bytes())
-            if (res.code != 200) return@use false
-            res.body.string().trim().firstOrNull()?.isDigit() == true
+        // The whole time for connecting too: Http.withTimeout caps the connect timeout at 8 s, and a
+        // connect timeout is just the no-reply case the longer retry is for.
+        val client = http.newBuilder()
+            .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .build()
+        client.newCall(Request.Builder().url(url).build()).await().use { res ->
+            when {
+                res.code == 401 -> Answer.FRIGATE
+                // A proxy asking for a client certificate: the address is right, the error comes later.
+                (res.code == 400 || res.code == 403) && ClientCertificate.isRefusal(res, res.peekBody(4096).bytes()) -> Answer.FRIGATE
+                res.code != 200 -> Answer.OTHER
+                res.body.string().trim().firstOrNull()?.isDigit() == true -> Answer.FRIGATE
+                else -> Answer.OTHER
+            }
         }
-    }.getOrDefault(false)
+    } catch (e: java.io.InterruptedIOException) {
+        Answer.NO_REPLY   // a timeout (SocketTimeoutException is one)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Answer.OTHER
+    }
 
     /** True when the address names the full URL, so there is nothing to guess. */
     fun isComplete(raw: String): Boolean = parse(raw)?.let { it.scheme != null && it.port != null } ?: false
