@@ -17,8 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.activity.compose.LocalActivity
 import android.security.KeyChain
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -220,24 +218,19 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
                         else TextButton(onClick = { confirmRemoveCertificate = true }) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
                     }
                 }
-                // A message appearing above the button pushed it down out of sight: both scroll into view.
-                val errorAndButton = remember { BringIntoViewRequester() }
                 // Another certificate: the message about the last test no longer applies.
                 LaunchedEffect(certAlias) { error = null }
-                LaunchedEffect(error) { if (error != null) errorAndButton.bringIntoView() }
-                Column(Modifier.bringIntoViewRequester(errorAndButton), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    error?.let {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Warning, null, tint = MaterialTheme.colorScheme.error)
-                            Spacer(Modifier.width(8.dp))
-                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                        }
+                error?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Warning, null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(8.dp))
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                     }
-                    ProgressButton(
-                        if (testing) stringResource(R.string.testing) else stringResource(R.string.test_and_save), testing, { testAndSave() },
-                        Modifier.fillMaxWidth().height(52.dp), enabled = canSave,
-                    )
                 }
+                ProgressButton(
+                    if (testing) stringResource(R.string.testing) else stringResource(R.string.test_and_save), testing, { testAndSave() },
+                    Modifier.fillMaxWidth().height(52.dp), enabled = canSave,
+                )
                 Text(stringResource(R.string.credentials_stored), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 if (existing != null) TextButton(onClick = { confirmDelete = true }, Modifier.fillMaxWidth()) {
