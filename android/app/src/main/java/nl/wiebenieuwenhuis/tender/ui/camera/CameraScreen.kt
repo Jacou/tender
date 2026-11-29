@@ -3,8 +3,11 @@ package nl.wiebenieuwenhuis.tender.ui.camera
 import androidx.compose.ui.draw.clipToBounds
 import nl.wiebenieuwenhuis.tender.ui.explore.detectPinch
 import nl.wiebenieuwenhuis.tender.ui.explore.pinchStep
+import nl.wiebenieuwenhuis.tender.ui.explore.Panorama
+import nl.wiebenieuwenhuis.tender.ui.explore.PanoramaPosition
 import nl.wiebenieuwenhuis.tender.ui.explore.clampOffset
 import nl.wiebenieuwenhuis.tender.ui.explore.fillScale
+import nl.wiebenieuwenhuis.tender.ui.explore.visibleSpan
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import android.Manifest
@@ -409,8 +412,8 @@ fun CameraScreen(route: CameraRoute) {
 
     // The player keeps its connection when the layout changes (turning the phone, full screen).
     val playerContent = remember(client, camera.name) {
-        movableContentOf { modifier: Modifier, chrome: Boolean, onTap: () -> Unit ->
-            VideoBox(client, camera, player, conn, modifier, chrome, onTap, switchingOn, recordingNow, manualEventId != null, manualStarted,
+        movableContentOf { modifier: Modifier, chrome: Boolean, panorama: Boolean, onTap: () -> Unit ->
+            VideoBox(client, camera, player, conn, modifier, chrome, panorama, onTap, switchingOn, recordingNow, manualEventId != null, manualStarted,
                 streams.map { it.title to it.name }) { s -> pickStream(s) }
         }
     }
@@ -486,7 +489,7 @@ fun CameraScreen(route: CameraRoute) {
     if (landscapeLayout) {
         // Full screen: video, and an overlay that hides on tap or after 4 s.
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            playerContent(Modifier.fillMaxSize(), false) { overlayVisible = !overlayVisible; if (overlayVisible) keepOverlay() }
+            playerContent(Modifier.fillMaxSize(), false, false) { overlayVisible = !overlayVisible; if (overlayVisible) keepOverlay() }
             if (showPtz) Box(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 64.dp)) {
                 PtzControls(conn, client, camera.name, overlay = true)
             }
@@ -545,7 +548,7 @@ fun CameraScreen(route: CameraRoute) {
                 val videoHeight = min(maxWidth / aspect, maxHeight - stripHeight).coerceAtLeast(160.dp)
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.height(videoHeight).width(videoHeight * aspect).clip(RoundedCornerShape(12.dp))) {
-                        playerContent(Modifier.fillMaxSize(), true) { overlayVisible = !overlayVisible; if (overlayVisible) keepOverlay() }
+                        playerContent(Modifier.fillMaxSize(), true, false) { overlayVisible = !overlayVisible; if (overlayVisible) keepOverlay() }
                         androidx.compose.animation.AnimatedVisibility(overlayVisible || player.talking, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
                             Row(Modifier.padding(16.dp).alpha(if (cameraOn) 1f else 0.4f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 OverlayButton(if (player.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
@@ -574,7 +577,9 @@ fun CameraScreen(route: CameraRoute) {
         // Phone upright: video, controls and the Today header stay put; only the events scroll.
         ScreenScaffold(camera.displayName, subtitle = subtitle, actions = { MoreMenu() }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
-                playerContent(Modifier.fillMaxWidth().aspectRatio(aspect), true) {}
+                // A panoramic camera: a 16:9 box, filled and panned, instead of a thin strip.
+                val panorama = Panorama.isPanoramic(aspect)
+                playerContent(Modifier.fillMaxWidth().aspectRatio(if (panorama) Panorama.BOX_ASPECT else aspect), true, panorama) {}
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp).alpha(if (cameraOn) 1f else 0.35f), horizontalArrangement = Arrangement.SpaceEvenly) {
                     ControlButton(if (player.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                         stringResource(R.string.audio), active = !player.muted, enabled = cameraOn && audioEnabled) { toggleSound() }
@@ -644,7 +649,7 @@ private fun setSystemBars(hidden: Boolean) {
 @Composable
 private fun VideoBox(
     client: FrigateClient, camera: CameraConfig, player: LivePlayerState, conn: ServerConnection,
-    modifier: Modifier, chrome: Boolean, onTap: () -> Unit, switchingOn: Boolean, recordingNow: Boolean?,
+    modifier: Modifier, chrome: Boolean, panorama: Boolean, onTap: () -> Unit, switchingOn: Boolean, recordingNow: Boolean?,
     manualRecording: Boolean, manualStarted: Double, streams: List<Pair<String, String>>, onPickStream: (String) -> Unit,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
@@ -654,9 +659,12 @@ private fun VideoBox(
     val cameraOn = conn.isCameraEnabled(camera)
     // The picture's shape, so zoom and pan stop at the picture and not at the black bars.
     val aspect = if (player.videoWidth > 0) (player.videoWidth / player.videoHeight).toFloat() else camera.aspectRatio
-    // A new box or picture shape: the picture still covers the box.
-    LaunchedEffect(box, aspect) {
-        if (box != IntSize.Zero) offset = clampOffset(offset, scale, box, aspect)
+    // A panorama starts filled when the viewer left it so; a new box or picture keeps a deeper zoom.
+    LaunchedEffect(box, aspect, panorama) {
+        if (box == IntSize.Zero) return@LaunchedEffect
+        val filled = fillScale(box, aspect)
+        if (panorama && Panorama.fills(camera.name) && scale < filled) { scale = filled; offset = Offset.Zero }
+        offset = clampOffset(offset, scale, box, aspect)
     }
     val zoomed = scale > 1.01f
     val canFill = fillScale(box, aspect) > 1.2f
@@ -674,20 +682,31 @@ private fun VideoBox(
         // view, which would otherwise take the touches itself.
         Box(Modifier.fillMaxSize()
             .onSizeChanged { box = it }
-            .pointerInput(aspect) {
+            .pointerInput(aspect, panorama) {
                 detectPinch({ scale > 1f }) { centroid, pan, zoom ->
                     pinchStep(scale, offset, centroid, pan, zoom, size, 6f, aspect).let { (s, o) -> scale = s; offset = o }
+                    // Ending filled or beyond counts as filled; back to the whole picture does not.
+                    if (panorama) Panorama.setFills(camera.name, scale >= fillScale(size, aspect) - 0.02f)
                 }
             }
-            // Double-tap only while it does something (zoomed in: back out; a letterboxed picture,
-            // full screen: fill the screen). Otherwise a single tap would wait out the double-tap
-            // timeout before it shows the controls.
-            .pointerInput(onTap, aspect, zoomed, canFill) {
-                detectTapGestures(onDoubleTap = if (zoomed || canFill) ({
-                    if (zoomed) { scale = 1f; offset = Offset.Zero }
-                    else { scale = fillScale(size, aspect); offset = Offset.Zero }
+            // Double-tap only while it does something (a panorama: filled <-> the whole picture;
+            // zoomed in: back out; a letterboxed picture, full screen: fill the screen). Otherwise a
+            // single tap would wait out the double-tap timeout before it shows the controls.
+            .pointerInput(onTap, aspect, zoomed, canFill, panorama) {
+                detectTapGestures(onDoubleTap = if (panorama || zoomed || canFill) ({
+                    val filled = fillScale(size, aspect)
+                    when {
+                        panorama -> if (kotlin.math.abs(scale - filled) < 0.05f) { scale = 1f; offset = Offset.Zero; Panorama.setFills(camera.name, false) }
+                                    else { scale = filled; offset = Offset.Zero; Panorama.setFills(camera.name, true) }
+                        zoomed -> { scale = 1f; offset = Offset.Zero }
+                        else -> { scale = filled; offset = Offset.Zero }
+                    }
                 }) else null, onTap = { onTap() })
             })
+        if (panorama) {
+            val (left, span) = visibleSpan(scale, offset, box, aspect)
+            if (span < 0.98f) PanoramaPosition(left, span, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
+        }
         if (!player.playing && cameraOn && !switchingOn) {
             if (player.status.startsWith("Stream unavailable")) Column(
                 Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(16.dp),

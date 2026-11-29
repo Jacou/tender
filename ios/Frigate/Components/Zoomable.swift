@@ -9,12 +9,17 @@ import SwiftUI
 /// With `contentAspect` (a video shown fitted in the frame, with black bars) the zoom knows where
 /// the picture is: panning stops at the picture's edges, not at the bars, and once the picture is
 /// zoomed past the bars it fills the frame. Double-tap then fills the frame in one step.
+/// With `fill` as well (a panoramic camera in a taller box) it starts filled, and double-tap
+/// switches between filled and the whole picture; `fill` follows what the viewer chose.
 ///
 /// `resetKey`: when it changes (another camera in the same player), the zoom starts over. The
 /// content itself is kept, so a player layer is not rebuilt.
 struct Zoomable: ViewModifier {
     var maxScale: CGFloat = 6
     var contentAspect: CGFloat? = nil
+    var fill: Binding<Bool>? = nil
+    /// The part of the picture on screen (0...1 of its width and height), as it changes.
+    var onViewport: ((CGRect) -> Void)? = nil
     var resetKey: AnyHashable? = nil
 
     @State private var scale: CGFloat = 1
@@ -52,14 +57,21 @@ struct Zoomable: ViewModifier {
                     offset = clamp(CGSize(width: offset.width + delta.width, height: offset.height + delta.height), size: geo.size)
                     lastOffset = offset
                 }
-                // A new frame or picture shape: the picture still covers the frame.
-                .onChange(of: geo.size) { _, size in offset = clamp(offset, size: size); lastOffset = offset }
-                .onChange(of: contentAspect) { _, _ in offset = clamp(offset, size: geo.size); lastOffset = offset }
-                .onChange(of: resetKey) { _, _ in reset() }
+                .onAppear { applyFill(geo.size) }
+                .onChange(of: geo.size) { _, size in applyFill(size, keepZoom: true) }
+                .onChange(of: contentAspect) { _, _ in applyFill(geo.size, keepZoom: true) }
+                .onChange(of: fill?.wrappedValue) { _, _ in applyFill(geo.size, keepZoom: true) }
+                .onChange(of: scale) { _, _ in report(geo.size) }
+                .onChange(of: offset) { _, _ in report(geo.size) }
+                .onChange(of: resetKey) { _, _ in reset(); applyFill(geo.size) }
                 .onTapGesture(count: 2) { location in
                     let filled = fillScale(geo.size)
                     withAnimation(.easeOut(duration: 0.2)) {
-                        if scale > 1 { reset() } else if filled > 1.2 {
+                        if let fill {
+                            // Filled <-> the whole picture.
+                            if abs(scale - filled) < 0.05 { reset(); fill.wrappedValue = false }
+                            else { setScale(filled, size: geo.size); fill.wrappedValue = true }
+                        } else if scale > 1 { reset() } else if filled > 1.2 {
                             // A letterboxed picture: fill the frame.
                             setScale(filled, size: geo.size)
                         } else {
@@ -88,6 +100,7 @@ struct Zoomable: ViewModifier {
                 if scale <= 1.02 { withAnimation(.easeOut(duration: 0.15)) { reset() } }
                 offset = clamp(offset, size: size)
                 lastOffset = offset
+                followFill(size)
             }
     }
 
@@ -148,6 +161,7 @@ struct Zoomable: ViewModifier {
             if scale <= 1.02 { withAnimation(.easeOut(duration: 0.15)) { reset() } }
             offset = clamp(offset, size: size)
             lastOffset = offset
+            followFill(size)
         }
     }
 
@@ -188,6 +202,37 @@ struct Zoomable: ViewModifier {
     private func setScale(_ s: CGFloat, size: CGSize) {
         scale = s; lastScale = s
         offset = clamp(.zero, size: size); lastOffset = offset
+    }
+
+    /// Filled when the viewer wants it: on appearing, and when the frame or picture changes.
+    private func applyFill(_ size: CGSize, keepZoom: Bool = false) {
+        guard let fill else { offset = clamp(offset, size: size); lastOffset = offset; return }
+        if fill.wrappedValue {
+            // A change of frame keeps a zoom the viewer chose beyond filling.
+            let filled = fillScale(size)
+            if !keepZoom || scale < filled { setScale(filled, size: size) } else { offset = clamp(offset, size: size); lastOffset = offset }
+        } else if !keepZoom {
+            reset()
+        }
+        report(size)
+    }
+
+    /// A pinch that ends filled or beyond counts as filled; one back to the whole picture does not.
+    private func followFill(_ size: CGSize) {
+        guard let fill else { return }
+        let filled = scale >= fillScale(size) - 0.02 && fillScale(size) > 1.01
+        if fill.wrappedValue != filled { fill.wrappedValue = filled }
+    }
+
+    private func report(_ size: CGSize) {
+        guard let onViewport else { return }
+        let p = pictureSize(size)
+        let w = p.width * scale, h = p.height * scale
+        guard w > 0, h > 0 else { return }
+        let vw = min(1, size.width / w), vh = min(1, size.height / h)
+        let x = min(max((w / 2 - offset.width - size.width / 2) / w, 0), 1 - vw)
+        let y = min(max((h / 2 - offset.height - size.height / 2) / h, 0), 1 - vh)
+        onViewport(CGRect(x: x, y: y, width: vw, height: vh))
     }
 
     private func reset() {
@@ -255,8 +300,42 @@ private struct PinchRecognizer: UIGestureRecognizerRepresentable {
 }
 
 extension View {
-    func zoomable(maxScale: CGFloat = 6, contentAspect: CGFloat? = nil, resetKey: AnyHashable? = nil) -> some View {
-        modifier(Zoomable(maxScale: maxScale, contentAspect: contentAspect, resetKey: resetKey))
+    func zoomable(maxScale: CGFloat = 6, contentAspect: CGFloat? = nil, fill: Binding<Bool>? = nil,
+                  onViewport: ((CGRect) -> Void)? = nil, resetKey: AnyHashable? = nil) -> some View {
+        modifier(Zoomable(maxScale: maxScale, contentAspect: contentAspect, fill: fill, onViewport: onViewport, resetKey: resetKey))
     }
 }
 
+/// Cameras much wider than 16:9 (a 180-degree panoramic camera is about 3.3:1). On a phone held
+/// upright they get a 16:9 box, filled and panned sideways, instead of a strip a third as tall.
+/// Whether a camera starts filled is remembered per camera; filled is the default.
+enum Panorama {
+    static func isPanoramic(_ aspect: CGFloat) -> Bool { aspect > 2.2 }
+    static let boxAspect: CGFloat = 16 / 9
+
+    static func fill(camera: String) -> Binding<Bool> {
+        let key = "panoramaFill." + camera
+        return Binding(get: { UserDefaults.standard.object(forKey: key) as? Bool ?? true },
+                       set: { UserDefaults.standard.set($0, forKey: key) })
+    }
+}
+
+/// Where the filled view is in the panorama: a thin track with the visible part lit.
+struct PanoramaPosition: View {
+    let viewport: CGRect
+
+    var body: some View {
+        GeometryReader { geo in
+            Capsule().fill(.white.opacity(0.25))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.9))
+                        .frame(width: max(8, geo.size.width * viewport.width))
+                        .offset(x: geo.size.width * viewport.minX)
+                }
+        }
+        .frame(width: 64, height: 3)
+        .shadow(color: .black.opacity(0.5), radius: 2)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}

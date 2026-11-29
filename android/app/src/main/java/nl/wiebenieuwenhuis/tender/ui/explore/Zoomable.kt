@@ -20,7 +20,20 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import nl.wiebenieuwenhuis.tender.app.Prefs
 
 /**
  * One step of a pinch, as in a photo viewer: zooms by `zoom` around the fingers' `centroid` (in the
@@ -62,6 +75,35 @@ fun clampOffset(o: Offset, scale: Float, size: IntSize, aspect: Float?): Offset 
     return Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
 }
 
+/** The part of the picture on screen: left edge and width, 0...1 of its width. */
+fun visibleSpan(scale: Float, offset: Offset, size: IntSize, aspect: Float?): Pair<Float, Float> {
+    val w = pictureSize(size, aspect).width * scale
+    if (w <= 0f) return 0f to 1f
+    val span = minOf(1f, size.width / w)
+    val left = ((w / 2 - offset.x - size.width / 2f) / w).coerceIn(0f, 1f - span)
+    return left to span
+}
+
+/**
+ * Cameras much wider than 16:9 (a 180-degree panoramic camera is about 3.3:1). On a phone held
+ * upright they get a 16:9 box, filled and panned sideways, instead of a strip a third as tall.
+ * Whether a camera starts filled is remembered per camera; filled is the default.
+ */
+object Panorama {
+    fun isPanoramic(aspect: Float) = aspect > 2.2f
+    const val BOX_ASPECT = 16f / 9f
+    fun fills(camera: String) = Prefs.bool("panoramaFill.$camera", true)
+    fun setFills(camera: String, on: Boolean) { if (fills(camera) != on) Prefs.setBool("panoramaFill.$camera", on) }
+}
+
+/** Where the filled view is in the panorama: a thin track with the visible part lit. */
+@Composable
+fun PanoramaPosition(left: Float, span: Float, modifier: Modifier = Modifier) {
+    Box(modifier.width(64.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.25f))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(span.coerceAtLeast(0.12f)).offset(x = 64.dp * left)
+            .clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.9f)))
+    }
+}
 
 /**
  * Pinch and pan, calling `onStep` with the fingers' centroid, pan and zoom for each move. Two
