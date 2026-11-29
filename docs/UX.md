@@ -25,6 +25,8 @@ screen breaks one, it is a bug.
   the next refresh; badges and counters change together with the list.
 - Problems show at the top of the screen they belong to (for example a banner in Live), only
   while something is wrong. No messages in a corner; nothing when all is well.
+- A list that fails to load says so, with Try again. A failure never looks like an empty result
+  ("No activity today"), and a slow answer is retried instead of leaving a spinner turning.
 - Numbers that keep changing (MB/s, timers) use monospaced digits, so the text does not jump.
 
 ## Dialogs and sheets
@@ -99,6 +101,10 @@ screen breaks one, it is a bug.
 - Playback starts by itself; a paused video looks paused, not stuck or loading.
 - Tapping a moment or object in a timeline jumps exactly there, and scrubbing shows the same
   moment the video then plays.
+- Choices about the video itself sit at its top right, the same place on every screen: the
+  stream in live view, the quality in playback. Picture in picture sits at the bottom right, clear
+  of the playback controls. A choice that is a different thing gets its own icon (layers for the
+  stream, HQ for the quality, as in Frigate).
 
 ## Text
 
