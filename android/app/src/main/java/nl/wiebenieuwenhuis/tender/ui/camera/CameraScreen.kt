@@ -658,6 +658,8 @@ private fun VideoBox(
     LaunchedEffect(box, aspect) {
         if (box != IntSize.Zero) offset = clampOffset(offset, scale, box, aspect)
     }
+    val zoomed = scale > 1.01f
+    val canFill = fillScale(box, aspect) > 1.2f
     LaunchedEffect(player.playing) { connectingShown = false; if (!player.playing) { delay(600); connectingShown = !player.playing } }
     // Clipped: zoomed in, the video stays inside its frame instead of covering the controls and
     // the clips below it (where a pinch then went to the list instead of the video).
@@ -677,15 +679,14 @@ private fun VideoBox(
                     pinchStep(scale, offset, centroid, pan, zoom, size, 6f, aspect).let { (s, o) -> scale = s; offset = o }
                 }
             }
-            .pointerInput(onTap, aspect) {
-                detectTapGestures(onDoubleTap = {
-                    val filled = fillScale(size, aspect)
-                    when {
-                        scale > 1.01f -> { scale = 1f; offset = Offset.Zero }
-                        // A letterboxed picture (full screen): fill the screen.
-                        filled > 1.2f -> { scale = filled; offset = Offset.Zero }
-                    }
-                }, onTap = { onTap() })
+            // Double-tap only while it does something (zoomed in: back out; a letterboxed picture,
+            // full screen: fill the screen). Otherwise a single tap would wait out the double-tap
+            // timeout before it shows the controls.
+            .pointerInput(onTap, aspect, zoomed, canFill) {
+                detectTapGestures(onDoubleTap = if (zoomed || canFill) ({
+                    if (zoomed) { scale = 1f; offset = Offset.Zero }
+                    else { scale = fillScale(size, aspect); offset = Offset.Zero }
+                }) else null, onTap = { onTap() })
             })
         if (!player.playing && cameraOn && !switchingOn) {
             if (player.status.startsWith("Stream unavailable")) Column(

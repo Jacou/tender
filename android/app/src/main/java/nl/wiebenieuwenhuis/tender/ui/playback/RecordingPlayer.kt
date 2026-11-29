@@ -271,6 +271,10 @@ fun PlayerTexture(player: ExoPlayer, aspect: Float, modifier: Modifier = Modifie
 /**
  * A recording with pinch to zoom and drag to pan while zoomed; a tap toggles the controls. A
  * double tap zooms back out, or fills the box with a letterboxed picture.
+ *
+ * Double-tap is only listened for while it does something (zoomed in, or a letterboxed picture
+ * to fill): with a double-tap handler a single tap waits out the double-tap timeout (about 300 ms)
+ * before it toggles the controls, and an unzoomed picture that already fills its box need not.
  */
 @Composable
 fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, onTap: () -> Unit) {
@@ -282,22 +286,21 @@ fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, onTap:
     LaunchedEffect(box, aspect) {
         if (box != IntSize.Zero) offset = clampOffset(offset, scale, box, aspect)
     }
+    val zoomed = scale > 1.01f
+    val canFill = fillScale(box, aspect) > 1.2f
     Box(
         modifier
             // Zoomed in, the video stays inside its frame instead of covering the controls.
             .clipToBounds()
             .background(Color.Black)
             .onSizeChanged { box = it }
-            .pointerInput(aspect) {
+            .pointerInput(zoomed, canFill, aspect) {
                 detectTapGestures(
                     onTap = { onTap() },
-                    onDoubleTap = {
-                        val filled = fillScale(size, aspect)
-                        when {
-                            scale > 1.01f -> { scale = 1f; offset = Offset.Zero }
-                            filled > 1.2f -> { scale = filled; offset = Offset.Zero }
-                        }
-                    },
+                    onDoubleTap = if (zoomed || canFill) ({
+                        if (zoomed) { scale = 1f; offset = Offset.Zero }
+                        else { scale = fillScale(size, aspect); offset = Offset.Zero }
+                    }) else null,
                 )
             }
             .pointerInput(aspect) {
