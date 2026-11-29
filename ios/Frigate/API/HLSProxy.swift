@@ -18,22 +18,31 @@ final class HLSProxy: @unchecked Sendable {
     /// When the listener last answered a test connection.
     private var lastAlive = Date.distantPast
     private let ready = DispatchSemaphore(value: 0)
-    private let session: URLSession = {
-        let c = URLSessionConfiguration.default
-        c.httpCookieStorage = .shared
-        c.timeoutIntervalForRequest = 30
-        return URLSession(configuration: c, delegate: ClientCertificateDelegate.shared, delegateQueue: nil)
-    }()
-
+    /// For playlists and segments; replaced by `renewSessions`.
+    private var session = HLSProxy.makeSession(delegate: ClientCertificateDelegate.shared)
     /// For streamed files; its delegate is each MP4Stream.
-    private let streamSession: URLSession = {
+    private var streamSession = HLSProxy.makeSession(delegate: MP4StreamRouter.shared)
+
+    private static func makeSession(delegate: URLSessionDelegate) -> URLSession {
         let c = URLSessionConfiguration.default
         c.httpCookieStorage = .shared
         c.timeoutIntervalForRequest = 30
-        return URLSession(configuration: c, delegate: MP4StreamRouter.shared, delegateQueue: nil)
-    }()
+        return URLSession(configuration: c, delegate: delegate, delegateQueue: nil)
+    }
 
     private init() {}
+
+    /// After a client certificate is added, changed or removed: new sessions, so no request goes
+    /// over a pooled connection made with the old choice. Requests under way finish on the old ones.
+    func renewSessions() {
+        queue.async { [self] in
+            let old = (session, streamSession)
+            session = Self.makeSession(delegate: ClientCertificateDelegate.shared)
+            streamSession = Self.makeSession(delegate: MP4StreamRouter.shared)
+            old.0.finishTasksAndInvalidate()
+            old.1.finishTasksAndInvalidate()
+        }
+    }
 
     /// Random per launch; the first path segment of every proxy URL.
     private static let token = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()

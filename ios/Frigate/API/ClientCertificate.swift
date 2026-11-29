@@ -210,7 +210,12 @@ enum ClientCertificate {
             guard let identity = stored(for: server.id) else { continue }
             for host in hosts(of: server.url, server.remoteURL) { map[host] = identity }
         }
-        byHost.withLock { $0 = map }
+        let changed = byHost.withLock { old in
+            defer { old = map }
+            return old.count != map.count || map.contains { host, identity in old[host] !== identity }
+        }
+        // A server's connections are new with its FrigateClient; the recordings proxy keeps its own.
+        if changed { HLSProxy.shared.renewSessions() }
     }
 
     /// The connect screen: use `identity` for these addresses until it is set for none. Also with
