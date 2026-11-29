@@ -105,4 +105,6 @@
     <string name="switching_camera_on_info">Das Bild erscheint, sobald Frigate den Stream hat.</string>
     <string name="switch_detection_on">Erkennung einschalten</string>
     <string name="switch_recording_on">Aufnahme einschalten</string>
+    <string name="local_network_off">Zugriff aufs lokale Netzwerk ist aus</string>
+    <string name="local_network_off_info">Keine Verbindung zu %1$s in deinem Heimnetzwerk. Erlaube Tender „Geräte in der Nähe“ in den Einstellungen.</string>
 </resources>

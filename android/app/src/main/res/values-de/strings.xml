@@ -15,6 +15,11 @@
     <string name="error_http">Der Server antwortete mit %1$d%2$s.</string>
     <string name="error_unauthorized">Anmeldung fehlgeschlagen. Prüfe Benutzername und Passwort.</string>
     <string name="error_not_frigate">Diese Adresse antwortet nicht wie ein Frigate-Server.</string>
+    <string name="error_proxy_refused">Der Proxy vor Frigate hat die Verbindung abgelehnt. Verlangt er ein Clientzertifikat, füge eins hinzu.</string>
+    <string name="client_certificate">Clientzertifikat</string>
+    <string name="client_certificate_subtitle">Für einen Proxy, der eins verlangt</string>
+    <string name="remove_client_certificate">Clientzertifikat entfernen?</string>
+    <string name="remove_client_certificate_message">Es wird beim Speichern entfernt. Das Zertifikat bleibt auf diesem Gerät installiert.</string>
     <string name="no_recordings_in_span">Keine Aufnahmen in diesem Zeitraum</string>
     <string name="problem_disk_small">Der Speicher ist zu klein, um Aufnahmen so lange wie eingestellt zu behalten</string>
     <string name="problem_detector_very_slow">Detektor %1$s ist sehr langsam (%2$d ms)</string>

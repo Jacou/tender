@@ -3083,6 +3083,12 @@
     },
     "Certificate password": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zertifikatspasswort"
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -3333,6 +3339,12 @@
     },
     "Client certificate": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clientzertifikat"
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -5087,6 +5099,12 @@
     },
     "For a proxy that asks for one": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für einen Proxy, der eins verlangt"
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -6073,6 +6091,12 @@
     },
     "It is removed when you save. The file you added it from stays where it is.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wird beim Speichern entfernt. Die Datei, aus der du es hinzugefügt hast, bleibt erhalten."
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -7506,6 +7530,12 @@
     },
     "No network connection. Connect to Wi-Fi or mobile data and try again.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Netzwerkverbindung. Verbinde dich mit WLAN oder mobilen Daten und versuche es erneut."
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -9928,6 +9958,12 @@
     },
     "Remove the client certificate?": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clientzertifikat entfernen?"
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -12202,6 +12238,12 @@
     },
     "The certificate could not be saved in the Keychain (error %@).": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Zertifikat konnte nicht im Schlüsselbund gespeichert werden (Fehler %@)."
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -12388,6 +12430,12 @@
     },
     "The password that protects the certificate file.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Passwort, mit dem die Zertifikatsdatei geschützt ist."
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -12414,6 +12462,12 @@
     },
     "The proxy in front of Frigate refused the connection. If it asks for a client certificate, add one.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Proxy vor Frigate hat die Verbindung abgelehnt. Verlangt er ein Clientzertifikat, füge eins hinzu."
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -12440,6 +12494,12 @@
     },
     "The server didn't answer in time. Check your connection, or the address and port, and try again.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat nicht rechtzeitig geantwortet. Prüfe deine Verbindung oder Adresse und Port und versuche es erneut."
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -12770,6 +12830,12 @@
     },
     "This certificate is already in the Mac's keychain. Remove it in Keychain Access, then add it again.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Zertifikat ist bereits im Schlüsselbund des Mac. Entferne es in der Schlüsselbundverwaltung und füge es dann erneut hinzu."
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -12780,6 +12846,12 @@
     },
     "This file does not hold a certificate with its private key.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Datei enthält kein Zertifikat mit seinem privaten Schlüssel."
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",
@@ -13721,6 +13793,12 @@
     },
     "Wrong password for this certificate.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falsches Passwort für dieses Zertifikat."
+          }
+        },
         "nl": {
           "stringUnit": {
             "state": "translated",

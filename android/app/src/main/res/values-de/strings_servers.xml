@@ -33,6 +33,8 @@
     <string name="remove_server_message">Nur aus dieser App: Auf dem Server ändert sich nichts.</string>
     <string name="no_server_answered_port">Kein Frigate-Server hat unter %1$s geantwortet. Prüfe die Adresse oder füge den Port hinzu (zum Beispiel :8971).</string>
     <string name="no_server_answered">Kein Frigate-Server hat unter %1$s geantwortet. Prüfe Adresse und Port.</string>
+    <string name="no_network">Keine Netzwerkverbindung. Verbinde dich mit WLAN oder mobilen Daten und versuche es erneut.</string>
+    <string name="server_no_reply">Der Server hat nicht rechtzeitig geantwortet. Prüfe deine Verbindung oder Adresse und Port und versuche es erneut.</string>
     <string name="could_not_reach">Der Server war nicht erreichbar.</string>
     <string name="found_on_network">In deinem Netzwerk gefunden</string>
     <string name="scan_again">Erneut suchen</string>
@@ -69,4 +71,7 @@
         <item quantity="one">von %1$d Server online</item>
         <item quantity="other">von %1$d Servern online</item>
     </plurals>
+    <string name="local_network_needed">Tender braucht Zugriff aufs lokale Netzwerk, um %1$s zu erreichen. Erlaube Tender „Geräte in der Nähe“ in den Einstellungen.</string>
+    <string name="scan">Suchen</string>
+    <string name="scan_needs_local_network">Die Suche nach Servern braucht Zugriff auf dein lokales Netzwerk.</string>
 </resources>
