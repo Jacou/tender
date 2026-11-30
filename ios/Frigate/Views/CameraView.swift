@@ -27,7 +27,10 @@ struct CameraView: View {
     @State private var fullscreen = false
     /// iPad and Mac: the video fills the window. The same player keeps playing (the stream
     /// is not opened again); only the things around it step aside.
-    @State private var filling = false
+    @State private var filling: Bool
+    /// Swapped for the next camera with the arrow keys while filling the window: that one fills
+    /// it too, so leaving does not take the window out of full screen.
+    @State private var handingOverFill = false
     /// iPhone Duo half folded on a table: video on the upper half, controls and events below.
     @State private var tabletop = false
     @State private var showPTZ = false
@@ -54,6 +57,11 @@ struct CameraView: View {
     /// nil until checked; true when a recording segment was written recently.
     @State private var recordingNow: Bool?
     @State private var errorMessage: String?
+
+    init(route: CameraRoute) {
+        self.route = route
+        _filling = State(initialValue: route.fill)
+    }
 
     private var conn: ServerConnection? { model.connection(for: route.serverID) }
     private var camera: CameraConfig? { conn?.config?.cameras[route.camera] }
@@ -93,6 +101,7 @@ struct CameraView: View {
                 portraitBody
             }
         }
+        .background { keyCommands }
         .sheet(item: $share) { ShareSheet(items: $0.items) }
         .navigationDestination(isPresented: $showDebug) { CameraDebugView(serverID: route.serverID, camera: route.camera) }
         .overlay(alignment: .top) { ExportToast(state: toast) }
@@ -122,7 +131,11 @@ struct CameraView: View {
             player.suspended = true; player.talking = false
             // Like Frigate's web view: leaving the camera ends a manual recording.
             stopManualRecording()
-            if filling { filling = false; model.immersive = false }
+            if filling {
+                filling = false
+                // Swapped for the next camera with the arrow keys: that one fills the window too.
+                if !handingOverFill { model.immersive = false }
+            }
         }
         .task(id: player.stream) {
             guard let client = conn?.client else { return }
@@ -256,11 +269,6 @@ struct CameraView: View {
                             .frame(maxHeight: .infinity, alignment: filling ? .center : .top)
                         }
                         .background(filling ? Color.black.ignoresSafeArea() : nil)
-                        .background {
-                            if filling {
-                                Button("") { setFilling(false) }.keyboardShortcut(.cancelAction).opacity(0)
-                            }
-                        }
                         // The controls hide after 4 seconds without use, as in playback.
                         .task(id: overlayToken) {
                             try? await Task.sleep(for: .seconds(4))
@@ -737,6 +745,40 @@ struct CameraView: View {
     private func videoHeight(_ size: CGSize, _ camera: CameraConfig) -> CGFloat {
         if filling { return min(size.width / videoAspect(camera), size.height) }
         return max(160, min((size.width - 32) / videoAspect(camera), size.height - Self.wideStripHeight))
+    }
+
+    /// Keyboard (Mac, iPad): Esc leaves full screen, or else goes back to where the camera was
+    /// opened from; the left and right arrows open the previous and next camera.
+    private var keyCommands: some View {
+        ZStack {
+            Button("") { if filling { setFilling(false) } else { dismiss() } }
+                .keyboardShortcut(.cancelAction)
+            Button("") { switchCamera(by: -1) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { switchCamera(by: 1) }.keyboardShortcut(.rightArrow, modifiers: [])
+        }
+        // Only while this screen is in front: not under Debug, an event opened from today's list
+        // or a sheet, which would otherwise close and take the camera with them.
+        .disabled(showDebug || showPTZ || share != nil || navigationDepth > depthOnAppear)
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
+    /// The previous or next camera in Live's order (around the end to the other end), in place of
+    /// this one: Back still returns to where this screen was opened from, and a video that fills
+    /// the window keeps filling it.
+    private func switchCamera(by step: Int) {
+        guard let conn, !model.livePath.isEmpty else { return }
+        let order = LiveView.cameraOrder(of: conn, around: route.camera)
+        guard order.count > 1, let i = order.firstIndex(of: route.camera) else { return }
+        let next = CameraRoute(serverID: route.serverID, camera: order[(i + step + order.count) % order.count], fill: filling)
+        handingOverFill = filling
+        if model.openCamera != nil { model.openCamera = next }
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            model.livePath.removeLast()
+            model.livePath.append(next)
+        }
     }
 
     private func setFilling(_ on: Bool) {

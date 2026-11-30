@@ -24,8 +24,11 @@ import java.util.concurrent.ConcurrentHashMap
 @Serializable object ChatTab
 @Serializable object SettingsTab
 
-/** A camera's live view. */
-@Serializable data class CameraRoute(val serverId: String, val camera: String)
+/**
+ * A camera's live view. `fill`: opens with the video filling the window (tablet), for the next
+ * camera picked with the arrow keys while the previous one filled it.
+ */
+@Serializable data class CameraRoute(val serverId: String, val camera: String, val fill: Boolean = false)
 
 /** A camera's debug view: Frigate's annotated stream and the objects it tracks now. */
 @Serializable data class CameraDebugRoute(val serverId: String, val camera: String)

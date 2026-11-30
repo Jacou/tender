@@ -3,6 +3,9 @@ import SwiftUI
 struct CameraRoute: Hashable {
     let serverID: UUID
     let camera: String
+    /// Opens with the video filling the window (iPad, Mac): the next camera picked with the
+    /// arrow keys while the previous one filled it.
+    var fill = false
 }
 
 struct EventRoute: Hashable {

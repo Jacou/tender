@@ -258,13 +258,28 @@ struct LiveView: View {
 
     private func cameras(for conn: ServerConnection) -> [CameraConfig] {
         if group == Self.nowActive { return conn.cameras.filter { isActive(conn, $0.name) } }
+        return Self.cameras(of: conn, group: group)
+    }
+
+    /// A server's cameras in a camera group (nil: all of them), in the group's order as set in
+    /// the group editor.
+    static func cameras(of conn: ServerConnection, group: String?) -> [CameraConfig] {
         guard let group, let members = conn.config?.cameraGroups?[group]?.cameras else {
             return group == nil ? conn.cameras : []
         }
-        // In the group's order, as set in the group editor.
         let byName = Dictionary(conn.cameras.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         var seen = Set<String>()
         return members.compactMap { seen.insert($0).inserted ? byName[$0] : nil }
+    }
+
+    /// The order the arrow keys go through on a camera screen: the camera group shown in Live,
+    /// or all of the server's cameras ("Now active" changes too often to step through, and a
+    /// camera opened from elsewhere may not be in the group).
+    static func cameraOrder(of conn: ServerConnection, around camera: String) -> [String] {
+        let stored = UserDefaults.standard.string(forKey: "liveGroup") ?? ""
+        let group = stored.isEmpty || stored == nowActive ? nil : stored
+        let names = cameras(of: conn, group: group).map(\.name)
+        return names.contains(camera) ? names : conn.cameras.map(\.name)
     }
 
     private func tileLink(_ conn: ServerConnection, _ cam: CameraConfig, fill: Bool) -> some View {

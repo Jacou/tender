@@ -86,6 +86,26 @@ import java.util.Calendar
 /** The "Now active" chip: cameras where an object moves, across all servers. Frigate group names cannot hold a period, so it never clashes with one. */
 private const val NOW_ACTIVE = ".active"
 
+/** A server's cameras in a camera group (null: all of them), in the group's order as set in the group editor. */
+fun groupCameras(conn: ServerConnection, group: String?): List<CameraConfig> = when (group) {
+    null -> conn.cameras
+    else -> conn.config?.cameraGroups?.get(group)?.cameras?.let { m ->
+        val byName = conn.cameras.associateBy { it.name }
+        m.distinct().mapNotNull { byName[it] }
+    } ?: emptyList()
+}
+
+/**
+ * The order the arrow keys go through on a camera screen: the camera group shown in Live, or all
+ * of the server's cameras ("Now active" changes too often to step through, and a camera opened
+ * from elsewhere may not be in the group).
+ */
+fun liveCameraOrder(conn: ServerConnection, camera: String): List<String> {
+    val group = AppModel.liveGroup?.takeIf { it != NOW_ACTIVE }
+    val names = groupCameras(conn, group).map { it.name }
+    return if (camera in names) names else conn.cameras.map { it.name }
+}
+
 /** Columns on wide screens. */
 private val ColumnChoices = listOf(2, 3, 4)
 
@@ -131,15 +151,8 @@ fun LiveScreen() {
         val linger = conn.config?.inactivityThreshold ?: 30.0
         return lastActive[key]?.let { clock - it < linger } ?: false
     }
-    fun cameras(conn: ServerConnection): List<CameraConfig> = when (group) {
-        null -> conn.cameras
-        NOW_ACTIVE -> conn.cameras.filter { isActive(conn, it.name) }
-        // In the group's order, as set in the group editor.
-        else -> conn.config?.cameraGroups?.get(group)?.cameras?.let { m ->
-            val byName = conn.cameras.associateBy { it.name }
-            m.distinct().mapNotNull { byName[it] }
-        } ?: emptyList()
-    }
+    fun cameras(conn: ServerConnection): List<CameraConfig> =
+        if (group == NOW_ACTIVE) conn.cameras.filter { isActive(conn, it.name) } else groupCameras(conn, group)
     val groupNames = conns.flatMap { c -> c.config?.orderedGroups?.map { it.first } ?: emptyList() }.distinct()
     // Servers where this user may change camera groups (admins, as in Frigate).
     val groupAdmins = conns.filter { it.isOnline && it.config != null && it.isAdmin }

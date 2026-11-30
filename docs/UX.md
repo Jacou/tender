@@ -90,6 +90,10 @@ screen breaks one, it is a bug.
 - Mac: controls are large enough to click. Video controls appear when the pointer moves over
   the video (on touch: when you tap it). Full screen fills the screen, not only the
   window. Timelines scroll with two fingers on the trackpad.
+- Keyboard (Mac, iPad and Android with a keyboard): Esc leaves full screen, or else goes back.
+  On a camera's live view the left and right arrows open the previous and next camera in Live's
+  order (the group shown there), in place of the current one, so Back still returns to Live.
+  Keys only act on the screen in front, not on one under a pushed screen or a sheet.
 - What should stay put stays put: when a list under a video scrolls, the video does not move.
 - A menu or panel the user opened does not hide by itself.
 - Nothing flickers: no menus that redraw while a video plays, no header that flashes when you

@@ -105,6 +105,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -225,7 +233,10 @@ fun CameraScreen(route: CameraRoute) {
 
     val wide = isWideLayout()
     val phoneLandscape = isPhoneLandscape()
-    var filling by remember { mutableStateOf(false) }        // tablet: video fills the window
+    var filling by remember { mutableStateOf(route.fill) }   // tablet: video fills the window
+    // Swapped for the next camera with the arrow keys while filling the window: that one fills
+    // it too, so leaving does not bring the bars back.
+    var handingOverFill by remember { mutableStateOf(false) }
     var turnedForFullscreen by remember { mutableStateOf(false) } // phone turned by the button
     val landscapeLayout = phoneLandscape || (wide && filling)
 
@@ -337,8 +348,10 @@ fun CameraScreen(route: CameraRoute) {
         onDispose {
             stopManualRecording()
             player.talking = false
-            setSystemBars(hidden = false)
-            AppChrome.immersive = false
+            if (!handingOverFill) {
+                setSystemBars(hidden = false)
+                AppChrome.immersive = false
+            }
             MainActivity.current?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
@@ -401,6 +414,25 @@ fun CameraScreen(route: CameraRoute) {
         keepOverlay()
     }
     BackHandler(enabled = filling || turnedForFullscreen) { setFullscreen(false) }
+    // Opened filling the window (the previous camera filled it): keep the rail out of the way.
+    LaunchedEffect(Unit) { if (filling) AppChrome.immersive = true }
+
+    /**
+     * Keyboard: Esc leaves full screen, or else goes back to where the camera was opened from;
+     * the left and right arrows open the previous and next camera in Live's order (around the end
+     * to the other end), in place of this one, so Back still returns to where it was opened from.
+     */
+    fun switchCamera(step: Int) {
+        val order = nl.wiebenieuwenhuis.tender.ui.live.liveCameraOrder(conn, route.camera)
+        val i = order.indexOf(route.camera)
+        if (order.size < 2 || i < 0) return
+        handingOverFill = filling
+        nav.navigate(CameraRoute(route.serverId, order[(i + step + order.size) % order.size], fill = filling)) {
+            popUpTo<CameraRoute> { inclusive = true }
+        }
+    }
+    val keyFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { keyFocus.requestFocus() } }
 
     val aspect = if (player.videoWidth > 0) (player.videoWidth / player.videoHeight).toFloat() else camera.aspectRatio
     val subtitle = buildList {
@@ -485,7 +517,17 @@ fun CameraScreen(route: CameraRoute) {
         return
     }
 
-    nl.wiebenieuwenhuis.tender.ui.review.ReviewActionsHost(reviewActions, Modifier.fillMaxSize()) {
+    nl.wiebenieuwenhuis.tender.ui.review.ReviewActionsHost(reviewActions, Modifier.fillMaxSize()
+        .onPreviewKeyEvent { e ->
+            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (e.key) {
+                Key.Escape -> { if (filling || turnedForFullscreen) setFullscreen(false) else nav.popBackStack(); true }
+                Key.DirectionRight -> { switchCamera(1); true }
+                Key.DirectionLeft -> { switchCamera(-1); true }
+                else -> false
+            }
+        }
+        .focusRequester(keyFocus).focusable()) {
     if (landscapeLayout) {
         // Full screen: video, and an overlay that hides on tap or after 4 s.
         Box(Modifier.fillMaxSize().background(Color.Black)) {
