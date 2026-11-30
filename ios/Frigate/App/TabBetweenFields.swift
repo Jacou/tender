@@ -16,17 +16,32 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             command.wantsPriorityOverSystemBehavior = true
         }
         builder.insertChild(UIMenu(options: .displayInline, children: [next, previous]), atEndOfMenu: .edit)
+
+        // The arrow keys on a camera screen. As menu commands with priority: on the Mac the
+        // system takes the arrows for scrolling and focus before a SwiftUI keyboard shortcut.
+        let previousCamera = UIKeyCommand(title: "Previous Camera", action: #selector(previousCamera(_:)), input: UIKeyCommand.inputLeftArrow)
+        let nextCamera = UIKeyCommand(title: "Next Camera", action: #selector(nextCamera(_:)), input: UIKeyCommand.inputRightArrow)
+        for command in [previousCamera, nextCamera] {
+            command.attributes = .hidden
+            command.wantsPriorityOverSystemBehavior = true
+        }
+        builder.insertChild(UIMenu(options: .displayInline, children: [previousCamera, nextCamera]), atEndOfMenu: .view)
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(nextField(_:)) || action == #selector(previousField(_:)) {
             return Self.currentField() != nil
         }
+        if action == #selector(previousCamera(_:)) || action == #selector(nextCamera(_:)) {
+            return CameraKeys.step != nil && Self.currentField() == nil
+        }
         return super.canPerformAction(action, withSender: sender)
     }
 
     @objc func nextField(_ sender: Any?) { Self.move(by: 1) }
     @objc func previousField(_ sender: Any?) { Self.move(by: -1) }
+    @objc func previousCamera(_ sender: Any?) { CameraKeys.step?(-1) }
+    @objc func nextCamera(_ sender: Any?) { CameraKeys.step?(1) }
 
     private static var windows: [UIWindow] {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
@@ -68,4 +83,11 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         for sub in view.subviews { if let f = find(in: sub, where: test) { return f } }
         return nil
     }
+}
+
+/// The camera screen in front that the arrow keys step through cameras for (CameraView sets it
+/// while nothing covers it); nil elsewhere, so the arrows keep their usual meaning there.
+@MainActor enum CameraKeys {
+    static var step: ((Int) -> Void)?
+    static var owner: CameraRoute?
 }

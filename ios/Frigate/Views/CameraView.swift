@@ -748,20 +748,34 @@ struct CameraView: View {
     }
 
     /// Keyboard (Mac, iPad): Esc leaves full screen, or else goes back to where the camera was
-    /// opened from; the left and right arrows open the previous and next camera.
+    /// opened from; the left and right arrows (see `CameraKeys`) open the previous and next camera.
     private var keyCommands: some View {
         ZStack {
             Button("") { if filling { setFilling(false) } else { dismiss() } }
                 .keyboardShortcut(.cancelAction)
-            Button("") { switchCamera(by: -1) }.keyboardShortcut(.leftArrow, modifiers: [])
-            Button("") { switchCamera(by: 1) }.keyboardShortcut(.rightArrow, modifiers: [])
         }
-        // Only while this screen is in front: not under Debug, an event opened from today's list
-        // or a sheet, which would otherwise close and take the camera with them.
-        .disabled(showDebug || showPTZ || share != nil || navigationDepth > depthOnAppear)
+        .disabled(!inFront)
         .opacity(0)
         .accessibilityHidden(true)
+        // The arrows are menu commands (AppDelegate), which win from the system's own use of
+        // them on the Mac; they reach this screen only while it is in front.
+        .onChange(of: inFront, initial: true) { _, front in
+            if front {
+                CameraKeys.owner = route
+                CameraKeys.step = { [self] step in switchCamera(by: step) }
+            } else if CameraKeys.owner == route {
+                CameraKeys.step = nil
+                CameraKeys.owner = nil
+            }
+        }
+        .onDisappear {
+            if CameraKeys.owner == route { CameraKeys.step = nil; CameraKeys.owner = nil }
+        }
     }
+
+    /// Nothing covers this screen: not Debug, an event opened from today's list or a sheet,
+    /// which would otherwise close and take the camera with them.
+    private var inFront: Bool { !(showDebug || showPTZ || share != nil || navigationDepth > depthOnAppear) }
 
     /// The previous or next camera in Live's order (around the end to the other end), in place of
     /// this one: Back still returns to where this screen was opened from, and a video that fills
