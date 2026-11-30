@@ -125,11 +125,18 @@ struct ReviewView: View {
                 }
             }
             if isWide {
-                // Wide screens: the kinds on the left and the filters on the right, on one line.
-                HStack(spacing: 16) {
-                    kindBar.frame(maxWidth: 560)
-                    Spacer(minLength: 0)
-                    filterChips.fixedSize()
+                // Wide screens: the kinds on the left and the filters on the right, on one line
+                // where that fits (not on an open iPhone Duo).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) {
+                        kindBar.frame(minWidth: 200, maxWidth: 560)
+                        Spacer(minLength: 0)
+                        filterChips.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        kindBar
+                        filters
+                    }
                 }
             } else {
                 kindBar
@@ -189,6 +196,7 @@ struct ReviewView: View {
         }
         // Scroll edge to edge instead of being cut off at the page margin.
         .padding(.horizontal, -16)
+        .clipped() // Not under the status bar at the side of a closed iPhone Duo.
     }
 
     /// Cameras, labels, zones or a day other than the default. "Unreviewed" is a remembered

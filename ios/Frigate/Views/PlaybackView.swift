@@ -98,6 +98,8 @@ struct PlaybackView: View {
     /// keeps playing; only its picture moves.
     @State private var fullscreen = false
     @State private var showEventsPanel = false
+    /// iPhone Duo half folded on a table: video on the upper half, controls and timeline below.
+    @State private var tabletop = false
     @State private var overlayToken = 0
     /// The pointer rests on the controls over the video: keep them.
     @State private var pointerOnControls = false
@@ -247,8 +249,11 @@ struct PlaybackView: View {
     var body: some View {
         Group {
             // Into and out of full screen with a cross-fade.
-            if isWide && fullscreen { landscapeBody.transition(.opacity) } else if isWide { wideBody.transition(.opacity) } else if isLandscape { landscapeBody } else { portraitBody }
+            // Full screen wins over the tabletop layout: chosen there, the video takes the whole screen.
+            if isWide && fullscreen { landscapeBody.transition(.opacity) } else if isWide && tabletop { tabletopBody } else if isWide { wideBody.transition(.opacity) } else if isLandscape { landscapeBody } else { portraitBody }
         }
+        .onTabletop($tabletop)
+        .statusBarHidden(tabletop)
         .overlay(alignment: .top) { ExportToast(exporter: exporter) }
         .reviewActionsHost(reviewActions)
         .onChange(of: reviewActions.deletedIDs) { _, ids in
@@ -295,6 +300,12 @@ struct PlaybackView: View {
         }
         .onChange(of: model.immersive) { _, on in if !on && fullscreen && isWide { setFullscreen(false) } }
         .onChange(of: isLandscape) { _, landscape in if !landscape && !isWide { fullscreen = false } }
+        // Opened or closed (iPhone Duo) in full screen: opened it stays full screen, closed it is
+        // only that when held sideways.
+        .onChange(of: isWide) { _, wide in
+            if !wide && !isLandscape { fullscreen = false }
+            model.immersive = wide && fullscreen
+        }
         .onChange(of: player.finishedCount) { _, _ in
             // Continue with the next hour that has recordings.
             guard let chunkStart else { return }
@@ -307,6 +318,9 @@ struct PlaybackView: View {
         VStack(spacing: 0) {
             header
             GeometryReader { geo in
+                if Theme.stacksWide(geo.size.width) {
+                    stackedWide(width: geo.size.width - 32)
+                } else {
                 // Explicit size: the video fills the column at 16:9 but leaves room for the timeline.
                 let side = min(380, geo.size.width * 0.34)
                 let videoWidth = max(200, geo.size.width - 32 - 16 - side)
@@ -349,6 +363,7 @@ struct PlaybackView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                }
             }
             .clipped()
         }
@@ -361,6 +376,56 @@ struct PlaybackView: View {
             if pointerOnControls { overlayToken += 1; return }
             withAnimation(.easeOut(duration: 0.25)) { overlayVisible = false }
         }
+    }
+
+    /// Too narrow for a column beside the video (iPhone Duo open and upright): the list goes under it.
+    private func stackedWide(width: CGFloat) -> some View {
+        VStack(spacing: 10) {
+            videoPlayer
+                .frame(width: width, height: width * 9 / 16)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            cameraStrip(height: 50)
+            horizontalTimeline.padding(.horizontal, 16)
+            SegmentedBar(options: [Tab.events, .detail], selection: $sideTab) { tabTitle($0) }
+                .padding(.horizontal, 16)
+            Stable(key: FilterBarKey(filter: filter, reviewIDs: reviews.map(\.id), camera: camera)) {
+                ReviewFilterBar(filter: $filter, reviews: reviews,
+                                zones: (conn?.config?.cameras[camera]?.zones?.keys).map(Array.init) ?? [])
+            }
+            .stable()
+            if sideTab == .detail { detailList() } else { eventsList }
+        }
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// iPhone Duo half folded on a table.
+    private var tabletopBody: some View {
+        TabletopLayout {
+            videoPlayer
+        } bottom: {
+            VStack(spacing: 0) {
+                header.padding(.top, 8)
+                HStack(spacing: 10) {
+                    Spacer()
+                    PlaybackOverlayControls(player: player, togglePlay: togglePlay)
+                    // What sits on the video elsewhere; the upper half is only the picture here.
+                    qualityMenu
+                    saveMenu
+                    FullscreenButton(isOn: false) { setFullscreen(true) }
+                    Spacer()
+                }
+                .disabled(map.isEmpty)
+                .opacity(map.isEmpty ? 0.4 : 1)
+                horizontalTimeline
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                eventsList
+            }
+        }
+        .screenBackground()
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
     }
 
     /// The horizontal timeline from the landscape view, as a block under the video.
@@ -684,7 +749,7 @@ struct PlaybackView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            if !map.isEmpty {
+            if !map.isEmpty && !tabletop {
                 HStack(spacing: 8) {
                     qualityMenu
                     saveMenu
@@ -694,7 +759,7 @@ struct PlaybackView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if !map.isEmpty {
+            if !map.isEmpty && !tabletop {
                 PlaybackOverlayControls(player: player, large: isWide, togglePlay: togglePlay, onUse: keepOverlay)
                     .fadingControls(overlayVisible, pointerOver: $pointerOnControls)
             }

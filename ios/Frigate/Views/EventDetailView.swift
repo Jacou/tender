@@ -8,6 +8,8 @@ struct EventDetailView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var item: ReviewItem
     @State private var player = RecordingPlayer()
+    /// iPhone Duo half folded on a table.
+    @State private var tabletop = false
     @State private var events: [FrigateEvent] = []
     @State private var timeline: [TimelineEntry] = []
     @State private var share: ShareItem?
@@ -82,8 +84,11 @@ struct EventDetailView: View {
 
     var body: some View {
         Group {
-            if isLandscape || fullscreen { landscapeBody.transition(.opacity) } else { portraitBody.transition(.opacity) }
+            // Full screen wins over the tabletop layout, as in playback.
+            if fullscreen || (isLandscape && !tabletop) { landscapeBody.transition(.opacity) } else if tabletop { tabletopBody } else { portraitBody.transition(.opacity) }
         }
+        .onTabletop($tabletop)
+        .statusBarHidden(tabletop)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .sheet(item: $share) { ShareSheet(items: $0.items) }
@@ -119,6 +124,40 @@ struct EventDetailView: View {
         }
         .onDisappear { player.stop(); if fullscreen { model.immersive = false } }
         .onChange(of: model.immersive) { _, on in if !on && fullscreen { setFullscreen(false) } }
+        // Closed (iPhone Duo) in full screen: the phone's layout is full screen when held sideways.
+        .onChange(of: horizontalSizeClass) { _, size in if size != .regular && fullscreen { setFullscreen(false) } }
+    }
+
+    /// iPhone Duo half folded on a table: the clip on the upper half, the rest below.
+    private var tabletopBody: some View {
+        TabletopLayout {
+            videoPlayer
+        } bottom: {
+            VStack(spacing: 0) {
+                header.padding(.top, 8)
+                if canPlay {
+                    HStack(spacing: 10) {
+                        PlaybackOverlayControls(player: player)
+                        // Over the video elsewhere; the upper half is only the picture here.
+                        if !noRecording { FullscreenButton(isOn: false) { setFullscreen(true) } }
+                    }
+                }
+                scrubber
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        info
+                        tiles
+                        analysis
+                        describe
+                        objects
+                        lifecycle
+                    }
+                    .padding(.bottom, 16)
+                }
+                actions
+            }
+        }
+        .screenBackground()
     }
 
     private var portraitBody: some View {
@@ -340,7 +379,7 @@ struct EventDetailView: View {
         .frame(maxWidth: .infinity)
         .background(Color.black)
         .overlay(alignment: .bottom) {
-            if canPlay {
+            if canPlay && !tabletop {
                 PlaybackOverlayControls(player: player, large: horizontalSizeClass == .regular, onUse: keepOverlay)
                     .fadingControls(overlayVisible, pointerOver: $pointerOnControls)
             }
@@ -357,7 +396,7 @@ struct EventDetailView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            if horizontalSizeClass == .regular && !noRecording {
+            if horizontalSizeClass == .regular && !noRecording && !tabletop {
                 FullscreenButton(isOn: false) { setFullscreen(true) }.padding(10).fadingControls(overlayVisible, pointerOver: $pointerOnControls)
             }
         }

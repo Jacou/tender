@@ -15,6 +15,15 @@ extension Color {
 }
 
 enum Theme {
+    /// Below this width a wide layout on a phone (iPhone Duo open and upright) stacks instead of
+    /// putting lists beside the video.
+    static let sideBySideWidth: CGFloat = 700
+
+    /// Whether a wide layout this wide stacks. Only on a phone: an iPad in Split View or Stage
+    /// Manager and a Mac window keep the side-by-side layout at every width.
+    static func stacksWide(_ width: CGFloat) -> Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && width < sideBySideWidth
+    }
     static let background = Color(hex: 0x0A0B0D)
     static let card = Color(hex: 0x15171B)
     static let cardBorder = Color(hex: 0x23272E)
@@ -568,7 +577,42 @@ struct HeaderIconLabel: View {
 
 extension View {
     /// Side margins of a screen's top bar: its buttons line up with the content's 16 pt margin.
-    func headerBarPadding() -> some View { padding(.horizontal, 16) }
+    /// A bar right at the screen's top edge with no margin above it (a closed iPhone Duo has its
+    /// status bar at the side; an iPhone in landscape) also keeps clear of that edge: iOS holds
+    /// back touches there for its own swipe down, so a Back button against the edge only answered
+    /// taps on its lower part. A bar lower down (in a sheet, the tabletop's bottom half) or on the
+    /// Mac gets nothing extra.
+    func headerBarPadding() -> some View { padding(.horizontal, 16).modifier(ClearOfTopEdge()) }
+}
+
+extension EnvironmentValues {
+    /// Set where top bars sit well below the screen's top edge (the tabletop's lower half), so
+    /// they never take the clearance from `headerBarPadding`.
+    @Entry var barsBelowTopEdge = false
+}
+
+private struct ClearOfTopEdge: ViewModifier {
+    @Environment(\.barsBelowTopEdge) private var belowTopEdge
+    /// The window's top margin. The clearance only matters where it is under 12 pt: the status bar
+    /// at the side (closed iPhone Duo) or hidden (iPhone in landscape). With a status bar above it
+    /// the bar is clear of the edge already. Read from the window rather than measured from the
+    /// bar: a screen that draws under the status bar made the measurement come out near 0 and
+    /// moved its bar down. Read before the first layout, so nothing moves (docs/UX.md).
+    @State private var topMargin: CGFloat = Self.windowTopMargin
+
+    /// The top safe-area inset of the window in front.
+    private static var windowTopMargin: CGFloat {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        return scene?.keyWindow?.safeAreaInsets.top ?? scene?.windows.first?.safeAreaInsets.top ?? 20
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.top, ProcessInfo.processInfo.isMacCatalystApp || belowTopEdge ? 0 : max(0, 12 - topMargin))
+            // Turning the phone or folding the Duo changes the bar's width: read the margin again.
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in topMargin = Self.windowTopMargin }
+    }
 }
 
 
