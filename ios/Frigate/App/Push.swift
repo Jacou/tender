@@ -128,7 +128,9 @@ final class PushManager {
             let sub = PushShared.Subscription(
                 id: created.id, secret: created.secret, relay: relayURL.absoluteString, endpoint: created.endpoint,
                 serverID: serverID, serverName: conn.server.name, urls: Self.urls(conn.server),
-                privateKey: key.rawRepresentation, auth: auth, token: token, environment: Self.environment)
+                privateKey: key.rawRepresentation, auth: auth, token: token, environment: Self.environment,
+                cameraNames: Dictionary(conn.cameras.map { ($0.name, $0.displayName) }) { a, _ in a },
+                authToken: Self.authToken(conn.server))
             do {
                 try await client.post("api/notifications/register", json: ["sub": [
                     "endpoint": created.endpoint,
@@ -187,15 +189,23 @@ final class PushManager {
         let _: Empty? = try? await relayRequest(url, "v1/subscriptions/\(sub.id)", method: "DELETE", secret: sub.secret)
     }
 
-    /// Keeps names and addresses current for the extension, and drops servers that were removed.
-    func sync(servers: [ServerConfig]) async {
+    /// Keeps what the extension needs current (names, addresses, camera names, the sign-in
+    /// cookie), and drops servers that were removed.
+    func sync(_ model: AppModel) async {
+        let servers = model.servers
         var changed = false
         for (i, sub) in subscriptions.enumerated() {
             guard let server = servers.first(where: { $0.id == sub.serverID }) else { continue }
-            let urls = Self.urls(server)
-            if sub.serverName != server.name || sub.urls != urls {
-                subscriptions[i].serverName = server.name
-                subscriptions[i].urls = urls
+            var updated = sub
+            updated.serverName = server.name
+            updated.urls = Self.urls(server)
+            if let conn = model.connections[server.id] {
+                let cameras = conn.cameras
+                if !cameras.isEmpty { updated.cameraNames = Dictionary(cameras.map { ($0.name, $0.displayName) }) { a, _ in a } }
+                if let token = Self.authToken(server) { updated.authToken = token }
+            }
+            if updated != sub {
+                subscriptions[i] = updated
                 changed = true
             }
         }
@@ -205,6 +215,13 @@ final class PushManager {
             changed = true
         }
         if changed { PushShared.save(subscriptions) }
+    }
+
+    /// Frigate's sign-in cookie for the server, when it has auth on.
+    private static func authToken(_ server: ServerConfig) -> String? {
+        urls(server).compactMap(URL.init(string:))
+            .flatMap { HTTPCookieStorage.shared.cookies(for: $0) ?? [] }
+            .first { $0.name == "frigate_token" }?.value
     }
 
     private func updateTokens() async {

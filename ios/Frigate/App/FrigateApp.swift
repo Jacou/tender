@@ -128,12 +128,15 @@ struct RootView: View {
             PushManager.shared.pendingURL = nil
             await model.handle(url)
         }
-        .task(id: model.servers) { await PushManager.shared.sync(servers: model.servers) }
+        .task(id: model.servers) { await PushManager.shared.sync(model) }
         .onChange(of: NetworkStatus.shared.changes) { _, _ in model.networkChanged() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 HLSProxy.shared.wake()
-                Task { await model.refreshAll(reloadConfig: true) }
+                Task {
+                    await model.refreshAll(reloadConfig: true)
+                    await PushManager.shared.sync(model)
+                }
             }
             // The activity feed reopens on the next refresh.
             if phase == .background { model.orderedConnections.forEach { $0.stopActivityFeed() } }

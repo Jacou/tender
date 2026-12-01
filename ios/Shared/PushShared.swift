@@ -32,6 +32,10 @@ enum PushShared {
         var token: String
         var environment: String
         var created: Date = Date()
+        /// Camera names as the app shows them (Frigate's friendly name, or the name tidied up).
+        var cameraNames: [String: String]? = nil
+        /// Frigate's sign-in cookie, for the review and thumbnail when the server has auth on.
+        var authToken: String? = nil
     }
 
     private static var query: [String: Any] {
