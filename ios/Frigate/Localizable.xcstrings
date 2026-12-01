@@ -2393,6 +2393,22 @@
         }
       }
     },
+    "Apple did not give this device a push address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple hat diesem Gerät keine Push-Adresse gegeben."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple gaf dit apparaat geen pushadres."
+          }
+        }
+      }
+    },
     "Applies at once, no restart needed.": {
       "localizations": {
         "de": {
@@ -4585,6 +4601,22 @@
         }
       }
     },
+    "Enter the relay's https address first.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib zuerst die https-Adresse des Relays ein."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vul eerst het https-adres van de relay in."
+          }
+        }
+      }
+    },
     "Event": {
       "localizations": {
         "de": {
@@ -5497,6 +5529,38 @@
         }
       }
     },
+    "Frigate sends notifications only with an email address in its notification settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate sendet Benachrichtigungen nur mit einer E-Mail-Adresse in den Benachrichtigungseinstellungen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate stuurt alleen meldingen als er een e-mailadres in de meldingsinstellingen staat."
+          }
+        }
+      }
+    },
+    "Frigate sends notifications to this device after a restart.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate sendet nach einem Neustart Benachrichtigungen an dieses Gerät."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate stuurt na een herstart meldingen naar dit apparaat."
+          }
+        }
+      }
+    },
     "Frigate sends this report once a day while sharing is on. It never includes camera names, zones, labels, or addresses.": {
       "localizations": {
         "de": {
@@ -5945,6 +6009,22 @@
         }
       }
     },
+    "Hide push notifications": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push-Benachrichtigungen ausblenden"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pushmeldingen verbergen"
+          }
+        }
+      }
+    },
     "Higher means a change in the picture has to be larger to count as motion.": {
       "localizations": {
         "de": {
@@ -6021,6 +6101,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hoeveel recente beelden Frigate bewaart om in te delen."
+          }
+        }
+      }
+    },
+    "https://…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://…"
           }
         }
       }
@@ -7192,6 +7288,24 @@
         }
       }
     },
+    "New notification from Frigate": {
+      "comment": "Shown by the system when a push notification cannot be decrypted (the relay's loc-key).",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Benachrichtigung von Frigate"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwe melding van Frigate"
+          }
+        }
+      }
+    },
     "New object mask": {
       "localizations": {
         "de": {
@@ -8020,6 +8134,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meldingen"
+          }
+        }
+      }
+    },
+    "Notifications are turned off for Tender in the system settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen sind für Tender in den Systemeinstellungen ausgeschaltet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen staan uit voor Tender in de systeeminstellingen."
           }
         }
       }
@@ -9473,6 +9603,22 @@
         }
       }
     },
+    "Push address: %@… (%@)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push-Adresse: %1$@… (%2$@)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pushadres: %1$@… (%2$@)"
+          }
+        }
+      }
+    },
     "Push notifications": {
       "localizations": {
         "de": {
@@ -9824,6 +9970,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Geweigerd"
+          }
+        }
+      }
+    },
+    "Relay": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay"
           }
         }
       }
@@ -10352,6 +10514,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "SCORE"
+          }
+        }
+      }
+    },
+    "Send test notification": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testbenachrichtigung senden"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testmelding sturen"
           }
         }
       }
@@ -12108,6 +12286,38 @@
         }
       }
     },
+    "Test version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testversion"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testversie"
+          }
+        }
+      }
+    },
+    "Test version, only visible to you. Frigate sends its notifications through the relay to Apple, encrypted for this device.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testversion, nur für dich sichtbar. Frigate schickt seine Benachrichtigungen über das Relay an Apple, verschlüsselt für dieses Gerät."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testversie, alleen zichtbaar voor jou. Frigate stuurt zijn meldingen via de relay naar Apple, versleuteld voor dit apparaat."
+          }
+        }
+      }
+    },
     "Testing…": {
       "localizations": {
         "de": {
@@ -12476,6 +12686,22 @@
         }
       }
     },
+    "The relay returned %lld%@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Relay antwortete mit %1$lld%2$@."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De relay antwoordde met %1$lld%2$@."
+          }
+        }
+      }
+    },
     "The server address is not a valid URL.": {
       "localizations": {
         "de": {
@@ -12520,6 +12746,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "De server is offline of de camera is verwijderd."
+          }
+        }
+      }
+    },
+    "The server is offline.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server ist offline."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De server is offline."
           }
         }
       }
@@ -13368,6 +13610,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Probeer opnieuw"
+          }
+        }
+      }
+    },
+    "Turn on notifications in Frigate's settings first.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schalte zuerst Benachrichtigungen in den Einstellungen von Frigate ein."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet eerst meldingen aan in de instellingen van Frigate."
           }
         }
       }

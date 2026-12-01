@@ -119,6 +119,16 @@ struct RootView: View {
             }
         }
         .onOpenURL { url in Task { await model.handle(url) } }
+        // A tapped notification: its review item, once a server is connected.
+        .task(id: PushManager.shared.pendingURL) {
+            guard let url = PushManager.shared.pendingURL else { return }
+            for _ in 0..<40 where !model.orderedConnections.contains(where: { $0.status == .online }) {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            PushManager.shared.pendingURL = nil
+            await model.handle(url)
+        }
+        .task(id: model.servers) { await PushManager.shared.sync(servers: model.servers) }
         .onChange(of: NetworkStatus.shared.changes) { _, _ in model.networkChanged() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
