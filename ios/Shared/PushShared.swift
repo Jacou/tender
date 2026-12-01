@@ -1,14 +1,17 @@
 import CryptoKit
 import Foundation
+import Security
 
 /// Push notifications through the Tender relay, shared by the app and its notification
 /// service extension.
 ///
 /// Frigate sends its notifications as Web Push, encrypted for a key that only this device has
 /// (RFC 8291). The relay passes the encrypted message to Apple unread; the extension decrypts it
-/// with the subscription's key from the app group.
+/// with the subscription's key from the shared keychain.
 enum PushShared {
-    static let appGroup = "group.nl.wiebenieuwenhuis.frigate"
+    /// The keychain group the app and its extension share (in both entitlements).
+    static let keychainGroup = "EBTM3728EJ.nl.wiebenieuwenhuis.frigate.push"
+    private static let keychainAccount = "push-subscriptions"
 
     /// One server's subscription on this device.
     struct Subscription: Codable, Identifiable, Equatable {
@@ -31,20 +34,32 @@ enum PushShared {
         var created: Date = Date()
     }
 
-    private static var fileURL: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
-            .appendingPathComponent("push-subscriptions.json")
+    private static var query: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "nl.wiebenieuwenhuis.frigate.push",
+            kSecAttrAccount as String: keychainAccount,
+            kSecAttrAccessGroup as String: keychainGroup,
+        ]
     }
 
     static func load() -> [Subscription] {
-        guard let url = fileURL, let data = try? Data(contentsOf: url) else { return [] }
+        var q = query
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return [] }
         return (try? JSONDecoder().decode([Subscription].self, from: data)) ?? []
     }
 
     static func save(_ subs: [Subscription]) {
-        guard let url = fileURL, let data = try? JSONEncoder().encode(subs) else { return }
+        guard let data = try? JSONEncoder().encode(subs) else { return }
         // Readable by the extension after the first unlock, when pushes arrive on a locked phone.
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        let update: [String: Any] = [kSecValueData as String: data,
+                                     kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        if SecItemUpdate(query as CFDictionary, update as CFDictionary) == errSecItemNotFound {
+            SecItemAdd(query.merging(update) { $1 } as CFDictionary, nil)
+        }
     }
 
     /// What Frigate puts in a notification.
