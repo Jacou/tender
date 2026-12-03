@@ -292,6 +292,7 @@ fun HorizontalTimeline(
     val iconRow = if (onSelect == null) 0.dp else 22.dp
     val iconSize = 18.dp
     val sortedReviews = remember(reviews) { reviews.sortedBy { it.startTime } }
+    val spans = remember(reviews, dayEnd) { ReviewSpans(reviews, dayEnd) }
     var width by remember { mutableStateOf(0f) }
     var dragBase by remember { mutableStateOf<Double?>(null) }
     var pinchBase by remember { mutableStateOf<Double?>(null) }
@@ -386,7 +387,7 @@ fun HorizontalTimeline(
                 val recorded = map.hasRecording(t, bucketEnd)
                 // Blue line under the bars where video was recorded, so gaps are visible.
                 if (recorded) drawRect(colors.accent.copy(alpha = 0.7f), Offset(x, baseline - 2.dp.toPx()), Size(barWidth, 2.dp.toPx()))
-                val r = reviews.firstOrNull { bucketEnd > it.startTime && t < (it.endTime ?: dayEnd) }
+                val r = spans.event(t, bucketEnd)
                 if (r != null) {
                     // As in Frigate: the event as a tinted band, the motion in it still as a waveform (in the event's colour).
                     val color = Palette.labelColor(r.labels.firstOrNull() ?: "")
@@ -490,6 +491,7 @@ fun PlaybackTimeline(
     val stripDp = 18f
     val barsStartDp = if (compact) gutterDp + 2 else gutterDp + stripDp + 6
     val sortedNewest = remember(reviews) { reviews.sortedByDescending { it.startTime } }
+    val spans = remember(reviews, dayEnd) { ReviewSpans(reviews, dayEnd) }
     val dayMaxMotion = remember(motion) { max(motion.maxOfOrNull { it.motion ?: 0.0 } ?: 1.0, 1.0) }
     val segmentMax = remember(segments) { segments.maxOfOrNull { it.motion ?: 0.0 } ?: 0.0 }
 
@@ -596,7 +598,7 @@ fun PlaybackTimeline(
                 val level = if (usesSegments) segmentMotion(segments, rowStart, rowEnd) * segmentFactor
                 else maxMotionOverlapping(motion, rowStart, rowEnd)
                 val motionWidth = (min(1.0, level / dayMaxMotion) * barAreaWidth * 0.9).toFloat()
-                val r = reviews.firstOrNull { rowEnd > it.startTime + annotationOffset && rowStart < (it.endTime ?: dayEnd) + annotationOffset }
+                val r = spans.event(rowStart - annotationOffset, rowEnd - annotationOffset)
                 val barY = rowY + 1.dp.toPx()
                 val barH = 3.dp.toPx()
                 if (r != null) {

@@ -1464,6 +1464,7 @@ struct PlaybackTimeline: View {
             segmentFactor = seg > 0 ? dayMax / seg : 1
         }
         let labelEvery = labelInterval()
+        let spans = ReviewSpans(reviews, openEnd: dayEnd)
 
         for i in 0..<rows {
             let rowEnd = topRowTime - Double(i) * secondsPerRow
@@ -1487,7 +1488,7 @@ struct PlaybackTimeline: View {
             // Bar width follows the motion in this row; events add their label color and a tint.
             let level = motionLevel(from: rowStart, to: rowEnd, segmentFactor: segmentFactor)
             let motionWidth = CGFloat(min(1, level / dayMax)) * barAreaWidth * 0.9
-            if let r = reviews.first(where: { rowEnd > $0.startTime && rowStart < ($0.endTime ?? dayEnd) }) {
+            if let r = spans.event(from: rowStart, to: rowEnd) {
                 let color = Theme.labelColor(r.labels.first ?? "")
                 row.fill(Path(CGRect(x: barsStart, y: rowY, width: barAreaWidth, height: rowHeight)), with: .color(color.opacity(0.08)))
                 let w = max(motionWidth, 14)
