@@ -8,7 +8,7 @@ not affiliated with or endorsed by the Frigate project.
 
 | App | Folder | Built with | Requires | Get it |
 | --- | --- | --- | --- | --- |
-| iPhone, iPad and Mac | [`ios/`](ios) | SwiftUI, Mac Catalyst, no third-party dependencies | iOS 17, Xcode 26 | [App Store](https://apps.apple.com/app/id6833388470) (iPhone, iPad), [TestFlight](https://testflight.apple.com/join/s6KEWhy1) |
+| iPhone, iPad and Mac | [`ios/`](ios) | SwiftUI, Mac Catalyst, no third-party dependencies | iOS 17, macOS 14, Xcode 26 | [App Store](https://apps.apple.com/app/id6833388470), [TestFlight](https://testflight.apple.com/join/s6KEWhy1) |
 | Android | [`android/`](android) | Kotlin, Jetpack Compose, Material 3 | Android 9 (API 28) | [Google Play](https://play.google.com/store/apps/details?id=nl.wiebenieuwenhuis.tender) |
 
 Both apps have the same screens and follow Frigate's web UI for names and flows. A feature or
