@@ -290,6 +290,7 @@ fun HorizontalTimeline(
     onInteract: () -> Unit = {},
     onScrubCancel: () -> Unit = {},
     onSelect: ((ReviewItem) -> Unit)? = null,
+    tvStep: Double? = null,
 ) {
     val colors = timelineColors(onVideo)
     val painters = rememberLabelPainters(reviews)
@@ -358,12 +359,37 @@ fun HorizontalTimeline(
         onPinchEnd = { pinchBase = null }
     }
 
+    // TV, with `tvStep`: the timeline takes the focus, and left and right move the playhead by
+    // that many seconds (five times as far while held); at either end the focus moves on.
+    var keyTime by remember { mutableStateOf<Double?>(null) }
+    val tv = tvStep != null && nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv
+    val tvScrub = if (!tv) Modifier else Modifier
+        .onKeyEvent { e ->
+            val dir = when (e.key) { Key.DirectionRight -> 1; Key.DirectionLeft -> -1; else -> return@onKeyEvent false }
+            when (e.type) {
+                KeyEventType.KeyDown -> {
+                    val from = keyTime ?: wallTime()
+                    val k = if (e.nativeKeyEvent.repeatCount > 8) 5 else 1
+                    val t = clamp(from + dir * k * (tvStep ?: 60.0))
+                    if (t == from && keyTime == null) return@onKeyEvent false
+                    keyTime = t
+                    onInteract()
+                    onScrub(t)
+                    true
+                }
+                KeyEventType.KeyUp -> { keyTime?.let { onScrubEnd(it, 0.0) }; keyTime = null; true }
+                else -> false
+            }
+        }
+        .focusable()
+
     Canvas(
         modifier
             .fillMaxWidth()
             .height(30.dp + 22.dp + iconRow)
             .clipToBounds()
             .onSizeChanged { width = it.width.toFloat() }
+            .then(tvScrub)
             .pointerInput(Unit) { timelineGestures(vertical = false) { handler } },
     ) {
         val now = wallTime()

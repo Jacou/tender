@@ -73,6 +73,11 @@ fun Modifier.tvKeys(): Modifier {
 }
 
 private fun handleTvKey(type: KeyEventType, key: Key, focus: FocusManager): Boolean {
+    if (type == KeyEventType.KeyDown) {
+        nl.wiebenieuwenhuis.tender.ui.tv.TvChrome.lastKey = android.os.SystemClock.uptimeMillis()
+        // Live's full-screen wall: the first key only brings the tabs back.
+        if (nl.wiebenieuwenhuis.tender.ui.tv.TvChrome.idle) { nl.wiebenieuwenhuis.tender.ui.tv.TvChrome.idle = false; return true }
+    }
     if (type != KeyEventType.KeyDown || Tv.arrowsTaken) return false
     val direction = when (key) {
         Key.DirectionUp -> FocusDirection.Up
@@ -112,7 +117,7 @@ fun Modifier.tvFocusRing(): Modifier {
         }
         .drawWithContent {
             drawContent()
-            if (!shown || target == null) return@drawWithContent
+            if (!shown || target == null || nl.wiebenieuwenhuis.tender.ui.tv.TvChrome.ringless > 0 || nl.wiebenieuwenhuis.tender.ui.tv.TvChrome.idle) return@drawWithContent
             val gap = 3.dp.toPx()
             val width = 3.dp.toPx()
             // Kept inside the area, so a ring along the screen's edge (the rail) shows whole.

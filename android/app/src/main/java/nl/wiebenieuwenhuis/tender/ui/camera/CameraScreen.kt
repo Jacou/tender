@@ -160,6 +160,14 @@ import nl.wiebenieuwenhuis.tender.ui.LocalNav
 import nl.wiebenieuwenhuis.tender.ui.PlaybackRoute
 import nl.wiebenieuwenhuis.tender.ui.components.EmptyState
 import nl.wiebenieuwenhuis.tender.ui.components.LabelIcon
+import nl.wiebenieuwenhuis.tender.ui.tv.TvCameraOverlay
+import androidx.compose.material.icons.filled.MoreHoriz
+import nl.wiebenieuwenhuis.tender.ui.tv.TvCameraSwitchRows
+import nl.wiebenieuwenhuis.tender.ui.tv.TvCheck
+import nl.wiebenieuwenhuis.tender.ui.tv.TvChrome
+import nl.wiebenieuwenhuis.tender.ui.tv.TvPanelHeader
+import nl.wiebenieuwenhuis.tender.ui.tv.TvPanelRow
+import nl.wiebenieuwenhuis.tender.ui.tv.TvPill
 import nl.wiebenieuwenhuis.tender.ui.components.MessageDialog
 import nl.wiebenieuwenhuis.tender.ui.components.MonoDigits
 import nl.wiebenieuwenhuis.tender.ui.components.OverlayChip
@@ -428,14 +436,17 @@ fun CameraScreen(route: CameraRoute) {
      * Keyboard (Esc is Back, see MainActivity): the left and right arrows open the previous and next camera in Live's order (around the end
      * to the other end), in place of this one, so Back still returns to where it was opened from.
      */
+    fun switchTo(name: String) {
+        handingOverFill = filling || tv
+        nav.navigate(CameraRoute(route.serverId, name, fill = filling)) {
+            popUpTo<CameraRoute> { inclusive = true }
+        }
+    }
     fun switchCamera(step: Int) {
         val order = nl.wiebenieuwenhuis.tender.ui.live.liveCameraOrder(conn, route.camera)
         val i = order.indexOf(route.camera)
         if (order.size < 2 || i < 0) return
-        handingOverFill = filling || tv
-        nav.navigate(CameraRoute(route.serverId, order[(i + step + order.size) % order.size], fill = filling)) {
-            popUpTo<CameraRoute> { inclusive = true }
-        }
+        switchTo(order[(i + step + order.size) % order.size])
     }
     val keyFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { keyFocus.requestFocus() } }
@@ -451,6 +462,8 @@ fun CameraScreen(route: CameraRoute) {
     }
     LaunchedEffect(overlayVisible) { if (tv && !overlayVisible) runCatching { keyFocus.requestFocus() } }
     DisposableEffect(Unit) { onDispose { Tv.arrowsTaken = false } }
+    // TV: the controls stay up while a panel (stream, more) is open, and a while after.
+    LaunchedEffect(nl.wiebenieuwenhuis.tender.ui.tv.TvChrome.panel) { if (tv) { menuOpen = nl.wiebenieuwenhuis.tender.ui.tv.TvChrome.panel != null; keepOverlay() } }
 
     val aspect = if (player.videoWidth > 0) (player.videoWidth / player.videoHeight).toFloat() else camera.aspectRatio
     val subtitle = buildList {
@@ -567,6 +580,50 @@ fun CameraScreen(route: CameraRoute) {
             androidx.compose.animation.AnimatedVisibility(overlayVisible, enter = fadeIn(), exit = fadeOut()) {
                 // Moving between the controls with the remote keeps them up.
                 Box(Modifier.fillMaxSize().onTvFocusMoved { keepOverlay() }) {
+                    if (tv) {
+                        TvCameraOverlay(conn, camera, subtitle, if (AppModel.liveLabels) objects else emptyList(),
+                            nl.wiebenieuwenhuis.tender.ui.live.liveCameraOrder(conn, route.camera), ::switchTo,
+                            status = {
+                                StatusChips(conn, camera, recordingNow, manualEventId != null, manualStarted)
+                                if (AppModel.liveLabels) Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
+                            }) {
+                            TvPill(stringResource(R.string.playback), Modifier.focusRequester(controlsFocus), icon = Icons.Outlined.History, large = true) {
+                                nav.navigate(PlaybackRoute(route.serverId, route.camera, startOfToday()))
+                            }
+                            if (cameraOn && audioEnabled) TvPill(stringResource(R.string.audio),
+                                icon = if (player.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                selected = !player.muted, large = true) { toggleSound(); keepOverlay() }
+                            if (cameraOn) TvPill(stringResource(R.string.record), icon = if (manualEventId == null) Icons.Outlined.FiberManualRecord else Icons.Filled.Stop,
+                                selected = manualEventId != null, busy = recordBusy, large = true) { toggleRecording(); keepOverlay() }
+                            if (cameraOn && canTalk) TvPill(stringResource(R.string.talk), icon = if (player.talking) Icons.Filled.Mic else Icons.Filled.MicNone,
+                                selected = player.talking, large = true) { toggleTalk(); keepOverlay() }
+                            if (cameraOn && camera.hasOnvif) TvPill(stringResource(R.string.ptz), icon = Icons.Outlined.OpenWith, selected = showPtz, large = true) {
+                                showPtz = !showPtz; keepOverlay()
+                            }
+                            if (streams.size > 1) {
+                                val streamTitle = stringResource(R.string.stream)
+                                val streamFocus = remember { FocusRequester() }
+                                TvPill(streams.firstOrNull { it.name == player.stream }?.title ?: player.stream, Modifier.focusRequester(streamFocus), icon = Icons.Outlined.Layers, large = true) {
+                                    TvChrome.open(streamTitle, camera.displayName, streamFocus) { close ->
+                                        for (st in streams) TvPanelRow(st.title, leading = { tint -> TvCheck(st.name == player.stream, tint) }) { close(); pickStream(st.name) }
+                                    }
+                                }
+                            }
+                            val moreTitle = stringResource(R.string.more)
+                            val autoTitle = stringResource(R.string.automatic)
+                            val moreFocus = remember { FocusRequester() }
+                            TvPill(moreTitle, Modifier.focusRequester(moreFocus), icon = Icons.Filled.MoreHoriz, large = true) {
+                                TvChrome.open(camera.displayName, moreTitle, moreFocus) { close ->
+                                    TvPanelHeader(stringResource(R.string.live))
+                                    listOf(LiveMode.Auto to autoTitle, LiveMode.Mse to "MSE", LiveMode.WebRtc to "WebRTC", LiveMode.Mjpeg to "MJPEG").forEach { (m, t) ->
+                                        TvPanelRow(t, leading = { tint -> TvCheck(player.preferred == m, tint) }) { close(); player.preferred = m }
+                                    }
+                                    TvPanelRow(stringResource(R.string.reload_stream), icon = Icons.Outlined.Refresh) { close(); player.reloadToken++ }
+                                    TvCameraSwitchRows(conn, camera, close)
+                                }
+                            }
+                        }
+                    } else {
                     Row(
                         Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -611,6 +668,7 @@ fun CameraScreen(route: CameraRoute) {
                             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.55f))) {
                             Icon(Icons.Outlined.History, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.playback))
                         }
+                    }
                     }
                 }
             }

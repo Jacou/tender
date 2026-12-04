@@ -101,7 +101,7 @@ fun CameraTile(conn: ServerConnection, camera: CameraConfig, modifier: Modifier 
             // or 16:10 so tiles side by side line up.
             (if (wall) Modifier.fillMaxSize() else if (fill) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().aspectRatio(if (wholePicture) camera.aspectRatio else 16f / 10f))
                 .clip(shape)
-                .border(if (tracking) 1.5.dp else 1.dp, if (tracking) status.recording else MaterialTheme.colorScheme.outlineVariant, shape)
+                .border(if (tracking) (if (wall) 2.5.dp else 1.5.dp) else 1.dp, if (tracking) status.recording else MaterialTheme.colorScheme.outlineVariant, shape)
                 .onSizeChanged { widthPx = it.width },
         ) {
             if (!on) {

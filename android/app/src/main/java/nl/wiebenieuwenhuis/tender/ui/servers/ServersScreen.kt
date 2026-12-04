@@ -85,6 +85,7 @@ import nl.wiebenieuwenhuis.tender.ui.theme.serverTint
 /** Settings: which servers the tabs show, your servers, and the app's Live settings. */
 @Composable
 fun ServersScreen(showsBack: Boolean = true) {
+    if (nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) { nl.wiebenieuwenhuis.tender.ui.tv.TvSettingsScreen(); return }
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }

@@ -65,6 +65,18 @@ import nl.wiebenieuwenhuis.tender.app.AppModel
 import nl.wiebenieuwenhuis.tender.ui.components.Tv
 import nl.wiebenieuwenhuis.tender.ui.components.tvFocusRing
 import nl.wiebenieuwenhuis.tender.ui.components.tvKeys
+import nl.wiebenieuwenhuis.tender.ui.tv.TvChrome
+import nl.wiebenieuwenhuis.tender.ui.tv.TvColors
+import nl.wiebenieuwenhuis.tender.ui.tv.TvPanelHost
+import nl.wiebenieuwenhuis.tender.ui.tv.TvTab
+import nl.wiebenieuwenhuis.tender.ui.tv.TvTopBar
+import nl.wiebenieuwenhuis.tender.ui.tv.focusSoon
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import nl.wiebenieuwenhuis.tender.ui.camera.CameraDebugScreen
 import nl.wiebenieuwenhuis.tender.ui.camera.CameraScreen
 import nl.wiebenieuwenhuis.tender.ui.chat.ChatScreen
@@ -197,23 +209,7 @@ fun AppRoot(activity: MainActivity) {
         // A wide window gets an icon-only rail as the iOS app on iPad (names as tooltips), with
         // Settings at the bottom; a phone gets the tab bar. The NavHost stays in one place so
         // going full screen does not rebuild the screen.
-        Row(Modifier.fillMaxSize().tvKeys().tvFocusRing()) {
-        if (wide && !AppChrome.immersive && AppChrome.tvVideoScreens.isEmpty() && !AppChrome.pip) SectionRail(list, nav, section)
-        NavigationSuiteScaffold(
-            modifier = Modifier.weight(1f),
-            layoutType = if (wide || AppChrome.immersive || AppChrome.pip || hideBar) NavigationSuiteType.None else NavigationSuiteType.NavigationBar,
-            navigationSuiteItems = {
-                for (s in list) {
-                    val selected = section == s.route
-                    item(
-                        selected = selected,
-                        onClick = { selectTab(nav, s.route, selected) },
-                        icon = { SectionIcon(s) },
-                        label = { Text(stringResource(s.title), maxLines = 1, softWrap = false) },
-                    )
-                }
-            },
-        ) {
+        val host: @Composable () -> Unit = {
             NavHost(
                 nav, startDestination = LiveTab,
                 enterTransition = { fadeIn() }, exitTransition = { fadeOut() },
@@ -255,7 +251,57 @@ fun AppRoot(activity: MainActivity) {
                 setupDestinations()
             }
         }
+        if (Tv.isTv) {
+            TvLayout(nav, section, entry?.destination, host)
+            return@CompositionLocalProvider
         }
+        Row(Modifier.fillMaxSize().tvKeys().tvFocusRing()) {
+        if (wide && !AppChrome.immersive && AppChrome.tvVideoScreens.isEmpty() && !AppChrome.pip) SectionRail(list, nav, section)
+        NavigationSuiteScaffold(
+            modifier = Modifier.weight(1f),
+            layoutType = if (wide || AppChrome.immersive || AppChrome.pip || hideBar) NavigationSuiteType.None else NavigationSuiteType.NavigationBar,
+            navigationSuiteItems = {
+                for (s in list) {
+                    val selected = section == s.route
+                    item(
+                        selected = selected,
+                        onClick = { selectTab(nav, s.route, selected) },
+                        icon = { SectionIcon(s) },
+                        label = { Text(stringResource(s.title), maxLines = 1, softWrap = false) },
+                    )
+                }
+            },
+        ) {
+            host()
+        }
+        }
+    }
+}
+
+/**
+ * TV: the tabs along the top (only on the sections' own screens, not over a camera or an event),
+ * the screen below, and the panel from the right over both. After a panel closes, the focus goes
+ * back to where it was.
+ */
+@Composable
+private fun TvLayout(nav: NavHostController, section: Any, destination: androidx.navigation.NavDestination?, host: @Composable () -> Unit) {
+    val tabs = remember {
+        listOf(TvTab(LiveTab, R.string.tab_live), TvTab(ReviewTab, R.string.tab_review) { AppModel.unreviewedAlerts },
+            TvTab(ExploreTab, R.string.tab_explore), TvTab(ExportsTab, R.string.exports))
+    }
+    val atTab = destination?.let { d -> listOf(LiveTab, ReviewTab, ExploreTab, ExportsTab, SettingsTab).any { d.hasRoute(it::class) } } == true
+    val content = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(TvChrome.restoreFocus) { if (TvChrome.restoreFocus > 0) (TvChrome.returnTo ?: content).focusSoon() }
+    // A panel belongs to the screen that opened it.
+    LaunchedEffect(destination?.id) { TvChrome.panel = null }
+    Box(Modifier.fillMaxSize().background(TvColors.background).tvKeys().tvFocusRing()) {
+        Column(Modifier.fillMaxSize()) {
+            androidx.compose.animation.AnimatedVisibility(atTab && !TvChrome.idle && AppChrome.tvVideoScreens.isEmpty() && !AppChrome.pip) {
+                TvTopBar(tabs, nav, section)
+            }
+            Box(Modifier.weight(1f).focusRequester(content).focusRestorer().focusGroup()) { host() }
+        }
+        TvPanelHost()
     }
 }
 

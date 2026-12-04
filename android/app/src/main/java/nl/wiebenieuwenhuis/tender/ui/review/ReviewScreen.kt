@@ -142,6 +142,10 @@ fun ReviewScreen() {
         }
     }
     BackHandler(enabled = vm.selecting) { vm.endSelecting() }
+    if (nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) {
+        ReviewActionsHost(vm.actions, Modifier.fillMaxSize()) { nl.wiebenieuwenhuis.tender.ui.tv.TvReviewScreen(vm) }
+        return
+    }
 
     val shown = vm.shown
     val hasUnreviewed = shown.any { !it.item.isReviewed }

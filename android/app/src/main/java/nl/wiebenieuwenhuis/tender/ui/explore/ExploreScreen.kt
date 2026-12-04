@@ -178,6 +178,10 @@ private fun ExploreContent(similar: ExploreEntry?, showsBack: Boolean) {
     val loadKey = vm.loadKey()
     LaunchedEffect(loadKey) { vm.load(loadKey) }
     LaunchedEffect(connectionIds) { vm.loadOptions() }
+    if (nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) {
+        nl.wiebenieuwenhuis.tender.ui.tv.TvExploreScreen(vm)
+        return
+    }
 
     ScreenScaffold(
         stringResource(R.string.tab_explore), showsBack = showsBack,

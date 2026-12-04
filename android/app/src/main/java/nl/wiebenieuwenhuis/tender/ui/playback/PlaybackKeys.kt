@@ -39,7 +39,8 @@ fun Modifier.playbackKeys(
     focus: FocusRequester,
     onSeek: (Double) -> Unit,
     onTogglePlay: () -> Unit,
-    onShowControls: () -> Unit = {},
+    /** On a TV: up (true) or down (false) while the root has focus. */
+    onShowControls: (up: Boolean) -> Unit = {},
 ): Modifier {
     var rootFocused by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { Tv.arrowsTaken = false } }
@@ -55,9 +56,11 @@ fun Modifier.playbackKeys(
             if (Tv.isTv) {
                 if (!rootFocused) return@onKeyEvent false
                 return@onKeyEvent when (e.key) {
-                    Key.DirectionLeft -> { onSeek(-10.0); true }
-                    Key.DirectionRight -> { onSeek(10.0); true }
-                    Key.DirectionUp, Key.DirectionDown -> { if (first) onShowControls(); true }
+                    // Held down, the steps grow: 10 s, then 30 s, then a minute.
+                    Key.DirectionLeft -> { onSeek(-10.0 * holdFactor(e.nativeKeyEvent.repeatCount)); true }
+                    Key.DirectionRight -> { onSeek(10.0 * holdFactor(e.nativeKeyEvent.repeatCount)); true }
+                    Key.DirectionUp -> { if (first) onShowControls(true); true }
+                    Key.DirectionDown -> { if (first) onShowControls(false); true }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> { if (first) onTogglePlay(); true }
                     else -> false
                 }
@@ -73,6 +76,8 @@ fun Modifier.playbackKeys(
             }
         }.focusRequester(focus).focusable()
 }
+
+private fun holdFactor(repeat: Int): Double = when { repeat > 24 -> 6.0; repeat > 8 -> 3.0; else -> 1.0 }
 
 /** Focus for [playbackKeys], taken when the screen opens. */
 @Composable

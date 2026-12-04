@@ -96,6 +96,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.withFrameNanos
 import nl.wiebenieuwenhuis.tender.ui.components.onTvFocusMoved
+import nl.wiebenieuwenhuis.tender.ui.tv.TvCheck
+import nl.wiebenieuwenhuis.tender.ui.tv.TvChrome
+import nl.wiebenieuwenhuis.tender.ui.tv.TvColors
+import nl.wiebenieuwenhuis.tender.ui.tv.TvPanelRow
+import nl.wiebenieuwenhuis.tender.ui.tv.TvPill
+import nl.wiebenieuwenhuis.tender.ui.tv.TvReviewCard
+import nl.wiebenieuwenhuis.tender.ui.tv.TvSafeX
+import nl.wiebenieuwenhuis.tender.ui.tv.TvSafeY
+import nl.wiebenieuwenhuis.tender.ui.tv.focusSoon
+import nl.wiebenieuwenhuis.tender.ui.tv.openReviewPanel
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.outlined.Save
 import nl.wiebenieuwenhuis.tender.ui.components.Tv
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -290,10 +306,17 @@ fun PlaybackScreen(route: PlaybackRoute) {
             if (!state.overlayVisible && !state.showEventsPanel) runCatching { keyFocus.requestFocus() }
         }
     }
-    ReviewActionsHost(reviewActions, Modifier.fillMaxSize().playbackKeys(keyFocus, state::step, state::togglePlay,
-        onShowControls = { state.overlayVisible = true; state.keepOverlay(); state.focusControls++ })) {
+    // TV: seeking shows the timeline; up opens the events above it, down the buttons under it.
+    var tvEvents by remember { mutableStateOf(0) }
+    ReviewActionsHost(reviewActions, Modifier.fillMaxSize().playbackKeys(keyFocus,
+        onSeek = { state.step(it); if (tv) { state.overlayVisible = true; state.keepOverlay() } }, onTogglePlay = state::togglePlay,
+        onShowControls = { up ->
+            state.overlayVisible = true; state.keepOverlay()
+            if (tv && up && state.visibleReviews.isNotEmpty()) tvEvents++ else state.focusControls++
+        })) {
         when {
-            (wide && state.fullscreen) || landscape || tv -> LandscapeBody(state, exporter, actions, wide)
+            tv -> TvPlaybackBody(state, actions, tvEvents)
+            (wide && state.fullscreen) || landscape -> LandscapeBody(state, exporter, actions, wide)
             wide -> WideBody(state, exporter, actions)
             else -> PortraitBody(state, exporter, actions)
         }
@@ -881,6 +904,135 @@ private fun DetailList(state: PlaybackState, actions: PlaybackActions, modifier:
 }
 
 // MARK: - Landscape and full screen
+
+/**
+ * A TV: the video on the whole screen. The controls come up on any key: the camera and time at
+ * the top, the timeline at the bottom with big buttons under it, and on up the events above it
+ * as cards. Left and right seek while nothing has focus; menus open as a panel from the right.
+ */
+@Composable
+private fun TvPlaybackBody(state: PlaybackState, actions: PlaybackActions, openEvents: Int) {
+    val player = state.player
+    val nav = LocalNav.current
+    var eventsShown by remember { mutableStateOf(false) }
+    LaunchedEffect(state.overlayVisible) { if (!state.overlayVisible) eventsShown = false }
+    val eventFocus = remember { FocusRequester() }
+    var openHere by remember { mutableStateOf(0) }
+    LaunchedEffect(openEvents, openHere) {
+        if (openEvents == 0 && openHere == 0) return@LaunchedEffect
+        eventsShown = true
+        eventFocus.focusSoon()
+    }
+    // A panel keeps the controls up while it is open.
+    val panelOpen = TvChrome.panel != null
+    DisposableEffect(panelOpen) {
+        if (!panelOpen) return@DisposableEffect onDispose { }
+        state.menusOpen++
+        onDispose { state.menusOpen--; state.keepOverlay() }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        ZoomableVideo(player, Modifier.fillMaxSize(), key = state.camera) { state.toggleOverlay() }
+        if (state.scrubTime != null || state.preview.showing) PreviewSurface(state.preview, Modifier.fillMaxSize())
+        if (state.gapTime != null && !state.preview.showing) GapPlaceholder(state)
+        VideoStatus(state, large = true)
+
+        FadingControls(state.overlayVisible, Modifier.fillMaxSize().onTvFocusMoved { state.keepOverlay() }) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(120.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent))))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (eventsShown) 300.dp else 190.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f), Color.Black.copy(alpha = 0.92f)))))
+                Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = TvSafeX, vertical = TvSafeY),
+                    verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(state.cameraConfig?.displayName ?: Format.prettyName(state.camera), color = Color.White, fontSize = 24.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        if (!state.map.isEmpty) TimeLabel(state, Modifier, 14)
+                        LowQualityNote(state)
+                    }
+                    for (l in state.currentReview?.labels ?: emptyList()) LabelIcon(l, size = 26.dp)
+                }
+                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = TvSafeY)) {
+                    if (eventsShown && state.visibleReviews.isNotEmpty()) {
+                        val list = rememberLazyListState()
+                        val playingId = state.currentReview?.id
+                        val reviews = state.visibleReviews
+                        // The event that plays, else the one nearest the playhead.
+                        val focusIndex = remember(reviews) {
+                            reviews.indexOfFirst { it.id == playingId }.takeIf { it >= 0 }
+                                ?: reviews.indices.minByOrNull { kotlin.math.abs(reviews[it].startTime - state.wallTime) } ?: 0
+                        }
+                        LaunchedEffect(Unit) { list.scrollToItem(maxOf(0, focusIndex - 1)) }
+                        androidx.compose.foundation.lazy.LazyRow(state = list, contentPadding = PaddingValues(horizontal = TvSafeX, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            itemsIndexed(reviews, key = { _, r -> r.id }) { i, r ->
+                                val me = remember { FocusRequester() }
+                                TvReviewCard(state.route.serverId, r,
+                                    Modifier.size(150.dp, 84.dp).then(if (i == focusIndex) Modifier.focusRequester(eventFocus) else Modifier).focusRequester(me)
+                                        .then(if (r.id == playingId) Modifier.border(2.dp, TvColors.accent, RoundedCornerShape(9.dp)) else Modifier),
+                                    onLongClick = {
+                                        openReviewPanel(ReviewEntry(state.route.serverId, r), actions.review, nav, onPlay = { state.play(r) }, returnTo = me)
+                                    },
+                                    onClick = { state.play(r); state.keepOverlay() })
+                            }
+                        }
+                    }
+                    PlayheadTimeline(state, onVideo = true, onUse = state::keepOverlay)
+                    Row(Modifier.fillMaxWidth().padding(start = TvSafeX, end = TvSafeX, top = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TvPill(stringResource(if (player.wantsToPlay) R.string.playback_pause else R.string.playback_play),
+                            Modifier.focusRequester(state.controlsFocus),
+                            icon = if (player.wantsToPlay) Icons.Filled.Pause else Icons.Filled.PlayArrow) { state.togglePlay(); state.keepOverlay() }
+                        if (state.visibleReviews.isNotEmpty()) TvPill(stringResource(R.string.playback_events), icon = Icons.AutoMirrored.Filled.List,
+                            selected = eventsShown) {
+                            if (eventsShown) eventsShown = false else { state.keepOverlay(); openHere++ }
+                        }
+                        val speedTitle = stringResource(R.string.playback_speed)
+                        val rateFocus = remember { FocusRequester() }
+                        TvPill(RecordingPlayer.rateTitle(player.rate), Modifier.focusRequester(rateFocus), icon = Icons.Outlined.Speed) {
+                            TvChrome.open(speedTitle, returnTo = rateFocus) { close ->
+                                for (r in RecordingPlayer.rates) TvPanelRow(RecordingPlayer.rateTitle(r), leading = { TvCheck(player.rate == r, it) }) {
+                                    close(); player.changeRate(r)
+                                }
+                            }
+                        }
+                        if (state.hasSubStream) {
+                            val qualityTitle = stringResource(R.string.playback_quality)
+                            val autoDetail = stringResource(R.string.playback_quality_auto_detail)
+                            val qualityFocus = remember { FocusRequester() }
+                            TvPill(state.quality.title, Modifier.focusRequester(qualityFocus), icon = Icons.Outlined.HighQuality) {
+                                TvChrome.open(qualityTitle, returnTo = qualityFocus) { close ->
+                                    for (q in RecordingQuality.entries) {
+                                        val detail = if (q == RecordingQuality.Auto) autoDetail else state.coverage?.summary(q.raw)
+                                        TvPanelRow(q.title, value = detail, leading = { TvCheck(q == state.quality, it) }) {
+                                            close(); if (q != state.quality) state.chooseQuality(q)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        val dayTitle = stringResource(R.string.playback_pick_date)
+                        val dayFocus = remember { FocusRequester() }
+                        TvPill(Format.dayTitle(Date(state.day)), Modifier.focusRequester(dayFocus), icon = Icons.Outlined.CalendarMonth) {
+                            TvChrome.open(dayTitle, returnTo = dayFocus) { close ->
+                                // No calendar on a TV: the last two weeks, a day per row.
+                                val today = nl.wiebenieuwenhuis.tender.ui.review.startOfDay(nowSeconds())
+                                for (i in 0 until 14) {
+                                    val d = java.util.Calendar.getInstance().apply { timeInMillis = today; add(java.util.Calendar.DAY_OF_YEAR, -i) }.timeInMillis
+                                    TvPanelRow(Format.dayTitle(Date(d)), leading = { TvCheck(state.day == d, it) }) { close(); state.day = d }
+                                }
+                            }
+                        }
+                        if (!state.map.isEmpty) TvPill(stringResource(R.string.playback_save_to_frigate), icon = Icons.Outlined.Save) { actions.exportSpan() }
+                        Spacer(Modifier.weight(1f))
+                        Text(stringResource(R.string.tv_playback_hint), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
+                        TvPill(stringResource(R.string.tab_live), icon = Icons.Filled.Videocam) { actions.openLive() }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Full-screen video. A tap shows or hides the overlay; it hides by itself after 4 seconds of
