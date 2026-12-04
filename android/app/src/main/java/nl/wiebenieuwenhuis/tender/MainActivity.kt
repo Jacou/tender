@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import nl.wiebenieuwenhuis.tender.api.Format
 import nl.wiebenieuwenhuis.tender.app.AppModel
 import nl.wiebenieuwenhuis.tender.app.LocalNetwork
+import nl.wiebenieuwenhuis.tender.push.PushManager
 import nl.wiebenieuwenhuis.tender.ui.AppRoot
 import nl.wiebenieuwenhuis.tender.ui.theme.TenderTheme
 
@@ -117,7 +118,10 @@ class MainActivity : ComponentActivity() {
             // Back from the app's settings, where local network access may have been switched on.
             current?.let { LocalNetwork.update(it) }
             if (!started) { started = true; return }
-            AppModel.scope.launch { AppModel.refreshAll(reloadConfig = true) }
+            AppModel.scope.launch {
+                AppModel.refreshAll(reloadConfig = true)
+                PushManager.sync()
+            }
         }
         override fun onStop(owner: LifecycleOwner) { AppModel.stopFeeds() }
     }

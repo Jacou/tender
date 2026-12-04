@@ -25,6 +25,8 @@ final class PushManager {
     var pendingURL: URL?
 
     private var tokenWaiters: [CheckedContinuation<String?, Never>] = []
+    /// Subscriptions the relay no longer knows (it answered a token update with 404).
+    private var lost: Set<String> = []
 
     /// The Tender relay (relay/ in this repo), hosted for every user of the app.
     static let relayURL = URL(string: "https://tender.wiebenieuwenhuis.nl")!
@@ -263,6 +265,18 @@ final class PushManager {
             changed = true
         }
         if changed { PushShared.save(subscriptions) }
+        await renew(model)
+    }
+
+    /// A subscription at another relay than the app's (early test versions had their own) or one
+    /// the relay lost is made again at the app's relay once its server is connected.
+    private func renew(_ model: AppModel) async {
+        let stale = subscriptions.filter { $0.relay != Self.relayURL.absoluteString || lost.contains($0.id) }
+        for sub in stale {
+            guard let conn = model.connections[sub.serverID], conn.client != nil, !busy.contains(sub.serverID) else { continue }
+            lost.remove(sub.id)
+            await enable(conn)
+        }
     }
 
     /// Frigate's sign-in cookie for the server, when it has auth on.
@@ -275,11 +289,14 @@ final class PushManager {
     private func updateTokens() async {
         guard let deviceToken else { return }
         for (i, sub) in subscriptions.enumerated() where sub.token != deviceToken {
-            guard let url = URL(string: sub.relay) else { continue }
+            // One at another relay is made again at the app's own, with this token (`renew`).
+            guard sub.relay == Self.relayURL.absoluteString, let url = URL(string: sub.relay) else { continue }
             do {
                 let _: Empty? = try await relayRequest(url, "v1/subscriptions/\(sub.id)", method: "PUT", secret: sub.secret,
                                                        json: ["token": deviceToken, "environment": Self.environment])
                 subscriptions[i].token = deviceToken
+            } catch PushError.relay(404, _) {
+                lost.insert(sub.id)
             } catch {
                 errors[sub.serverID] = error.localizedDescription
             }
@@ -355,15 +372,23 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         PushManager.shared.didFailToRegister(error)
     }
 
+    // The completion handler forms, called back on the main thread: with the async forms the system's
+    // completion ran off the main thread, and UIKit aborted when a tapped notification opened the app.
+
     /// Shown while the app is open too.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        DispatchQueue.main.async { completionHandler([.banner, .list, .sound]) }
     }
 
     /// Tapping one opens its review item.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard let link = response.notification.request.content.userInfo["url"] as? String, let url = URL(string: link) else { return }
-        await MainActor.run { PushManager.shared.pendingURL = url }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        let link = response.notification.request.content.userInfo["url"] as? String
+        DispatchQueue.main.async {
+            if let link, let url = URL(string: link) { PushManager.shared.pendingURL = url }
+            completionHandler()
+        }
     }
 }
 

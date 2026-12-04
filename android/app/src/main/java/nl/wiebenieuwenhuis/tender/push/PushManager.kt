@@ -57,6 +57,8 @@ object PushManager {
     val needsRestart = mutableStateMapOf<String, Boolean>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** Subscriptions the relay no longer knows (it answered a token update with 404). */
+    private val lost = mutableSetOf<String>()
 
     /** This build knows its Firebase project (google-services.json was there when it was built). */
     val available: Boolean get() = BuildConfig.FIREBASE_APP_ID.isNotEmpty()
@@ -97,11 +99,14 @@ object PushManager {
     fun onNewToken(token: String) = scope.launch { updateTokens(token) }
 
     private suspend fun updateTokens(token: String) {
-        for (sub in subscriptions.toList().filter { it.token != token }) {
+        // One at another relay is made again at the app's own, with this token ([renew]).
+        for (sub in subscriptions.toList().filter { it.token != token && it.relay == RELAY_URL }) {
             try {
                 relay("PUT", "v1/subscriptions/${sub.id}", secret = sub.secret, json = mapOf("token" to token))
                 val i = subscriptions.indexOfFirst { it.id == sub.id }
                 if (i >= 0) subscriptions[i] = subscriptions[i].copy(token = token)
+            } catch (e: PushError) {
+                if (e.code == 404) lost += sub.id else errors[sub.serverId] = e.message ?: e.toString()
             } catch (e: Exception) {
                 errors[sub.serverId] = e.message ?: e.toString()
             }
@@ -271,6 +276,20 @@ object PushManager {
             scope.launch { gone.forEach { delete(it) } }
         }
         if (changed) save()
+        scope.launch { renew() }
+    }
+
+    /**
+     * A subscription at another relay than the app's or one the relay lost is made again at the
+     * app's relay once its server is connected.
+     */
+    private suspend fun renew() {
+        for (sub in subscriptions.filter { it.relay != RELAY_URL || it.id in lost }) {
+            val conn = AppModel.connection(sub.serverId) ?: continue
+            if (conn.client == null || busy[sub.serverId] == true) continue
+            lost -= sub.id
+            enable(conn)
+        }
     }
 
     private fun urls(server: ServerConfig): List<String> = listOfNotNull(server.url, server.remoteUrl).filter { it.isNotEmpty() }
@@ -295,11 +314,12 @@ object PushManager {
             val text = withContext(Dispatchers.IO) { res.body.string() }
             if (!res.isSuccessful) {
                 val detail = runCatching { FrigateJson.parseToJsonElement(text)["error"].str() }.getOrNull()
-                throw PushError(L(R.string.push_relay_error, res.code, detail?.let { ": $it" } ?: ""))
+                throw PushError(L(R.string.push_relay_error, res.code, detail?.let { ": $it" } ?: ""), res.code)
             }
             return text
         }
     }
 }
 
-class PushError(message: String) : Exception(message)
+/** [code] is the relay's HTTP status, when it answered. */
+class PushError(message: String, val code: Int = 0) : Exception(message)
