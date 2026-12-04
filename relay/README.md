@@ -20,8 +20,10 @@ APNS_KEY_ID=<key id> ./relay/run-local.sh
 ```
 
 The key is read from `~/.appstoreconnect/private_keys/AuthKey_<key id>.p8`. The script prints a
-temporary `https://….trycloudflare.com` address: paste it into the app's push screen. The
-address changes on every start, so turn notifications off and on again in the app after that.
+temporary `https://….trycloudflare.com` address. The app has the relay's address built in
+(`PushManager.relayURL` in `ios/Frigate/App/Push.swift`): point it there for a debug build only,
+and turn notifications off in the app before stopping the script. Frigate stops sending at the
+first subscription it cannot reach, so one at a dead address blocks the rest.
 
 Node 20 or later, no dependencies. Settings are in the header of `server.mjs`.
 
@@ -57,8 +59,8 @@ It listens on 127.0.0.1 only; no extra port is opened.
    - command `/usr/bin/node --env-file=relay.env server.mjs` (the path from step 2)
    - auto start and auto restart on, one process
 6. **Check:** `curl https://push.example.com/health` answers
-   `{"ok":true,"apns":true,"subscriptions":0}`. Then enter `https://push.example.com` in the
-   app's push screen and turn notifications on for a server.
+   `{"ok":true,"apns":true,"subscriptions":0}`. The app has the address built in
+   (`PushManager.relayURL`); the live relay is `https://tender.wiebenieuwenhuis.nl`.
 7. **Backup:** `data/subscriptions.json` is all the state there is. A daily cron job in RunCloud
    that copies it elsewhere is enough.
 

@@ -27,8 +27,8 @@ final class PushManager {
 
     private var tokenWaiters: [CheckedContinuation<String?, Never>] = []
 
-    static let relayKey = "pushRelay"
-    var relay: String { UserDefaults.standard.string(forKey: Self.relayKey)?.trimmingCharacters(in: .whitespaces) ?? "" }
+    /// The Tender relay (relay/ in this repo), hosted for every user of the app.
+    static let relayURL = URL(string: "https://tender.wiebenieuwenhuis.nl")!
 
     /// Debug builds get their token from Apple's sandbox, TestFlight and the App Store from production.
     static var environment: String {
@@ -104,7 +104,7 @@ final class PushManager {
         defer { busy.remove(serverID) }
         do {
             guard let client = conn.client else { throw PushError.offline }
-            guard let relayURL = URL(string: relay), relayURL.scheme == "https" else { throw PushError.noRelay }
+            let relayURL = Self.relayURL
             // Without an email address Frigate sends no notifications at all.
             let config = try JSONSerialization.jsonObject(with: try await client.data("api/config")) as? [String: Any]
             let email = (config?["notifications"] as? [String: Any])?["email"] as? String
@@ -269,14 +269,13 @@ final class PushManager {
 }
 
 enum PushError: LocalizedError {
-    case denied, noToken(String?), offline, noRelay, frigateOff, noEmail, relay(Int, String?)
+    case denied, noToken(String?), offline, frigateOff, noEmail, relay(Int, String?)
 
     var errorDescription: String? {
         switch self {
         case .denied: return L("Notifications are turned off for Tender in the system settings.")
         case .noToken(let detail): return L("Apple did not give this device a push address.") + (detail.map { " \($0)" } ?? "")
         case .offline: return L("The server is offline.")
-        case .noRelay: return L("Enter the relay's https address first.")
         case .frigateOff: return L("Turn on notifications in Frigate's settings first.")
         case .noEmail: return L("Frigate sends notifications only with an email address in its notification settings.")
         case .relay(let code, let detail): return L("The relay returned \(code)\(detail.map { ": \($0)" } ?? "").")
@@ -322,11 +321,10 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 
 // MARK: Settings
 
-/// The hidden test screen: the relay's address and a switch per server.
+/// The hidden test screen: a switch per server.
 struct PushSettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(PushManager.relayKey) private var relay = ""
     @AppStorage("pushLab") private var pushLab = false
     @State private var confirmRestart: UUID?
     private var push: PushManager { .shared }
@@ -337,11 +335,6 @@ struct PushSettingsView: View {
                 ScreenTitle(text: L("Push notifications"), showsBack: true).padding(.top, 8)
                 Text("Test version, only visible to you. Frigate sends its notifications through the relay to Apple, encrypted for this device.")
                     .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
-
-                SectionLabel(text: L("Relay")).padding(.top, 10)
-                TextField("https://…", text: $relay)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                    .padding(12).card()
 
                 SectionLabel(text: L("Servers")).padding(.top, 10)
                 ForEach(model.orderedConnections) { conn in

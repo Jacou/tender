@@ -17367,22 +17367,6 @@
         }
       }
     },
-    "Enter the relay's https address first.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gib zuerst die https-Adresse des Relays ein."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vul eerst het https-adres van de relay in."
-          }
-        }
-      }
-    },
     "Frigate sends notifications only with an email address in its notification settings.": {
       "localizations": {
         "de": {
@@ -17493,22 +17477,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pushadres: %1$@… (%2$@)"
-          }
-        }
-      }
-    },
-    "Relay": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Relay"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Relay"
           }
         }
       }
