@@ -13,6 +13,12 @@ iPad and Android; not yet on the Mac).
 Frigate 0.18 only sends to a public https address on port 443, needs an email address in its
 notification settings, and reads new subscriptions when it starts (the app offers the restart).
 
+## Running it on Cloudflare
+
+`cloudflare/` holds the same relay as a Cloudflare Worker, which runs on Workers' free plan.
+It has the same HTTP contract, so the apps and Frigate do not notice which one they talk to.
+See [cloudflare/README.md](cloudflare/README.md).
+
 ## Running it on a Mac for testing
 
 ```bash
