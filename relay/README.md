@@ -1,7 +1,7 @@
 # Tender push relay
 
 Passes Frigate's own notifications on to Apple, so they arrive as native notifications in
-Tender. Still a test: the app shows it only after tapping the version in Settings seven times.
+Tender. In the app: Settings, Push notifications (iPhone and iPad; not yet on the Mac).
 
 - Frigate sends its notifications as Web Push, encrypted for a key that only the device has.
   The relay cannot read them; it only forwards the encrypted message to APNs.

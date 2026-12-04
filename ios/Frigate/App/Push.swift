@@ -3,8 +3,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-/// Native push notifications through the Tender relay (still hidden: Settings, tap the version
-/// seven times).
+/// Native push notifications through the Tender relay (Settings, Push notifications).
 ///
 /// For each server the app makes a key pair, registers a subscription at the relay and gives
 /// Frigate the relay's address as a Web Push subscription. Frigate encrypts its notifications
@@ -321,11 +320,9 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 
 // MARK: Settings
 
-/// The hidden test screen: a switch per server.
+/// The push screen: a switch per server.
 struct PushSettingsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage("pushLab") private var pushLab = false
     @State private var confirmRestart: UUID?
     private var push: PushManager { .shared }
 
@@ -333,7 +330,7 @@ struct PushSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 ScreenTitle(text: L("Push notifications"), showsBack: true).padding(.top, 8)
-                Text("Test version, only visible to you. Frigate sends its notifications through the relay to Apple, encrypted for this device.")
+                Text("Frigate sends its notifications through the relay to Apple, encrypted for this device.")
                     .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
 
                 SectionLabel(text: L("Servers")).padding(.top, 10)
@@ -350,13 +347,6 @@ struct PushSettingsView: View {
                 }
                 .font(.system(size: 12)).foregroundStyle(Theme.textSecondary).textSelection(.enabled)
                 .padding(.top, 6)
-
-                Button(L("Hide push notifications")) {
-                    pushLab = false
-                    dismiss()
-                }
-                .font(.system(size: 14, weight: .semibold))
-                .padding(.top, 20)
             }
             .padding(.horizontal, 16).readableWidth()
             .padding(.bottom, 24)

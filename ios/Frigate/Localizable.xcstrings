@@ -5529,6 +5529,22 @@
         }
       }
     },
+    "Frigate sends its notifications through the relay to Apple, encrypted for this device.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate schickt seine Benachrichtigungen über das Relay an Apple, verschlüsselt für dieses Gerät."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate stuurt zijn meldingen via de relay naar Apple, versleuteld voor dit apparaat."
+          }
+        }
+      }
+    },
     "Frigate sends this report once a day while sharing is on. It never includes camera names, zones, labels, or addresses.": {
       "localizations": {
         "de": {
@@ -5621,6 +5637,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "De AI-assistent van Frigate bekijkt je gebeurtenissen, camera's en opnames om te antwoorden."
+          }
+        }
+      }
+    },
+    "Frigate's notifications on this device": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigungen von Frigate auf diesem Gerät"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen van Frigate op dit apparaat"
           }
         }
       }
@@ -17399,22 +17431,6 @@
         }
       }
     },
-    "Hide push notifications": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Push-Benachrichtigungen ausblenden"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pushmeldingen verbergen"
-          }
-        }
-      }
-    },
     "https://…": {
       "localizations": {
         "de": {
@@ -17493,38 +17509,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Testmelding sturen"
-          }
-        }
-      }
-    },
-    "Test version": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testversion"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testversie"
-          }
-        }
-      }
-    },
-    "Test version, only visible to you. Frigate sends its notifications through the relay to Apple, encrypted for this device.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testversion, nur für dich sichtbar. Frigate schickt seine Benachrichtigungen über das Relay an Apple, verschlüsselt für dieses Gerät."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testversie, alleen zichtbaar voor jou. Frigate stuurt zijn meldingen via de relay naar Apple, versleuteld voor dit apparaat."
           }
         }
       }

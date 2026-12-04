@@ -3,8 +3,6 @@ import SwiftUI
 struct ServersView: View {
     @Environment(AppModel.self) private var model
     @State private var reordering = false
-    /// Push notifications are still a test, shown after tapping the version seven times.
-    @AppStorage("pushLab") private var pushLab = false
 
     struct WebTarget: Identifiable {
         let url: URL
@@ -105,28 +103,26 @@ struct ServersView: View {
                     .buttonStyle(.plain)
 
                     #if !targetEnvironment(macCatalyst)
-                    if pushLab {
-                        NavigationLink {
-                            PushSettingsView()
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "bell.badge")
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(Theme.accent)
-                                    .frame(width: 32, height: 32)
-                                    .background(Theme.control, in: RoundedRectangle(cornerRadius: 8))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Push notifications").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
-                                    Text("Test version").font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textTertiary)
+                    NavigationLink {
+                        PushSettingsView()
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "bell.badge")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Theme.accent)
+                                .frame(width: 32, height: 32)
+                                .background(Theme.control, in: RoundedRectangle(cornerRadius: 8))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Push notifications").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                                Text("Frigate's notifications on this device").font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
                             }
-                            .padding(.horizontal, 14).padding(.vertical, 12)
-                            .card()
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textTertiary)
                         }
-                        .buttonStyle(.plain)
+                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .card()
                     }
+                    .buttonStyle(.plain)
                     #endif
 
                     Text("Tender for Frigate · connects directly to your Frigate NVR servers. Not affiliated with the Frigate project.")
@@ -162,9 +158,6 @@ struct ServersView: View {
         .foregroundStyle(Theme.textSecondary)
         .frame(maxWidth: .infinity)
         .textSelection(.enabled)
-        #if !targetEnvironment(macCatalyst)
-        .onTapGesture(count: 7) { withAnimation { pushLab = true } }
-        #endif
     }
 
     private var allSummary: String {
