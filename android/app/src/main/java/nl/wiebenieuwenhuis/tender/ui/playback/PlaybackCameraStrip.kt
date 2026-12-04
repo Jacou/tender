@@ -1,5 +1,6 @@
 package nl.wiebenieuwenhuis.tender.ui.playback
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import nl.wiebenieuwenhuis.tender.api.MotionActivity
 import nl.wiebenieuwenhuis.tender.app.ServerConnection
 import nl.wiebenieuwenhuis.tender.ui.theme.Palette
@@ -105,7 +107,15 @@ private fun CameraStrip(
         loaded = true
         previews.values.forEach { it.show(wallTime()) }
     }
-    LaunchedEffect(second) { previews.values.forEach { it.show(wallTime()) } }
+    // While the timeline flies by, a few times a second: each is a seek in every camera's preview.
+    // A newer second restarts this with less of the wait left, so the latest moment always shows.
+    val lastShow = remember { longArrayOf(0L) }
+    LaunchedEffect(second) {
+        val wait = 250 - (SystemClock.uptimeMillis() - lastShow[0])
+        if (wait > 0) delay(wait)
+        lastShow[0] = SystemClock.uptimeMillis()
+        previews.values.forEach { it.show(wallTime()) }
+    }
 
     val shape = RoundedCornerShape(7.dp)
     LazyRow(modifier, contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

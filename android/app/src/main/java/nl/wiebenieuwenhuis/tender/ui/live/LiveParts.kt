@@ -82,6 +82,7 @@ import nl.wiebenieuwenhuis.tender.ui.components.VideoSurface
 import nl.wiebenieuwenhuis.tender.ui.components.load
 import nl.wiebenieuwenhuis.tender.ui.components.rememberVideoPlayer
 import nl.wiebenieuwenhuis.tender.ui.theme.Palette
+import nl.wiebenieuwenhuis.tender.ui.components.closeOnEscape
 
 // MARK: - Camera switches
 
@@ -226,7 +227,7 @@ fun ServerProblemsBanner(conn: ServerConnection) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (showing) ModalBottomSheet(onDismissRequest = { showing = false }) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.closeOnEscape { showing = false }.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(conn.server.name, style = MaterialTheme.typography.titleLarge)
             for (p in conn.problems) Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (p.isError) Icons.Filled.Error else Icons.Filled.Warning, null, tint = if (p.isError) MaterialTheme.colorScheme.error else status.warning)

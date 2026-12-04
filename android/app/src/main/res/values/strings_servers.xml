@@ -74,4 +74,13 @@
     <string name="local_network_needed">Tender needs local network access to reach %1$s. Allow Nearby devices for Tender in Settings.</string>
     <string name="scan">Scan</string>
     <string name="scan_needs_local_network">Looking for servers needs access to your local network.</string>
+    <string name="trust_certificate_title">Trust this certificate?</string>
+    <string name="trust">Trust</string>
+    <string name="address_works">Works</string>
+    <string name="address_no_reply">Didn\'t answer in time.</string>
+    <string name="address_no_frigate">No Frigate server answered here.</string>
+    <string name="error_https_port">This port uses https. Use https:// in the address.</string>
+    <string name="error_untrusted_certificate">The server\'s certificate is not trusted. Edit the server and choose Test and save to check it.</string>
+    <string name="save_anyway">Save anyway</string>
+    <string name="trust_certificate_message">%1$s uses a certificate that this device does not trust. Frigate makes one itself for port 8971. Trust it only if this is your server.\n\nSHA-256: %2$s</string>
 </resources>

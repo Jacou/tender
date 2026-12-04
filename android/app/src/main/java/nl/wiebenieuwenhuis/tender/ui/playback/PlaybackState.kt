@@ -236,6 +236,15 @@ class PlaybackState(
         return best ?: t
     }
 
+    /**
+     * Keyboard: moves the playhead `delta` seconds, into the next or previous hour too. Moved onto
+     * a moment without recordings it shows that, as the timeline does.
+     */
+    fun step(delta: Double) {
+        if (map.isEmpty || scrubTime != null) return
+        jump((wallTime + delta).coerceIn(dayStart, dayEnd - 1), player.wantsToPlay)
+    }
+
     /** Play/pause. On a gap, play continues from the next recording. */
     fun togglePlay() {
         val gap = gapTime

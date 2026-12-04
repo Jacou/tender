@@ -636,6 +636,12 @@ final class AppModel {
     var renamedCases: [String: String] = [:]
     /// The phone's More tab (exports, chat, settings).
     var morePath = NavigationPath()
+    /// Screens pushed on all stacks together: more than when a screen appeared means one was
+    /// opened on top of it.
+    var navigationDepth: Int {
+        livePath.count + reviewPath.count + explorePath.count + exportsPath.count + classificationPath.count
+            + facesPath.count + morePath.count
+    }
     /// Set by deep links to switch the Review segment (alert, detection, motion).
     var reviewKindRequest: String?
     /// Play the low-resolution live stream in the camera overview instead of snapshots.

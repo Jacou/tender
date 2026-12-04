@@ -23,6 +23,7 @@ struct PlaybackCameraStrip: View {
     /// Motion buckets per camera, oldest first.
     @State private var activity: [String: [MotionActivity]] = [:]
     @State private var loaded = false
+    @State private var throttle = StripThrottle()
     private let bucket: Double = 30
 
     private var others: [CameraConfig] { conn.cameras.filter { $0.name != current } }
@@ -34,8 +35,9 @@ struct PlaybackCameraStrip: View {
             }
             .padding(.horizontal, margin)
         }
-        // Each moment once per second: previews have about one frame a second.
-        .onChange(of: Int(wallTime), initial: true) { _, _ in show() }
+        // Each moment once per second: previews have about one frame a second. While the
+        // timeline flies by, a few times a second: each is a seek in every camera's preview.
+        .onChange(of: Int(wallTime), initial: true) { _, _ in throttle.send(wallTime) { show($0) } }
         .task(id: "\(conn.server.id)|\(conn.cameras.map(\.name))|\(dayStart)") { await load() }
     }
 
@@ -68,8 +70,8 @@ struct PlaybackCameraStrip: View {
         .accessibilityHint("Plays this camera at the same moment")
     }
 
-    private func show() {
-        for (_, p) in previews { p.show(wallTime) }
+    private func show(_ t: Double) {
+        for (_, p) in previews { p.show(t) }
     }
 
     /// Motion in the bucket around `t` for one camera.
@@ -105,6 +107,32 @@ struct PlaybackCameraStrip: View {
             }
         }
         loaded = true
-        show()
+        show(wallTime)
+    }
+}
+
+/// Shows the strip's moment at most four times a second, the latest moment last.
+@MainActor
+final class StripThrottle {
+    private var last = Date.distantPast
+    private var time = 0.0
+    private var task: Task<Void, Never>?
+
+    func send(_ t: Double, show: @escaping (Double) -> Void) {
+        time = t
+        let wait = 0.25 - Date().timeIntervalSince(last)
+        if wait <= 0, task == nil {
+            last = Date()
+            show(t)
+            return
+        }
+        guard task == nil else { return }
+        task = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(max(wait, 0)))
+            guard let self, !Task.isCancelled else { return }
+            self.task = nil
+            self.last = Date()
+            show(self.time)
+        }
     }
 }

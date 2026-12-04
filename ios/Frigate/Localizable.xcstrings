@@ -340,6 +340,22 @@
         }
       }
     },
+    "%@ uses a certificate that this device does not trust. Frigate makes one itself for port 8971. Trust it only if this is your server.\n\nSHA-256: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ verwendet ein Zertifikat, dem dieses Gerät nicht vertraut. Frigate erstellt selbst eins für Port 8971. Vertraue ihm nur, wenn das dein Server ist.\n\nSHA-256: %2$@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ gebruikt een certificaat dat dit apparaat niet vertrouwt. Frigate maakt er zelf een voor poort 8971. Vertrouw het alleen als dit je eigen server is.\n\nSHA-256: %2$@"
+          }
+        }
+      }
+    },
     "%@ · %@": {
       "shouldTranslate": false
     },
@@ -2393,22 +2409,6 @@
         }
       }
     },
-    "Apple did not give this device a push address.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple hat diesem Gerät keine Push-Adresse gegeben."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple gaf dit apparaat geen pushadres."
-          }
-        }
-      }
-    },
     "Applies at once, no restart needed.": {
       "localizations": {
         "de": {
@@ -3721,6 +3721,22 @@
         }
       }
     },
+    "Didn't answer in time.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hat nicht rechtzeitig geantwortet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gaf niet op tijd antwoord."
+          }
+        }
+      }
+    },
     "DURATION": {
       "localizations": {
         "de": {
@@ -4597,22 +4613,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vul het adres van je Frigate NVR in. Gebruik de beveiligde poort (8971) als je van buiten het netwerk verbindt."
-          }
-        }
-      }
-    },
-    "Enter the relay's https address first.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gib zuerst die https-Adresse des Relays ein."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vul eerst het https-adres van de relay in."
           }
         }
       }
@@ -5529,38 +5529,6 @@
         }
       }
     },
-    "Frigate sends notifications only with an email address in its notification settings.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frigate sendet Benachrichtigungen nur mit einer E-Mail-Adresse in den Benachrichtigungseinstellungen."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frigate stuurt alleen meldingen als er een e-mailadres in de meldingsinstellingen staat."
-          }
-        }
-      }
-    },
-    "Frigate sends notifications to this device after a restart.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frigate sendet nach einem Neustart Benachrichtigungen an dieses Gerät."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frigate stuurt na een herstart meldingen naar dit apparaat."
-          }
-        }
-      }
-    },
     "Frigate sends this report once a day while sharing is on. It never includes camera names, zones, labels, or addresses.": {
       "localizations": {
         "de": {
@@ -6009,22 +5977,6 @@
         }
       }
     },
-    "Hide push notifications": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Push-Benachrichtigungen ausblenden"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pushmeldingen verbergen"
-          }
-        }
-      }
-    },
     "Higher means a change in the picture has to be larger to count as motion.": {
       "localizations": {
         "de": {
@@ -6101,22 +6053,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hoeveel recente beelden Frigate bewaart om in te delen."
-          }
-        }
-      }
-    },
-    "https://…": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "https://…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "https://…"
           }
         }
       }
@@ -7288,24 +7224,6 @@
         }
       }
     },
-    "New notification from Frigate": {
-      "comment": "Shown by the system when a push notification cannot be decrypted (the relay's loc-key).",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neue Benachrichtigung von Frigate"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nieuwe melding van Frigate"
-          }
-        }
-      }
-    },
     "New object mask": {
       "localizations": {
         "de": {
@@ -7622,6 +7540,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Geen exports in deze zaak"
+          }
+        }
+      }
+    },
+    "No Frigate server answered here.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier hat kein Frigate-Server geantwortet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier antwoordde geen Frigate-server."
           }
         }
       }
@@ -8134,22 +8068,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meldingen"
-          }
-        }
-      }
-    },
-    "Notifications are turned off for Tender in the system settings.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mitteilungen sind für Tender in den Systemeinstellungen ausgeschaltet."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meldingen staan uit voor Tender in de systeeminstellingen."
           }
         }
       }
@@ -9603,22 +9521,6 @@
         }
       }
     },
-    "Push address: %@… (%@)": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Push-Adresse: %1$@… (%2$@)"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pushadres: %1$@… (%2$@)"
-          }
-        }
-      }
-    },
     "Push notifications": {
       "localizations": {
         "de": {
@@ -9970,22 +9872,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Geweigerd"
-          }
-        }
-      }
-    },
-    "Relay": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Relay"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Relay"
           }
         }
       }
@@ -10514,22 +10400,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "SCORE"
-          }
-        }
-      }
-    },
-    "Send test notification": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testbenachrichtigung senden"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testmelding sturen"
           }
         }
       }
@@ -12286,38 +12156,6 @@
         }
       }
     },
-    "Test version": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testversion"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testversie"
-          }
-        }
-      }
-    },
-    "Test version, only visible to you. Frigate sends its notifications through the relay to Apple, encrypted for this device.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testversion, nur für dich sichtbar. Frigate schickt seine Benachrichtigungen über das Relay an Apple, verschlüsselt für dieses Gerät."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testversie, alleen zichtbaar voor jou. Frigate stuurt zijn meldingen via de relay naar Apple, versleuteld voor dit apparaat."
-          }
-        }
-      }
-    },
     "Testing…": {
       "localizations": {
         "de": {
@@ -12686,22 +12524,6 @@
         }
       }
     },
-    "The relay returned %lld%@.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Relay antwortete mit %1$lld%2$@."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De relay antwoordde met %1$lld%2$@."
-          }
-        }
-      }
-    },
     "The server address is not a valid URL.": {
       "localizations": {
         "de": {
@@ -12750,18 +12572,18 @@
         }
       }
     },
-    "The server is offline.": {
+    "The server's certificate is not trusted. Edit the server and choose Test and save to check it.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Server ist offline."
+            "value": "Dem Zertifikat des Servers wird nicht vertraut. Bearbeite den Server und wähle „Testen und speichern“, um es zu prüfen."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De server is offline."
+            "value": "Het certificaat van de server wordt niet vertrouwd. Bewerk de server en kies Test en bewaar om het te controleren."
           }
         }
       }
@@ -13114,6 +12936,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deze groep heeft geen camera's op %@."
+          }
+        }
+      }
+    },
+    "This port uses https. Use https:// in the address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Port verwendet https. Verwende https:// in der Adresse."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze poort gebruikt https. Gebruik https:// in het adres."
           }
         }
       }
@@ -13598,6 +13436,38 @@
         }
       }
     },
+    "Trust": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vertrauen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vertrouwen"
+          }
+        }
+      }
+    },
+    "Trust this certificate?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesem Zertifikat vertrauen?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit certificaat vertrouwen?"
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "de": {
@@ -13610,22 +13480,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Probeer opnieuw"
-          }
-        }
-      }
-    },
-    "Turn on notifications in Frigate's settings first.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schalte zuerst Benachrichtigungen in den Einstellungen von Frigate ein."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zet eerst meldingen aan in de instellingen van Frigate."
           }
         }
       }
@@ -14045,6 +13899,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Met beweging"
+          }
+        }
+      }
+    },
+    "Works": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funktioniert"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werkt"
           }
         }
       }
@@ -17413,6 +17283,328 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alleen voor beheerders"
+          }
+        }
+      }
+    },
+    "Back 1 second": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Sekunde zurück"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 seconde terug"
+          }
+        }
+      }
+    },
+    "Forward 1 second": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Sekunde vor"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 seconde vooruit"
+          }
+        }
+      }
+    },
+    "Previous camera": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorherige Kamera"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorige camera"
+          }
+        }
+      }
+    },
+    "Next camera": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächste Kamera"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volgende camera"
+          }
+        }
+      }
+    },
+    "Apple did not give this device a push address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple hat diesem Gerät keine Push-Adresse gegeben."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple gaf dit apparaat geen pushadres."
+          }
+        }
+      }
+    },
+    "Enter the relay's https address first.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib zuerst die https-Adresse des Relays ein."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vul eerst het https-adres van de relay in."
+          }
+        }
+      }
+    },
+    "Frigate sends notifications only with an email address in its notification settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate sendet Benachrichtigungen nur mit einer E-Mail-Adresse in den Benachrichtigungseinstellungen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate stuurt alleen meldingen als er een e-mailadres in de meldingsinstellingen staat."
+          }
+        }
+      }
+    },
+    "Frigate sends notifications to this device after a restart.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate sendet nach einem Neustart Benachrichtigungen an dieses Gerät."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate stuurt na een herstart meldingen naar dit apparaat."
+          }
+        }
+      }
+    },
+    "Hide push notifications": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push-Benachrichtigungen ausblenden"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pushmeldingen verbergen"
+          }
+        }
+      }
+    },
+    "https://…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://…"
+          }
+        }
+      }
+    },
+    "New notification from Frigate": {
+      "comment": "Shown by the system when a push notification cannot be decrypted (the relay's loc-key).",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Benachrichtigung von Frigate"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwe melding van Frigate"
+          }
+        }
+      }
+    },
+    "Notifications are turned off for Tender in the system settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen sind für Tender in den Systemeinstellungen ausgeschaltet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen staan uit voor Tender in de systeeminstellingen."
+          }
+        }
+      }
+    },
+    "Push address: %@… (%@)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push-Adresse: %1$@… (%2$@)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pushadres: %1$@… (%2$@)"
+          }
+        }
+      }
+    },
+    "Relay": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay"
+          }
+        }
+      }
+    },
+    "Send test notification": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testbenachrichtigung senden"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testmelding sturen"
+          }
+        }
+      }
+    },
+    "Test version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testversion"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testversie"
+          }
+        }
+      }
+    },
+    "Test version, only visible to you. Frigate sends its notifications through the relay to Apple, encrypted for this device.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testversion, nur für dich sichtbar. Frigate schickt seine Benachrichtigungen über das Relay an Apple, verschlüsselt für dieses Gerät."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testversie, alleen zichtbaar voor jou. Frigate stuurt zijn meldingen via de relay naar Apple, versleuteld voor dit apparaat."
+          }
+        }
+      }
+    },
+    "The relay returned %lld%@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Relay antwortete mit %1$lld%2$@."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De relay antwoordde met %1$lld%2$@."
+          }
+        }
+      }
+    },
+    "The server is offline.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server ist offline."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De server is offline."
+          }
+        }
+      }
+    },
+    "Turn on notifications in Frigate's settings first.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schalte zuerst Benachrichtigungen in den Einstellungen von Frigate ein."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet eerst meldingen aan in de instellingen van Frigate."
           }
         }
       }

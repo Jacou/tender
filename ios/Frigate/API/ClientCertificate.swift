@@ -206,9 +206,12 @@ enum ClientCertificate {
     struct Choice: @unchecked Sendable {
         let identity: SecIdentity?
         let hosts: Set<String>
+        /// Fingerprints of the server certificates trusted on the connect screen (`ServerTrust`).
+        let trusted: Set<String>
 
-        init(_ identity: SecIdentity?, for urls: [URL]) {
+        init(_ identity: SecIdentity?, trusted: Set<String> = [], for urls: [URL]) {
             self.identity = identity
+            self.trusted = trusted
             hosts = Set(urls.compactMap { $0.host?.lowercased() })
         }
     }
@@ -221,10 +224,11 @@ enum ClientCertificate {
             guard let identity = stored(for: server.id) else { continue }
             for host in hosts(of: server.url, server.remoteURL) { map[host] = identity }
         }
-        let changed = byHost.withLock { old in
+        var changed = byHost.withLock { old in
             defer { old = map }
             return old.count != map.count || map.contains { host, identity in old[host] !== identity }
         }
+        if ServerTrust.update(servers: servers) { changed = true }
         // A server's connections are new with its FrigateClient; the recordings proxy keeps its own.
         if changed { HLSProxy.shared.renewSessions() }
     }
@@ -239,13 +243,14 @@ enum ClientCertificate {
         return byHost.withLock { $0[host] }
     }
 
-    /// True when requests to `url` carry a certificate.
+    /// True when requests to `url` carry a certificate, or meet a server certificate trusted in
+    /// the app (`ServerTrust`).
     static func applies(to url: URL) -> Bool {
-        url.host.map { identity(forHost: $0) != nil } ?? false
+        (url.host.map { identity(forHost: $0) != nil } ?? false) || ServerTrust.applies(to: url)
     }
 
-    /// The address to give AVFoundation, which cannot present a certificate itself: through
-    /// `HLSProxy` when the server wants one, else `url` as it is.
+    /// The address to give AVFoundation, which cannot present a certificate nor accept one
+    /// trusted in the app: through `HLSProxy` when the server needs that, else `url` as it is.
     static func playable(_ url: URL) -> URL {
         applies(to: url) ? HLSProxy.shared.url(for: url) : url
     }
@@ -268,9 +273,14 @@ enum ClientCertificate {
 
     /// The answer to an authentication challenge: the certificate when the host asks for one
     /// that we have, the system's handling for everything else.
+    /// A server certificate the system does not trust is accepted when the user trusted it (`ServerTrust`).
     static func answer(_ challenge: URLAuthenticationChallenge, choice: Choice? = nil) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate else { return (.performDefaultHandling, nil) }
         let host = challenge.protectionSpace.host
+        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust {
+            let testing = choice.flatMap { $0.hosts.contains(host.lowercased()) ? $0.trusted : nil }
+            return ServerTrust.answer(challenge, trusted: testing)
+        }
+        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate else { return (.performDefaultHandling, nil) }
         asking.withLock { _ = $0.insert(host.lowercased()) }
         guard let identity = identity(forHost: host, choice: choice) else { return (.performDefaultHandling, nil) }
         return (.useCredential, URLCredential(identity: identity, certificates: nil, persistence: .forSession))

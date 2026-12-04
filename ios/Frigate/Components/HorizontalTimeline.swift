@@ -25,6 +25,7 @@ struct HorizontalTimeline: View {
     @State private var pinchBase: Double?
     @State private var dragStartTime: Double?
     @State private var fling = TimelineFling()
+    @State private var throttle = ScrubThrottle()
     /// Where a trackpad scroll has got to.
     @State private var scrollTime: Double?
 
@@ -45,9 +46,10 @@ struct HorizontalTimeline: View {
                     onChanged: { p in
                         let t = clamp((dragStartTime ?? wallTime) - Double(p.x) * scale)
                         scrollTime = t
-                        onScrub(t)
+                        throttle.send(t, to: onScrub)
                     },
                     onEnded: { v in
+                        throttle.cancel()
                         let released = scrollTime ?? wallTime
                         dragStartTime = nil
                         scrollTime = nil
@@ -67,9 +69,10 @@ struct HorizontalTimeline: View {
                     let base = dragStartTime ?? wallTime
                     if dragStartTime == nil { dragStartTime = base }
                     // Dragging right moves back in time.
-                    onScrub(clamp(base - Double(v.translation.width) * scale))
+                    throttle.send(clamp(base - Double(v.translation.width) * scale), to: onScrub)
                 }
                 .onEnded { v in
+                    throttle.cancel()
                     let base = dragStartTime ?? wallTime
                     dragStartTime = nil
                     // A click that moved a few points (usual on a trackpad) is still a click:
@@ -180,6 +183,7 @@ struct HorizontalTimeline: View {
         let maxMotion = max(motion.map { $0.motion ?? 0 }.max() ?? 1, 1)
         let baseline = size.height
         let barBase = baseline - 4
+        let spans = ReviewSpans(reviews, openEnd: dayEnd)
         // Align buckets to multiples of `step` so bars do not shimmer while playing.
         let leftTime = wallTime - Double(center) * scale
         let firstBucket = (leftTime / step).rounded(.down) * step
@@ -194,7 +198,7 @@ struct HorizontalTimeline: View {
             if map.hasRecording(from: t, to: t + step) {
                 ctx.fill(Path(CGRect(x: x, y: baseline - 2, width: barWidth, height: 2)), with: .color(Theme.accent.opacity(0.7)))
             }
-            if let r = reviews.first(where: { t + step > $0.startTime && t < ($0.endTime ?? dayEnd) }) {
+            if let r = spans.event(from: t, to: t + step) {
                 // As in Frigate: the event as a tinted band, the motion in it still as a waveform
                 // (in the event's color). Full bars hid how much was going on.
                 let color = Theme.labelColor(r.labels.first ?? "")
@@ -227,6 +231,45 @@ struct HorizontalTimeline: View {
             }
             lt += interval
         }
+    }
+}
+
+/// Passes scrub positions on at most once per display frame, the latest one last. A trackpad
+/// sends scroll steps faster than the screen draws, and each one moved the whole playback screen
+/// and its previews.
+@MainActor
+final class ScrubThrottle {
+    private var last = Date.distantPast
+    private var pending: Double?
+    private var flush: Task<Void, Never>?
+    private let interval = 1.0 / 60
+
+    func send(_ t: Double, to deliver: @escaping (Double) -> Void) {
+        let wait = interval - Date().timeIntervalSince(last)
+        if wait <= 0, flush == nil {
+            last = Date()
+            deliver(t)
+            return
+        }
+        pending = t
+        guard flush == nil else { return }
+        flush = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(max(wait, 0)))
+            guard let self, !Task.isCancelled else { return }
+            self.flush = nil
+            if let t = self.pending {
+                self.pending = nil
+                self.last = Date()
+                deliver(t)
+            }
+        }
+    }
+
+    /// The scrub ended: what is still waiting would arrive after it.
+    func cancel() {
+        flush?.cancel()
+        flush = nil
+        pending = nil
     }
 }
 

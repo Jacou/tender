@@ -149,6 +149,8 @@ import nl.wiebenieuwenhuis.tender.ui.components.rememberVideoPlayer
 import nl.wiebenieuwenhuis.tender.ui.theme.Palette
 import nl.wiebenieuwenhuis.tender.ui.explore.ObjectDescriptionSection
 import nl.wiebenieuwenhuis.tender.ui.playback.VideoOverlayControls
+import nl.wiebenieuwenhuis.tender.ui.playback.playbackKeys
+import nl.wiebenieuwenhuis.tender.ui.playback.rememberKeyFocus
 import java.util.Calendar
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.floor
@@ -795,7 +797,11 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
 
     // MARK: Layout
 
-    ReviewActionsHost(actions, Modifier.fillMaxSize()) {
+    // Keyboard, as in Frigate's player: arrows seek, Space plays and pauses.
+    val keyFocus = rememberKeyFocus()
+    ReviewActionsHost(actions, Modifier.fillMaxSize().playbackKeys(keyFocus,
+        onSeek = { if (ps.duration > 0 && !noRecording) { seek(ps.position + it); keepOverlay() } },
+        onTogglePlay = { if (ps.duration > 0 && !noRecording) { togglePlay(); keepOverlay() } })) {
         if (immersive) {
             // Full-screen video. A tap shows or hides the controls; they hide by themselves after 4 seconds of playback.
             Box(Modifier.fillMaxSize().background(Color.Black)) {

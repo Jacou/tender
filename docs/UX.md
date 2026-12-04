@@ -90,10 +90,16 @@ screen breaks one, it is a bug.
 - Mac: controls are large enough to click. Video controls appear when the pointer moves over
   the video (on touch: when you tap it). Full screen fills the screen, not only the
   window. Timelines scroll with two fingers on the trackpad.
-- Keyboard (Mac, iPad and Android with a keyboard): Esc leaves full screen, or else goes back.
+- Keyboard (Mac, iPad and Android with a keyboard): Esc goes back on every screen, as Back
+  does: it closes a sheet, menu or dialog, leaves full screen or a panel, or else goes to the
+  screen before. On a first screen it does nothing (on Android it does not leave the app).
   On a camera's live view the left and right arrows open the previous and next camera in Live's
   order (the group shown there), in place of the current one, so Back still returns to Live.
-  Keys only act on the screen in front, not on one under a pushed screen or a sheet.
+  In playback (recordings, an event, an export) the keys follow Frigate's player: left and right
+  go back and forward 10 seconds, down and up 1 second, Space plays and pauses. There the arrows
+  never switch cameras. On iOS these keys are listed in the View menu (Mac menu bar, the iPad's
+  Command-hold list). Keys only act on the screen in front, not on one under a pushed screen or
+  a sheet, and never while text is being typed in a field.
 - What should stay put stays put: when a list under a video scrolls, the video does not move.
 - A menu or panel the user opened does not hide by itself.
 - Nothing flickers: no menus that redraw while a video plays, no header that flashes when you

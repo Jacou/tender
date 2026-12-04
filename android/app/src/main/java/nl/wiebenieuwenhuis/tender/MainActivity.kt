@@ -3,6 +3,7 @@ package nl.wiebenieuwenhuis.tender
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -67,6 +68,21 @@ class MainActivity : ComponentActivity() {
             return false
         }
         return result.await()
+    }
+
+    /**
+     * Esc goes back on every screen, as Back does: it leaves full screen, closes a panel, or goes
+     * to the screen before. Not every keyboard layout turns Esc into Back by itself. On a first
+     * screen, with nothing to go back to, it does nothing rather than leave the app. A keyboard
+     * app that is composing a word sees the key first and keeps it.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers()) {
+            val back = onBackPressedDispatcher
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && back.hasEnabledCallbacks()) back.onBackPressed()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {

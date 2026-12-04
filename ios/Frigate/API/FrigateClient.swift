@@ -6,6 +6,10 @@ enum FrigateError: LocalizedError {
     case unauthorized
     case notFrigate
     case proxyRefused
+    /// http:// to a port that serves https (Frigate's 8971 by default).
+    case httpsPort
+    /// The server's certificate is not one the system or the user trusts.
+    case untrustedCertificate
 
     var errorDescription: String? {
         switch self {
@@ -14,6 +18,8 @@ enum FrigateError: LocalizedError {
         case .unauthorized: return L("Login failed. Check the username and password.")
         case .notFrigate: return L("This address did not respond like a Frigate server.")
         case .proxyRefused: return L("The proxy in front of Frigate refused the connection. If it asks for a client certificate, add one.")
+        case .httpsPort: return L("This port uses https. Use https:// in the address.")
+        case .untrustedCertificate: return L("The server's certificate is not trusted. Edit the server and choose Test and save to check it.")
         }
     }
 }
@@ -116,9 +122,14 @@ final class FrigateClient: @unchecked Sendable {
     func performPublic(_ req: URLRequest) async throws -> Data { try await perform(req) }
 
     private func perform(_ req: URLRequest) async throws -> Data {
-        let (data, response) = try await session.data(for: req)
+        let data: Data, response: URLResponse
+        do { (data, response) = try await session.data(for: req) } catch {
+            if ServerTrust.isUntrusted(error, url: req.url) { throw FrigateError.untrustedCertificate }
+            throw error
+        }
         guard let http = response as? HTTPURLResponse else { return data }
         if ClientCertificate.isRefusal(http, body: data) { throw FrigateError.proxyRefused }
+        if Self.isHTTPSPort(http, body: data) { throw FrigateError.httpsPort }
         if http.statusCode == 401 || http.statusCode == 403 { throw FrigateError.unauthorized }
         guard (200..<300).contains(http.statusCode) else {
             let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
@@ -126,6 +137,11 @@ final class FrigateClient: @unchecked Sendable {
             throw FrigateError.http(http.statusCode, detail)
         }
         return data
+    }
+
+    /// nginx's answer to http:// on a port that serves https, as Frigate's port 8971 does by default.
+    static func isHTTPSPort(_ http: HTTPURLResponse, body: Data) -> Bool {
+        http.statusCode == 400 && String(decoding: body.prefix(2048), as: UTF8.self).contains("plain HTTP request was sent to HTTPS port")
     }
 
     // MARK: Auth and info
@@ -140,7 +156,9 @@ final class FrigateClient: @unchecked Sendable {
     func login(user: String, password: String) async throws {
         do {
             try await post("api/login", json: ["user": user, "password": password])
-        } catch FrigateError.http(let code, _) where code == 400 || code == 401 {
+        } catch FrigateError.http(400, "Login failed") {
+            // Frigate before 0.15 refused a login with 400. Any other 400 (from a proxy in front of
+            // it, say) is not about the password and keeps its own message.
             throw FrigateError.unauthorized
         }
     }

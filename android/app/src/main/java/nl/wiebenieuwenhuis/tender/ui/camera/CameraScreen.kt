@@ -418,8 +418,7 @@ fun CameraScreen(route: CameraRoute) {
     LaunchedEffect(Unit) { if (filling) AppChrome.immersive = true }
 
     /**
-     * Keyboard: Esc leaves full screen, or else goes back to where the camera was opened from;
-     * the left and right arrows open the previous and next camera in Live's order (around the end
+     * Keyboard (Esc is Back, see MainActivity): the left and right arrows open the previous and next camera in Live's order (around the end
      * to the other end), in place of this one, so Back still returns to where it was opened from.
      */
     fun switchCamera(step: Int) {
@@ -521,7 +520,6 @@ fun CameraScreen(route: CameraRoute) {
         .onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when (e.key) {
-                Key.Escape -> { if (filling || turnedForFullscreen) setFullscreen(false) else nav.popBackStack(); true }
                 Key.DirectionRight -> { switchCamera(1); true }
                 Key.DirectionLeft -> { switchCamera(-1); true }
                 else -> false

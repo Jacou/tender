@@ -748,29 +748,14 @@ struct CameraView: View {
     }
 
     /// Keyboard (Mac, iPad): Esc leaves full screen, or else goes back to where the camera was
-    /// opened from; the left and right arrows (see `CameraKeys`) open the previous and next camera.
+    /// opened from; the left and right arrows open the previous and next camera (`ScreenKeys`).
     private var keyCommands: some View {
-        ZStack {
-            Button("") { if filling { setFilling(false) } else { dismiss() } }
-                .keyboardShortcut(.cancelAction)
-        }
-        .disabled(!inFront)
-        .opacity(0)
-        .accessibilityHidden(true)
-        // The arrows are menu commands (AppDelegate), which win from the system's own use of
-        // them on the Mac; they reach this screen only while it is in front.
-        .onChange(of: inFront, initial: true) { _, front in
-            if front {
-                CameraKeys.owner = route
-                CameraKeys.step = { [self] step in switchCamera(by: step) }
-            } else if CameraKeys.owner == route {
-                CameraKeys.step = nil
-                CameraKeys.owner = nil
+        Color.clear
+            .accessibilityHidden(true)
+            .screenKeys(active: inFront) {
+                ScreenKeys.Actions(back: { if filling { setFilling(false) } else { dismiss() } },
+                                   stepCamera: { switchCamera(by: $0) })
             }
-        }
-        .onDisappear {
-            if CameraKeys.owner == route { CameraKeys.step = nil; CameraKeys.owner = nil }
-        }
     }
 
     /// Nothing covers this screen: not Debug, an event opened from today's list or a sheet,
