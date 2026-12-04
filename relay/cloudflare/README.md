@@ -71,6 +71,9 @@ The domain has to be on Cloudflare. Pass it at every deploy, so it stays out of 
   Workers & Pages, tender-relay, Settings, Domains & Routes) sends traffic back to that
   server. Handy for a move.
 
+A deploy with `--route` or `--domain` turns the `workers.dev` address off, unless
+`wrangler.toml` says `workers_dev = true`.
+
 ## Moving from the Node relay
 
 Frigate stores each subscription's endpoint (`https://<relay>/v1/push/<id>`). When the Worker
