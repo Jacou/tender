@@ -118,6 +118,7 @@ of them.
 | Exports | Frigate's exports and cases: play, share, save, rename, move between cases, delete |
 | Face Library | Recent recognitions and known faces: train, reclassify, upload, rename, delete |
 | Classification | Frigate's custom classification models: examples, training and the new-model wizard |
+| Notifications | Frigate's own notifications as native push notifications (iPhone, iPad and Android), switched on per server: the camera, what it saw, who and the zones, in your language, with a thumbnail; a newer notification for the same review replaces the earlier one, and tapping one opens it. Frigate's notifications can also be paused and resumed per camera |
 | Chat | Ask Frigate's GenAI chat about your cameras and events, with streamed answers (when a server has a GenAI provider with the chat role, Frigate 0.18+) |
 | Settings | Servers (add, edit, remove, reorder; login, a remote address and a client certificate), Live settings, and per server Frigate's own settings: cameras, record, detect, objects, motion, review, audio, enrichments, profiles, users, zones and masks (with an editor), streams, camera address, add-camera wizard, system status and logs, config editor, Frigate's web interface, restart |
 | Everywhere | Pinch to zoom on live and recorded video, lighter streams on mobile data, landscape with an overlay that hides on tap, English, Dutch and German (follows the device language) |
@@ -168,31 +169,31 @@ frigate://playback/<camera>?t=<unix seconds>
 frigate://event/<review id>
 ```
 
-## Not yet implemented
-
-- Push notifications, see below.
-- Birdseye: without a go2rtc restream, Frigate sends it as jsmpeg, which the apps cannot play.
-
-### Why there are no push notifications
+## Push notifications
 
 Frigate sends its notifications with Web Push, the push system of browsers. A native app
-cannot receive Web Push. iOS only delivers notifications through Apple's service (APNs), and
-Android only through Google's (FCM). Both only accept notifications sent with the app
-developer's key. Frigate can't hold that key, so every app with push runs a relay server in
-between (the Home Assistant app does too). Tender deliberately has no server of its own: it
-connects only to your Frigate servers and collects nothing. Polling in the background is not
-reliable either, because both systems run apps in the background only now and then. The apps
-can pause and resume Frigate's own notifications per camera, as Frigate's web UI does.
+cannot receive Web Push: iOS only delivers notifications through Apple's service (APNs), and
+Android only through Google's (FCM), and both only accept notifications sent with the app
+developer's key. So Tender has a small relay in between ([`relay/`](relay)):
 
-What works today:
+- The app registers with the relay and gives Frigate the relay's address as its push address,
+  with a key that only the device has.
+- Frigate encrypts every notification for that key. The relay passes it on to Apple or Google
+  without being able to read it; the device decrypts it and shows it.
+- Only the Frigate server the app registered with can push to it. Turning notifications off for
+  a server removes the registration from the relay.
 
-- **Frigate's web app on your home screen.** Open Frigate in Safari or Chrome and add it to the
-  home screen. Then register the device under Settings → Notifications. Frigate has to be
-  reachable over HTTPS. Notifications open Frigate's web app.
-- **Home Assistant** with the Frigate integration and the Home Assistant app.
+The relay runs as a Cloudflare Worker ([`relay/cloudflare/`](relay/cloudflare)) or as one Node
+process behind a web server ([`relay/server.mjs`](relay/server.mjs)).
 
-If Frigate gains a channel such as [ntfy](https://ntfy.sh), Pushover or Apprise, notifications
-could link to `frigate://event/<id>` and open the event in Tender.
+Frigate 0.18 only sends to a public HTTPS address on port 443, needs an email address in its
+notification settings and reads new registrations when it starts; the app sets the email and
+Frigate's notifications up and offers the restart.
+
+## Not yet implemented
+
+- Push notifications on the Mac.
+- Birdseye: without a go2rtc restream, Frigate sends it as jsmpeg, which the apps cannot play.
 
 ## Releasing (iOS)
 
@@ -222,6 +223,7 @@ rules, and what was tested.
 ```
 ios/        iOS, iPadOS and Mac app (Xcode project, sources, release scripts)
 android/    Android app (Gradle project); see android/docs/PORTING.md
+relay/      push relay: Cloudflare Worker (cloudflare/) or Node (server.mjs)
 docs/       UX rules for both apps (UX.md) and screenshots
 design/     the source of the app icon
 scripts/    lucide-icons.py: the camera group icons for both apps
