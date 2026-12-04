@@ -9,7 +9,7 @@
 
 import { connect } from 'cloudflare:sockets';
 import { request as h2request } from './h2.js';
-import { signJWT } from './crypto.js';
+import { sha256, signJWT } from './crypto.js';
 import { cached } from './store.js';
 
 const HOSTS = { production: 'api.push.apple.com', sandbox: 'api.sandbox.push.apple.com' };
@@ -18,10 +18,11 @@ export const configured = (env) => Boolean(env.APNS_KEY && env.APNS_KEY_ID);
 
 // Apple refuses a token older than an hour and one renewed more than every 20 minutes
 // (TooManyProviderTokenUpdates). The token is kept in D1, so all of the Worker's instances
-// share one.
-function token(env) {
+// share one; a new key (or Key ID) gets a new token at once.
+async function token(env) {
   const teamId = env.APNS_TEAM_ID || 'EBTM3728EJ';
-  return cached(env, `apns-jwt:${teamId}:${env.APNS_KEY_ID}`, 40 * 60, () => signJWT(
+  const key = (await sha256(env.APNS_KEY)).slice(0, 12);
+  return cached(env, `apns-jwt:${teamId}:${env.APNS_KEY_ID}:${key}`, 40 * 60, () => signJWT(
     { alg: 'ES256', kid: env.APNS_KEY_ID },
     { iss: teamId, iat: Math.floor(Date.now() / 1000) },
     env.APNS_KEY,

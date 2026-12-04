@@ -11,7 +11,7 @@ const credentials = (env) => (account ??= JSON.parse(env.FCM_SERVICE_ACCOUNT));
 
 function accessToken(env) {
   const acc = credentials(env);
-  return cached(env, `fcm-access:${acc.client_email}`, 0, async () => {
+  return cached(env, `fcm-access:${acc.client_email}:${acc.private_key_id}`, 0, async () => {
     const now = Math.floor(Date.now() / 1000);
     const assertion = await signJWT(
       { alg: 'RS256', typ: 'JWT', kid: acc.private_key_id },
