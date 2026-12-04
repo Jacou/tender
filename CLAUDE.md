@@ -16,5 +16,8 @@ platform does not allow it.
   adapted to Material 3).
 - Follow Frigate's web UI (source in `../frigate`) for names, flows and API use.
 - `scripts/lucide-icons.py` writes the camera group icons for both apps.
+- Work for a GitHub issue names it in the commit message, e.g. "Keyboard shortcuts in playback
+  (#19)", so the commit shows up on the issue. No "Fixes #19" or "Closes #19": the issue stays
+  open until the user closes it.
 - Every new string gets its Dutch and German translation in both apps. German uses "du" and
   Frigate's own German terms (Live, Überprüfen, Erkunden, Alarme, Erkennungen).
