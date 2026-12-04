@@ -179,6 +179,8 @@ object AppModel {
         connections.remove(server.id)
         if (scopeSelection == Scope.Server(server.id)) selectScope(Scope.All)
         saveServers()
+        // Its push subscription goes too.
+        nl.wiebenieuwenhuis.tender.push.PushManager.sync()
     }
 
     // MARK: Network

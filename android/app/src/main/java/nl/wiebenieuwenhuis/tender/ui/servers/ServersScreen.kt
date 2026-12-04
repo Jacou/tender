@@ -45,6 +45,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import nl.wiebenieuwenhuis.tender.ui.components.RowDivider
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -62,6 +64,7 @@ import nl.wiebenieuwenhuis.tender.app.Scope
 import nl.wiebenieuwenhuis.tender.app.ServerConnection
 import nl.wiebenieuwenhuis.tender.ui.ConnectRoute
 import nl.wiebenieuwenhuis.tender.ui.LiveSettingsRoute
+import nl.wiebenieuwenhuis.tender.ui.PushSettingsRoute
 import nl.wiebenieuwenhuis.tender.ui.LiveTab
 import nl.wiebenieuwenhuis.tender.ui.LocalNav
 import nl.wiebenieuwenhuis.tender.ui.ServerSettingsRoute
@@ -123,6 +126,9 @@ fun ServersScreen(showsBack: Boolean = true) {
                     SectionCard {
                         LinkRow(stringResource(R.string.live_view), { nav.navigate(LiveSettingsRoute) },
                             subtitle = stringResource(R.string.live_view_subtitle), icon = Icons.Outlined.GridView)
+                        RowDivider()
+                        LinkRow(stringResource(R.string.push_notifications), { nav.navigate(PushSettingsRoute) },
+                            subtitle = stringResource(R.string.push_subtitle), icon = Icons.Outlined.NotificationsActive)
                     }
                     Text(stringResource(R.string.about_line), Modifier.fillMaxWidth().padding(top = 20.dp),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)

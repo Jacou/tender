@@ -20,6 +20,24 @@ android {
         val commit = providers.exec { commandLine("git", "rev-parse", "--short", "HEAD"); isIgnoreExitValue = true }
             .standardOutput.asText.map { it.trim() }.getOrElse("")
         buildConfigField("String", "GIT_COMMIT", "\"$commit\"")
+        // Push notifications: the Firebase project from google-services.json (Firebase console,
+        // Project settings, the Android app), read here instead of by Google's Gradle plugin.
+        // Without the file the app builds without push.
+        val firebase = file("google-services.json").takeIf { it.exists() }?.let {
+            @Suppress("UNCHECKED_CAST")
+            groovy.json.JsonSlurper().parse(it) as Map<String, Any?>
+        }
+        @Suppress("UNCHECKED_CAST")
+        val firebaseClient = (firebase?.get("client") as? List<Map<String, Any?>>)
+            ?.firstOrNull { ((it["client_info"] as? Map<String, Any?>)?.get("android_client_info") as? Map<String, Any?>)?.get("package_name") == applicationId }
+        @Suppress("UNCHECKED_CAST")
+        val firebaseValues = mapOf(
+            "FIREBASE_PROJECT_ID" to (firebase?.get("project_info") as? Map<String, Any?>)?.get("project_id"),
+            "FIREBASE_SENDER_ID" to (firebase?.get("project_info") as? Map<String, Any?>)?.get("project_number"),
+            "FIREBASE_APP_ID" to (firebaseClient?.get("client_info") as? Map<String, Any?>)?.get("mobilesdk_app_id"),
+            "FIREBASE_API_KEY" to ((firebaseClient?.get("api_key") as? List<Map<String, Any?>>)?.firstOrNull()?.get("current_key")),
+        )
+        for ((name, value) in firebaseValues) buildConfigField("String", name, "\"${value ?: ""}\"")
     }
 
     // The Play upload key lives outside the repo (~/.android-keys); its password comes from the
@@ -93,4 +111,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.security.crypto)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    testImplementation(libs.junit)
 }

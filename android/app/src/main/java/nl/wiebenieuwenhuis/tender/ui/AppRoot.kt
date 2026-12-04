@@ -84,6 +84,7 @@ import nl.wiebenieuwenhuis.tender.ui.review.ReviewScreen
 import nl.wiebenieuwenhuis.tender.ui.review.reviewDestinations
 import nl.wiebenieuwenhuis.tender.ui.servers.ConnectScreen
 import nl.wiebenieuwenhuis.tender.ui.servers.LiveSettingsScreen
+import nl.wiebenieuwenhuis.tender.ui.servers.PushSettingsScreen
 import nl.wiebenieuwenhuis.tender.ui.servers.ServersScreen
 import nl.wiebenieuwenhuis.tender.ui.settings.ServerSettingsScreen
 import nl.wiebenieuwenhuis.tender.ui.settings.settingsDestinations
@@ -208,6 +209,7 @@ fun AppRoot(activity: MainActivity) {
                 composable<ClassificationModelRoute> { ClassificationModelScreen(it.toRoute()) }
                 composable<ConnectRoute> { ConnectScreen(it.toRoute()) }
                 composable<LiveSettingsRoute> { LiveSettingsScreen() }
+                composable<PushSettingsRoute> { PushSettingsScreen() }
                 composable<ServerSettingsRoute> { ServerSettingsScreen(it.toRoute()) }
                 composable<ConfigEditorRoute> { ConfigEditorScreen(it.toRoute()) }
                 composable<CameraStreamsRoute> { CameraStreamsScreen(it.toRoute()) }
