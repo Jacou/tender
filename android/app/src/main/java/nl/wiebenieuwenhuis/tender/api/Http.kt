@@ -45,7 +45,7 @@ object Http {
      */
     fun renewTls() {
         val old = current ?: return
-        current = old.newBuilder().sslSocketFactory(ClientCertificate.newSocketFactory(), ClientCertificate.trustManager).build()
+        current = old.newBuilder().sslSocketFactory(ClientCertificate.newSocketFactory(), ClientCertificate.serverTrustManager).build()
         old.connectionPool.evictAll()
     }
 
@@ -53,7 +53,9 @@ object Http {
         OkHttpClient.Builder()
             .cookieJar(WebCookieJar)
             // Presents a server's client certificate when its proxy asks for one.
-            .sslSocketFactory(ClientCertificate.newSocketFactory(), ClientCertificate.trustManager)
+            .sslSocketFactory(ClientCertificate.newSocketFactory(), ClientCertificate.serverTrustManager)
+            // Also a server certificate the user trusts, which is not made for the address used.
+            .hostnameVerifier(ServerTrust.hostnameVerifier())
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .callTimeout(0, TimeUnit.SECONDS)

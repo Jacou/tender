@@ -340,6 +340,22 @@
         }
       }
     },
+    "%@ uses a certificate that this device does not trust. Frigate makes one itself for port 8971. Trust it only if this is your server.\n\nSHA-256: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ verwendet ein Zertifikat, dem dieses Gerät nicht vertraut. Frigate erstellt selbst eins für Port 8971. Vertraue ihm nur, wenn das dein Server ist.\n\nSHA-256: %2$@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ gebruikt een certificaat dat dit apparaat niet vertrouwt. Frigate maakt er zelf een voor poort 8971. Vertrouw het alleen als dit je eigen server is.\n\nSHA-256: %2$@"
+          }
+        }
+      }
+    },
     "%@ · %@": {
       "shouldTranslate": false
     },
@@ -3701,6 +3717,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bijsnijden tot het object"
+          }
+        }
+      }
+    },
+    "Didn't answer in time.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hat nicht rechtzeitig geantwortet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gaf niet op tijd antwoord."
           }
         }
       }
@@ -7508,6 +7540,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Geen exports in deze zaak"
+          }
+        }
+      }
+    },
+    "No Frigate server answered here.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier hat kein Frigate-Server geantwortet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier antwoordde geen Frigate-server."
           }
         }
       }
@@ -12524,6 +12572,22 @@
         }
       }
     },
+    "The server's certificate is not trusted. Edit the server and choose Test and save to check it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dem Zertifikat des Servers wird nicht vertraut. Bearbeite den Server und wähle „Testen und speichern“, um es zu prüfen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het certificaat van de server wordt niet vertrouwd. Bewerk de server en kies Test en bewaar om het te controleren."
+          }
+        }
+      }
+    },
     "The still pictures Frigate keeps of every tracked object, for Explore and notifications.": {
       "localizations": {
         "de": {
@@ -12872,6 +12936,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deze groep heeft geen camera's op %@."
+          }
+        }
+      }
+    },
+    "This port uses https. Use https:// in the address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Port verwendet https. Verwende https:// in der Adresse."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze poort gebruikt https. Gebruik https:// in het adres."
           }
         }
       }
@@ -13356,6 +13436,38 @@
         }
       }
     },
+    "Trust": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vertrauen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vertrouwen"
+          }
+        }
+      }
+    },
+    "Trust this certificate?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesem Zertifikat vertrauen?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit certificaat vertrouwen?"
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "de": {
@@ -13787,6 +13899,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Met beweging"
+          }
+        }
+      }
+    },
+    "Works": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funktioniert"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werkt"
           }
         }
       }

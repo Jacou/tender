@@ -25,9 +25,22 @@ struct ConnectView: View {
     @State private var certificatePassword = ""
     @State private var askCertificatePassword = false
     @State private var confirmRemoveCertificate = false
+    /// Fingerprints of the server certificates trusted here (`ServerTrust`); saved with the server.
+    @State private var trusted: Set<String> = []
+    /// A certificate the system does not trust, waiting for the user to trust it or not.
+    @State private var askTrust: ServerTrust.Certificate?
+    /// The last test's outcome per address, when there are two.
+    @State private var results: [Field: AddressResult] = [:]
+    /// One address worked and the other did not: the next press saves anyway.
+    @State private var saveAnyway = false
     @FocusState private var focus: Field?
 
     enum Field { case name, url, user, password, remote }
+
+    enum AddressResult: Equatable {
+        case works
+        case failed(String)
+    }
 
     enum CertificateChange {
         case keep
@@ -58,6 +71,7 @@ struct ConnectView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     field("Name", text: $name, placeholder: L("Home NVR"), field: .name)
                     field("Server URL", text: $url, placeholder: "192.168.1.20", field: .url, keyboard: .URL)
+                    resultLine(.url)
                     field("Username", text: $username, placeholder: L("Optional"), field: .user)
                     field("Password", text: $password, placeholder: L("Optional"), field: .password, secure: true)
                     ToggleRow(title: L("Remote address"), subtitle: L("Fallback when not on home Wi-Fi"), isOn: useRemote) { on in
@@ -65,6 +79,7 @@ struct ConnectView: View {
                     }
                     if useRemote {
                         field("Remote URL", text: $remoteURL, placeholder: "nvr.example.com", field: .remote, keyboard: .URL)
+                        resultLine(.remote)
                     }
                     certificateRow
                 }
@@ -79,7 +94,7 @@ struct ConnectView: View {
                     Button { Task { await testAndSave() } } label: {
                         HStack(spacing: 8) {
                             if testing { ProgressView().tint(Theme.onColor) }
-                            Text(testing ? L("Testing…") : L("Test and save"))
+                            Text(testing ? L("Testing…") : saveAnyway ? L("Save anyway") : L("Test and save"))
                         }
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Theme.onColor)
@@ -160,6 +175,20 @@ struct ConnectView: View {
             certificateFile = nil
             certificatePassword = ""
         }
+        .alert("Trust this certificate?", isPresented: Binding(get: { askTrust != nil }, set: { if !$0 { askTrust = nil } })) {
+            Button("Cancel", role: .cancel) { askTrust = nil }
+            Button("Trust") {
+                if let cert = askTrust { trusted.insert(cert.fingerprint) }
+                askTrust = nil
+                Task { await testAndSave() }
+            }
+        } message: {
+            if let cert = askTrust {
+                Text("\(cert.name) uses a certificate that this device does not trust. Frigate makes one itself for port 8971. Trust it only if this is your server.\n\nSHA-256: \(cert.displayFingerprint)")
+            }
+        }
+        .onChange(of: [url, remoteURL, username, password]) { resetResults() }
+        .onChange(of: useRemote) { resetResults() }
         .onAppear(perform: populate)
         .task { if existing == nil { await scanner.scan() } }
     }
@@ -292,8 +321,29 @@ struct ConnectView: View {
         }
     }
 
+    /// Whether an address worked in the last test, under its field. Only with a remote address too.
+    @ViewBuilder
+    private func resultLine(_ field: Field) -> some View {
+        switch results[field] {
+        case .works:
+            Label("Works", systemImage: "checkmark.circle.fill")
+                .font(.system(size: 13)).foregroundStyle(Theme.online)
+        case .failed(let message):
+            Label(message, systemImage: "xmark.circle.fill")
+                .font(.system(size: 13)).foregroundStyle(Theme.destructive)
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private func resetResults() {
+        results = [:]
+        saveAnyway = false
+    }
+
     private func populate() {
         guard let s = existing, url.isEmpty else { return }
+        trusted = Set(s.trustedCertificates ?? [])
         name = s.name
         url = s.url
         username = s.username ?? ""
@@ -323,8 +373,8 @@ struct ConnectView: View {
         let wantsRemote = useRemote && !remoteURL.trimmingCharacters(in: .whitespaces).isEmpty
         let remoteGuesses = wantsRemote ? ServerAddress.candidates(remoteURL) : []
         if wantsRemote && remoteGuesses.isEmpty { error = FrigateError.invalidURL.localizedDescription; return }
-        // The test uses the certificate chosen here (or none), before anything is saved.
-        let choice = ClientCertificate.Choice(certificateIdentity, for: guesses + remoteGuesses)
+        // The test uses the certificates chosen here (or none), before anything is saved.
+        let choice = ClientCertificate.Choice(certificateIdentity, trusted: trusted, for: guesses + remoteGuesses)
         var (localReach, remoteReach) = await reach(guesses, remoteGuesses, timeout: 4, certificate: choice)
         // Nothing replied at all (each try timed out): often a slow or new connection, such as the
         // first request on mobile data. Once more with longer to answer.
@@ -332,11 +382,20 @@ struct ConnectView: View {
            NetworkStatus.shared.isOnline {
             (localReach, remoteReach) = await reach(guesses, remoteGuesses, timeout: 12, certificate: choice)
         }
+        // An address that answered with a certificate this device does not trust (Frigate's own on
+        // port 8971): ask, and test again once it is trusted.
+        for reach in [localReach, remoteReach] where reach.url == nil {
+            if let untrusted = reach.untrusted, !trusted.contains(untrusted.certificate.fingerprint) {
+                askTrust = untrusted.certificate
+                return
+            }
+        }
         let found = localReach.url, remoteFound = remoteReach.url
         let base = found ?? guesses[0]
         let remoteBase = remoteFound ?? remoteGuesses.first
         // Nothing answered: say so now instead of waiting for a login to time out as well.
         if found == nil && remoteFound == nil {
+            results = [:]
             if !NetworkStatus.shared.isOnline {
                 error = L("No network connection. Connect to Wi-Fi or mobile data and try again.")
                 return
@@ -357,25 +416,30 @@ struct ConnectView: View {
         server.url = base.absoluteString
         server.username = username.isEmpty ? nil : username
         server.remoteURL = remoteBase?.absoluteString
+        server.trustedCertificates = trusted.isEmpty ? nil : trusted.sorted()
 
-        var reached = false
-        var lastError: Error?
-        // Only what answered (or was typed in full): an address that did not answer just costs time.
-        let urls = [found, remoteFound].compactMap { $0 }
-        for u in urls {
-            let client = FrigateClient(baseURL: u, certificate: choice)
-            defer { client.session.finishTasksAndInvalidate() }
-            do {
-                _ = try await ServerConnection.authenticate(client: client, server: server, password: password)
-                reached = true
-                break
-            } catch {
-                lastError = error
-            }
-        }
-        guard reached else {
-            error = (lastError as? LocalizedError)?.errorDescription ?? lastError?.localizedDescription ?? L("Could not reach the server.")
+        // Each address that answered logs in on its own, so a remote address that does not work is
+        // found now and not when away from home.
+        let tested = server
+        async let localLogin = login(at: found, server: tested, choice: choice)
+        async let remoteLogin = login(at: remoteFound, server: tested, choice: choice)
+        let localError = await localLogin, remoteError = await remoteLogin
+        let localWorks = found != nil && localError == nil
+        let remoteWorks = remoteFound != nil && remoteError == nil
+        guard localWorks || remoteWorks else {
+            results = [:]
+            error = localError ?? remoteError ?? L("Could not reach the server.")
             return
+        }
+        if wantsRemote {
+            let unanswered = L("No Frigate server answered here.")
+            results = [.url: localWorks ? .works : .failed(localError ?? (localReach.noReply ? L("Didn't answer in time.") : unanswered)),
+                       .remote: remoteWorks ? .works : .failed(remoteError ?? (remoteReach.noReply ? L("Didn't answer in time.") : unanswered))]
+            // One works and the other does not: say which, and save only when pressed again.
+            if !(localWorks && remoteWorks) && !saveAnyway {
+                saveAnyway = true
+                return
+            }
         }
         // Show what was found, for the onboarding screen that stays open.
         url = base.absoluteString
@@ -393,6 +457,19 @@ struct ConnectView: View {
         certificate = .keep
         model.save(server, password: password.isEmpty ? nil : password)
         if !isOnboarding { closePresented(dismiss) }
+    }
+
+    /// Logs in at one address; nil when that worked, else what went wrong.
+    private func login(at address: URL?, server: ServerConfig, choice: ClientCertificate.Choice) async -> String? {
+        guard let address else { return nil }
+        let client = FrigateClient(baseURL: address, certificate: choice)
+        defer { client.session.finishTasksAndInvalidate() }
+        do {
+            _ = try await ServerConnection.authenticate(client: client, server: server, password: password)
+            return nil
+        } catch {
+            return (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
     }
 }
 
@@ -412,17 +489,20 @@ final class NetworkScanner {
         guard !scanning else { return }
         scanning = true
         defer { scanning = false }
-        let ports = [8971, 5000]
-        var candidates: [URL] = ["frigate.local", "frigate"].flatMap { host in ports.compactMap { URL(string: "http://\(host):\($0)") } }
+        // Port 8971 serves https by default, with a certificate Frigate makes itself.
+        let ports = ["http://%@:8971", "https://%@:8971", "http://%@:5000"]
+        var candidates: [URL] = ["frigate.local", "frigate"].flatMap { host in ports.compactMap { URL(string: String(format: $0, host)) } }
         for prefix in Self.localPrefixes() {
             for i in 1...254 {
-                for p in ports { candidates.append(URL(string: "http://\(prefix).\(i):\(p)")!) }
+                for p in ports { candidates.append(URL(string: String(format: p, "\(prefix).\(i)"))!) }
             }
         }
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 1.5
         config.timeoutIntervalForResource = 2
-        let session = URLSession(configuration: config)
+        // Only to see that Frigate answers: whether to trust its certificate is asked on connecting.
+        let session = URLSession(configuration: config, delegate: AnyCertificate(), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
 
         var results: [Found] = []
         await withTaskGroup(of: Found?.self) { group in
@@ -487,5 +567,19 @@ final class NetworkScanner {
     nonisolated private static func isPrivate172(_ parts: [Substring]) -> Bool {
         guard parts[0] == "172", let second = Int(parts[1]) else { return false }
         return (16...31).contains(second)
+    }
+}
+
+/// Accepts any server certificate. Only for finding servers on the network (their version);
+/// connecting asks before trusting a certificate (`ServerTrust`).
+private final class AnyCertificate: NSObject, URLSessionDelegate {
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+           let trust = challenge.protectionSpace.serverTrust {
+            completionHandler(.useCredential, URLCredential(trust: trust))
+        } else {
+            completionHandler(.performDefaultHandling, nil)
+        }
     }
 }
