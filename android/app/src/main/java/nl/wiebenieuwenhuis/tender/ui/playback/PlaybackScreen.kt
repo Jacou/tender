@@ -269,7 +269,9 @@ fun PlaybackScreen(route: PlaybackRoute) {
         review = reviewActions,
     )
 
-    ReviewActionsHost(reviewActions, Modifier.fillMaxSize()) {
+    // Keyboard, as in Frigate: arrows seek, Space plays and pauses.
+    val keyFocus = rememberKeyFocus()
+    ReviewActionsHost(reviewActions, Modifier.fillMaxSize().playbackKeys(keyFocus, state::step, state::togglePlay)) {
         when {
             (wide && state.fullscreen) || landscape -> LandscapeBody(state, exporter, actions, wide)
             wide -> WideBody(state, exporter, actions)

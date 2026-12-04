@@ -254,6 +254,11 @@ struct PlaybackView: View {
         }
         .onTabletop($tabletop)
         .statusBarHidden(tabletop)
+        // Keyboard, as in Frigate: arrows seek, Space plays and pauses; Esc leaves full screen.
+        .screenKeys(refresh: [isWide, isLandscape]) {
+            ScreenKeys.Actions(back: { escape() }, seek: { step(by: $0) }, togglePlay: { togglePlay() },
+                               isPlaying: { player.wantsToPlay })
+        }
         .overlay(alignment: .top) { ExportToast(exporter: exporter) }
         .reviewActionsHost(reviewActions)
         .onChange(of: reviewActions.deletedIDs) { _, ids in
@@ -1118,6 +1123,25 @@ struct PlaybackView: View {
             }
         }
         return best?.time ?? t
+    }
+
+    /// Keyboard: moves the playhead `delta` seconds, into the next or previous hour too. Moved
+    /// onto a moment without recordings it shows that, as the timeline does.
+    private func step(by delta: Double) {
+        guard !map.isEmpty, scrubTime == nil else { return }
+        let target = min(max(wallTime + delta, dayStart), dayEnd - 1)
+        jump(toWall: target, autoplay: player.wantsToPlay)
+    }
+
+    /// Esc: closes the events panel over the video, leaves full screen, or else goes back.
+    private func escape() {
+        if showEventsPanel {
+            withAnimation(.easeOut(duration: 0.2)) { showEventsPanel = false }
+        } else if fullscreen {
+            setFullscreen(false)
+        } else {
+            dismiss()
+        }
     }
 
     /// Play/pause. On a gap, play continues from the next recording.

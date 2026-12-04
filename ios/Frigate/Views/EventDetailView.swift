@@ -89,6 +89,13 @@ struct EventDetailView: View {
         }
         .onTabletop($tabletop)
         .statusBarHidden(tabletop)
+        // Keyboard, as in Frigate's player: arrows seek, Space plays and pauses; Esc leaves
+        // full screen or goes back.
+        .screenKeys(refresh: noRecording) {
+            ScreenKeys.Actions(back: { if fullscreen { setFullscreen(false) } else { dismiss() } },
+                               seek: noRecording ? nil : { player.skip($0) },
+                               togglePlay: { player.toggle() }, isPlaying: { player.wantsToPlay })
+        }
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .sheet(item: $share) { ShareSheet(items: $0.items) }
