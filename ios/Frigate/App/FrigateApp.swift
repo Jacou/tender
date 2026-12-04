@@ -120,13 +120,23 @@ struct RootView: View {
         }
         .onOpenURL { url in Task { await model.handle(url) } }
         // A tapped notification: its review item, once a server is connected.
+        // Cleared only afterwards: clearing it changes the task's id, which cancels the task and with
+        // it the loading of the review item.
         .task(id: PushManager.shared.pendingURL) {
             guard let url = PushManager.shared.pendingURL else { return }
-            for _ in 0..<40 where !model.orderedConnections.contains(where: { $0.status == .online }) {
+            // The notification's server (away from home its remote address can take a moment), else any.
+            let name = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "server" }?.value
+            @MainActor func ready() -> Bool {
+                if let name, let conn = model.orderedConnections.first(where: { $0.server.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                    return conn.client != nil
+                }
+                return model.orderedConnections.contains { $0.status == .online }
+            }
+            for _ in 0..<60 where !ready() {
                 try? await Task.sleep(for: .milliseconds(250))
             }
-            PushManager.shared.pendingURL = nil
             await model.handle(url)
+            PushManager.shared.pendingURL = nil
         }
         .task(id: model.servers) { await PushManager.shared.sync(model) }
         .onChange(of: NetworkStatus.shared.changes) { _, _ in model.networkChanged() }

@@ -158,10 +158,12 @@ fun AppRoot(activity: MainActivity) {
             ObjectRoute::class, ExportPlayerRoute::class).any { d.hasRoute(it) }
     } == true
 
+    // Cleared only afterwards: clearing it restarts this effect, which cancels the loading of an
+    // event that a tapped notification opens.
     LaunchedEffect(activity.pendingUri) {
         val uri = activity.pendingUri ?: return@LaunchedEffect
-        activity.pendingUri = null
         DeepLinks.handle(uri, nav)
+        if (activity.pendingUri == uri) activity.pendingUri = null
     }
 
     CompositionLocalProvider(LocalNav provides nav) {
