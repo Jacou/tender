@@ -14,6 +14,7 @@
 //   GET    /health
 //
 // Settings (environment variables):
+//   HOST            listening address (127.0.0.1: only the proxy in front reaches it)
 //   PORT            listening port (8790)
 //   PUBLIC_URL      the relay's public https address, for the endpoint it hands out
 //                   (default: from the request's Host and X-Forwarded-Proto)
@@ -29,6 +30,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 8790);
 const PUBLIC_URL = process.env.PUBLIC_URL?.replace(/\/$/, '');
 const DATA_DIR = process.env.DATA_DIR || path.join(path.dirname(new URL(import.meta.url).pathname), 'data');
@@ -307,4 +309,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => log(`relay on :${PORT}, APNs ${apns.configured() ? `key ${APNS.keyId}` : 'not configured'}`));
+server.listen(PORT, HOST, () => log(`relay on ${HOST}:${PORT}, APNs ${apns.configured() ? `key ${APNS.keyId}` : 'not configured'}`));

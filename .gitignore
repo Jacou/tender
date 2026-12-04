@@ -3,3 +3,4 @@ build/
 xcuserdata/
 __pycache__/
 relay/data/
+relay/relay.env

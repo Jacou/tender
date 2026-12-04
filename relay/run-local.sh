@@ -17,5 +17,5 @@ command -v cloudflared >/dev/null || { echo "Needs cloudflared: brew install clo
 node server.mjs &
 RELAY=$!
 trap 'kill 0' EXIT
-cloudflared tunnel --no-autoupdate --url "http://localhost:$PORT" 2>&1 | grep --line-buffered -oE "https://[a-z0-9-]+\.trycloudflare\.com" | sed -u "s/^/Relay address: /" &
+cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" 2>&1 | grep --line-buffered -oE "https://[a-z0-9-]+\.trycloudflare\.com" | sed -u "s/^/Relay address: /" &
 wait $RELAY
