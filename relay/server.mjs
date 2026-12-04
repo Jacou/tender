@@ -2,12 +2,13 @@
 //
 // Frigate sends its notifications as Web Push (RFC 8030), encrypted for the app's own key
 // (RFC 8291, aes128gcm). The app registers a subscription here and gives Frigate this relay's
-// address as the push endpoint. The relay passes each encrypted message on to Apple (APNs)
-// without being able to read it; the app decrypts it on the phone.
+// address as the push endpoint. The relay passes each encrypted message on to Apple (APNs) or
+// Google (Firebase Cloud Messaging) without being able to read it; the app decrypts it on the phone.
 //
 // No dependencies: Node 20 or later.
 //
 //   POST   /v1/subscriptions        {platform, environment, token, vapid}  -> {id, secret, endpoint}
+//                                    platform "apns" (environment sandbox or production) or "fcm"
 //   PUT    /v1/subscriptions/:id    {token, environment}   (Authorization: Bearer <secret>)
 //   DELETE /v1/subscriptions/:id                            (Authorization: Bearer <secret>)
 //   POST   /v1/push/:id             Web Push from Frigate  -> 201, or 410 when the subscription is gone
@@ -23,6 +24,7 @@
 //   APNS_KEY_ID     its Key ID
 //   APNS_TEAM_ID    the Apple team (EBTM3728EJ)
 //   APNS_TOPIC      the app's bundle id (nl.wiebenieuwenhuis.frigate)
+//   FCM_SERVICE_ACCOUNT  the Firebase project's service account key (JSON), for Android
 
 import http from 'node:http';
 import http2 from 'node:http2';
@@ -40,6 +42,7 @@ const APNS = {
   teamId: process.env.APNS_TEAM_ID || 'EBTM3728EJ',
   topic: process.env.APNS_TOPIC || 'nl.wiebenieuwenhuis.frigate',
 };
+const FCM_SERVICE_ACCOUNT = process.env.FCM_SERVICE_ACCOUNT;
 
 // Web Push messages are at most 4096 bytes; APNs payloads too, and base64 adds a third.
 // Frigate's notifications are a few hundred bytes.
@@ -77,7 +80,8 @@ function authorized(req, sub) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-const isToken = (t) => typeof t === 'string' && /^[0-9a-fA-F]{32,200}$/.test(t);
+const isToken = (platform, t) => typeof t === 'string' &&
+  (platform === 'fcm' ? /^[A-Za-z0-9_:-]{32,4096}$/ : /^[0-9a-fA-F]{32,200}$/).test(t);
 const isEnvironment = (e) => e === 'sandbox' || e === 'production';
 const isVapidKey = (k) => typeof k === 'string' && /^[A-Za-z0-9_-]{86,88}$/.test(k);
 
@@ -193,6 +197,69 @@ const apns = (() => {
   return { send, configured: () => Boolean(APNS.keyPath && APNS.keyId) };
 })();
 
+// MARK: Firebase Cloud Messaging (HTTP v1)
+
+const fcm = (() => {
+  let account = null, access = null, accessUntil = 0;
+  const credentials = () => {
+    if (!account && FCM_SERVICE_ACCOUNT) account = JSON.parse(fs.readFileSync(FCM_SERVICE_ACCOUNT, 'utf8'));
+    return account;
+  };
+
+  // A Google OAuth token from the service account, kept until shortly before it expires.
+  async function accessToken() {
+    if (access && Date.now() < accessUntil) return access;
+    const acc = credentials();
+    const now = Math.floor(Date.now() / 1000);
+    const head = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: acc.private_key_id })).toString('base64url');
+    const body = Buffer.from(JSON.stringify({
+      iss: acc.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      aud: acc.token_uri, iat: now, exp: now + 3600,
+    })).toString('base64url');
+    const sig = crypto.sign('sha256', Buffer.from(`${head}.${body}`), acc.private_key).toString('base64url');
+    const res = await fetch(acc.token_uri, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${body}.${sig}` }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.access_token) throw new Error(`oauth ${res.status} ${json.error || ''}`);
+    access = json.access_token;
+    accessUntil = Date.now() + (Number(json.expires_in) - 300) * 1000;
+    return access;
+  }
+
+  // A data message: the app decrypts it and shows the notification itself.
+  async function send(sub, data, { ttl, urgency }) {
+    try {
+      const acc = credentials();
+      const res = await fetch(`https://fcm.googleapis.com/v1/projects/${acc.project_id}/messages:send`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await accessToken()}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ message: {
+          token: sub.token,
+          data,
+          // As for APNs: Frigate's TTL, and high priority unless Frigate asks for less.
+          android: { priority: urgency === 'low' || urgency === 'very-low' ? 'normal' : 'high', ttl: `${Math.max(0, ttl)}s` },
+        } }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.ok) return { status: 200 };
+      let error = {};
+      try { error = (await res.json()).error || {}; } catch { /* no body */ }
+      const code = (error.details || []).map((d) => d.errorCode).find(Boolean);
+      // The app was removed or its token replaced.
+      const gone = code === 'UNREGISTERED' || (res.status === 400 && /registration token/i.test(error.message || ''));
+      return { status: res.status, reason: code || error.status || error.message, gone };
+    } catch (e) {
+      return { status: 0, reason: e.message };
+    }
+  }
+
+  return { send, configured: () => Boolean(FCM_SERVICE_ACCOUNT) };
+})();
+
 // MARK: HTTP
 
 function readBody(req, limit) {
@@ -230,13 +297,13 @@ async function createSubscription(req, res) {
   const body = await readJSON(req);
   const { platform, environment, token } = body;
   const vapid = typeof body.vapid === 'string' ? body.vapid.replace(/=+$/, '') : body.vapid;
-  if (platform !== 'apns') return reply(res, 400, { error: 'platform must be apns' });
-  if (!isEnvironment(environment)) return reply(res, 400, { error: 'environment must be sandbox or production' });
-  if (!isToken(token)) return reply(res, 400, { error: 'token must be the device token in hex' });
+  if (platform !== 'apns' && platform !== 'fcm') return reply(res, 400, { error: 'platform must be apns or fcm' });
+  if (platform === 'apns' && !isEnvironment(environment)) return reply(res, 400, { error: 'environment must be sandbox or production' });
+  if (!isToken(platform, token)) return reply(res, 400, { error: 'token must be the device token' });
   if (!isVapidKey(vapid) || !vapidKey(vapid)) return reply(res, 400, { error: 'vapid must be the Frigate server\'s VAPID public key' });
   const id = randomId(), secret = randomId();
-  store.put(id, { platform, environment, token, vapid, secret: hash(secret), created: new Date().toISOString() });
-  log('subscribed', id, environment);
+  store.put(id, { platform, environment: platform === 'apns' ? environment : undefined, token, vapid, secret: hash(secret), created: new Date().toISOString() });
+  log('subscribed', id, platform === 'apns' ? environment : platform);
   reply(res, 201, { id, secret, endpoint: `${publicBase(req)}/v1/push/${id}` });
 }
 
@@ -250,9 +317,9 @@ async function updateSubscription(req, res, id) {
     return reply(res, 204);
   }
   const { token, environment } = await readJSON(req);
-  if (!isToken(token)) return reply(res, 400, { error: 'token must be the device token in hex' });
-  if (environment !== undefined && !isEnvironment(environment)) return reply(res, 400, { error: 'environment must be sandbox or production' });
-  store.put(id, { ...sub, token, environment: environment ?? sub.environment });
+  if (!isToken(sub.platform, token)) return reply(res, 400, { error: 'token must be the device token' });
+  if (sub.platform === 'apns' && environment !== undefined && !isEnvironment(environment)) return reply(res, 400, { error: 'environment must be sandbox or production' });
+  store.put(id, { ...sub, token, environment: sub.platform === 'apns' ? environment ?? sub.environment : undefined });
   log('token updated', id);
   reply(res, 204);
 }
@@ -266,6 +333,24 @@ async function push(req, res, id) {
   if ((req.headers['content-encoding'] || '').toLowerCase() !== 'aes128gcm') return reply(res, 415, { error: 'only aes128gcm' });
   const body = await readBody(req, MAX_PUSH_BYTES);
   if (body.length < 103) return reply(res, 400, { error: 'too short for aes128gcm' });
+  const options = { ttl: Number(req.headers.ttl) || 0, urgency: req.headers.urgency };
+
+  if (sub.platform === 'fcm') {
+    if (!fcm.configured()) { log('push dropped: FCM is not configured', id); return reply(res, 503, { error: 'fcm not configured' }); }
+    const result = await fcm.send(sub, { p: body.toString('base64'), s: id }, options);
+    if (result.status === 200) {
+      log('pushed', id, body.length, 'bytes (fcm)');
+      return reply(res, 201);
+    }
+    if (result.gone) {
+      log('device gone', id, result.status, result.reason);
+      store.remove(id);
+      return reply(res, 410);
+    }
+    log('fcm failed', id, result.status, result.reason);
+    return reply(res, 502, { error: result.reason || 'fcm failed' });
+  }
+
   if (!apns.configured()) { log('push dropped: APNs is not configured', id); return reply(res, 503, { error: 'apns not configured' }); }
 
   const payload = {
@@ -278,7 +363,7 @@ async function push(req, res, id) {
     p: body.toString('base64'),
     s: id,
   };
-  const result = await apns.send(sub, payload, { ttl: Number(req.headers.ttl) || 0, urgency: req.headers.urgency });
+  const result = await apns.send(sub, payload, options);
   if (result.status === 200) {
     log('pushed', id, body.length, 'bytes');
     return reply(res, 201);
@@ -296,7 +381,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://relay');
     const parts = url.pathname.split('/').filter(Boolean);
-    if (req.method === 'GET' && url.pathname === '/health') return reply(res, 200, { ok: true, apns: apns.configured(), subscriptions: store.count() });
+    if (req.method === 'GET' && url.pathname === '/health') return reply(res, 200, { ok: true, apns: apns.configured(), fcm: fcm.configured(), subscriptions: store.count() });
     if (parts[0] === 'v1' && parts[1] === 'subscriptions') {
       if (parts.length === 2 && req.method === 'POST') return await createSubscription(req, res);
       if (parts.length === 3 && ['PUT', 'DELETE'].includes(req.method)) return await updateSubscription(req, res, parts[2]);
@@ -309,4 +394,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, HOST, () => log(`relay on ${HOST}:${PORT}, APNs ${apns.configured() ? `key ${APNS.keyId}` : 'not configured'}`));
+server.listen(PORT, HOST, () => log(`relay on ${HOST}:${PORT}, APNs ${apns.configured() ? `key ${APNS.keyId}` : 'not configured'}, FCM ${fcm.configured() ? 'configured' : 'not configured'}`));

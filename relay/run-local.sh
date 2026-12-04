@@ -5,7 +5,8 @@
 #   APNS_KEY_ID=XXXXXXXXXX ./relay/run-local.sh
 #
 # The key is read from ~/.appstoreconnect/private_keys/AuthKey_<id>.p8 unless APNS_KEY_PATH is set.
-# Paste the https://….trycloudflare.com address it prints into the app's hidden push screen.
+# For a debug build, point the app's relay address (PushManager) at the https://….trycloudflare.com
+# address it prints.
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${APNS_KEY_ID:?Set APNS_KEY_ID to the id of the APNs key}"
