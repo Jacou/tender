@@ -62,6 +62,9 @@ import androidx.window.core.layout.WindowSizeClass
 import nl.wiebenieuwenhuis.tender.MainActivity
 import nl.wiebenieuwenhuis.tender.R
 import nl.wiebenieuwenhuis.tender.app.AppModel
+import nl.wiebenieuwenhuis.tender.ui.components.Tv
+import nl.wiebenieuwenhuis.tender.ui.components.tvFocusRing
+import nl.wiebenieuwenhuis.tender.ui.components.tvKeys
 import nl.wiebenieuwenhuis.tender.ui.camera.CameraDebugScreen
 import nl.wiebenieuwenhuis.tender.ui.camera.CameraScreen
 import nl.wiebenieuwenhuis.tender.ui.chat.ChatScreen
@@ -95,9 +98,25 @@ import nl.wiebenieuwenhuis.tender.ui.setup.WebInterfaceScreen
 import nl.wiebenieuwenhuis.tender.ui.setup.ZoneEditorScreen
 import nl.wiebenieuwenhuis.tender.ui.setup.setupDestinations
 
+/** On a TV, keeps the rail out of sight while this video screen is open. */
+@androidx.compose.runtime.Composable
+fun TvVideoScreen() {
+    if (!Tv.isTv) return
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val token = Any()
+        AppChrome.tvVideoScreens += token
+        onDispose { AppChrome.tvVideoScreens -= token }
+    }
+}
+
 /** Hides the tab bar or rail while a video fills the screen. */
 object AppChrome {
     var immersive by mutableStateOf(false)
+    /**
+     * TV: the video screens open now. Each holds its own place, so the screen being left, which
+     * lets go only after the next one has taken over, does not bring the rail back.
+     */
+    val tvVideoScreens = androidx.compose.runtime.mutableStateListOf<Any>()
     /** The window is a picture-in-picture window: only the camera's video shows. */
     var pip by mutableStateOf(false)
     /** Set while a camera plays: leaving the app takes it into picture in picture (before Android 12). */
@@ -113,9 +132,10 @@ private fun sections(wide: Boolean): List<Section> = buildList {
     add(Section(ExploreTab, R.string.tab_explore, Icons.Outlined.Search))
     if (wide) {
         add(Section(ExportsTab, R.string.exports, Icons.Outlined.MovieFilter))
-        if (AppModel.classificationConnections.isNotEmpty()) add(Section(ClassificationTab, R.string.classification, Icons.Outlined.Category))
-        if (AppModel.faceConnections.isNotEmpty()) add(Section(FacesTab, R.string.face_library, Icons.Outlined.Face))
-        if (AppModel.chatConnections.isNotEmpty()) add(Section(ChatTab, R.string.chat, Icons.AutoMirrored.Outlined.Chat))
+        // Not on a TV: training models, sorting faces and chatting need touch or a keyboard.
+        if (!Tv.isTv && AppModel.classificationConnections.isNotEmpty()) add(Section(ClassificationTab, R.string.classification, Icons.Outlined.Category))
+        if (!Tv.isTv && AppModel.faceConnections.isNotEmpty()) add(Section(FacesTab, R.string.face_library, Icons.Outlined.Face))
+        if (!Tv.isTv && AppModel.chatConnections.isNotEmpty()) add(Section(ChatTab, R.string.chat, Icons.AutoMirrored.Outlined.Chat))
         add(Section(SettingsTab, R.string.settings, Icons.Outlined.Settings))
     } else {
         add(Section(MoreTab, R.string.tab_more, Icons.Outlined.MoreHoriz))
@@ -133,7 +153,7 @@ fun AppRoot(activity: MainActivity) {
         }
         val nav = rememberNavController()
         CompositionLocalProvider(LocalNav provides nav) {
-            NavHost(nav, startDestination = ConnectRoute()) {
+            NavHost(nav, startDestination = ConnectRoute(), modifier = Modifier.fillMaxSize().tvKeys().tvFocusRing()) {
                 composable<ConnectRoute> { ConnectScreen(it.toRoute(), onboarding = true) }
             }
         }
@@ -143,6 +163,13 @@ fun AppRoot(activity: MainActivity) {
     val sizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val wide = nl.wiebenieuwenhuis.tender.ui.components.isWideLayout()
     val entry by nav.currentBackStackEntryAsState()
+    // TV: a new screen never opens with the keyboard over it (the leanback keyboard covers half
+    // the screen, and Compose sometimes asks for it again after a text field went away).
+    val rootView = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(entry?.id) {
+        if (Tv.isTv) rootView.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+            ?.hideSoftInputFromWindow(rootView.windowToken, 0)
+    }
     val list = sections(wide)
     // The section the user is in: the last top-level section shown. Screens pushed inside it
     // (a camera, an event, Settings from More) keep it highlighted, as the iOS tab bar does.
@@ -170,8 +197,8 @@ fun AppRoot(activity: MainActivity) {
         // A wide window gets an icon-only rail as the iOS app on iPad (names as tooltips), with
         // Settings at the bottom; a phone gets the tab bar. The NavHost stays in one place so
         // going full screen does not rebuild the screen.
-        Row(Modifier.fillMaxSize()) {
-        if (wide && !AppChrome.immersive && !AppChrome.pip) SectionRail(list, nav, section)
+        Row(Modifier.fillMaxSize().tvKeys().tvFocusRing()) {
+        if (wide && !AppChrome.immersive && AppChrome.tvVideoScreens.isEmpty() && !AppChrome.pip) SectionRail(list, nav, section)
         NavigationSuiteScaffold(
             modifier = Modifier.weight(1f),
             layoutType = if (wide || AppChrome.immersive || AppChrome.pip || hideBar) NavigationSuiteType.None else NavigationSuiteType.NavigationBar,
@@ -253,7 +280,10 @@ private fun SectionIcon(s: Section) {
     else Icon(s.icon, stringResource(s.title))
 }
 
-/** The wide layout's rail: icons only, the name as a tooltip, Settings at the bottom. */
+/**
+ * The wide layout's rail: icons only, the name as a tooltip, Settings at the bottom. On a TV,
+ * where nothing hovers, the names show under the icons.
+ */
 @Composable
 private fun SectionRail(list: List<Section>, nav: NavHostController, section: Any) {
     NavigationRail(Modifier.fillMaxHeight()) {
@@ -261,6 +291,12 @@ private fun SectionRail(list: List<Section>, nav: NavHostController, section: An
         for (s in list) {
             if (s.route == SettingsTab) Spacer(Modifier.weight(1f))
             val selected = section == s.route
+            if (Tv.isTv) {
+                NavigationRailItem(selected = selected, onClick = { selectTab(nav, s.route, selected) }, icon = { SectionIcon(s) },
+                    label = { Text(stringResource(s.title), maxLines = 1, softWrap = false) }, alwaysShowLabel = true,
+                    modifier = Modifier.padding(vertical = 4.dp))
+                continue
+            }
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Right),
                 tooltip = { PlainTooltip { Text(stringResource(s.title)) } },

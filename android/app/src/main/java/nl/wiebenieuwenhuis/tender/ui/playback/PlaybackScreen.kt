@@ -93,6 +93,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.withFrameNanos
+import nl.wiebenieuwenhuis.tender.ui.components.onTvFocusMoved
+import nl.wiebenieuwenhuis.tender.ui.components.Tv
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -162,6 +166,8 @@ fun PlaybackScreen(route: PlaybackRoute) {
     val wide = nl.wiebenieuwenhuis.tender.ui.components.isWideLayout() && tallEnough
     /** Phone held sideways: full-screen video with an overlay, like an NVR app. */
     val landscape = !wide && !tallEnough
+    /** A TV: always the full-screen view, with controls the remote moves through. */
+    val tv = Tv.isTv
 
     var showCalendar by remember { mutableStateOf(false) }
     var saveRequest by remember { mutableStateOf<SaveToFrigateRequest?>(null) }
@@ -193,7 +199,8 @@ fun PlaybackScreen(route: PlaybackRoute) {
     // Phone: leaving the landscape view (turned upright) ends full screen.
     LaunchedEffect(landscape) { if (!landscape && !wide) state.fullscreen = false }
 
-    val immersive = landscape || (wide && state.fullscreen)
+    val immersive = landscape || (wide && state.fullscreen) || tv
+    nl.wiebenieuwenhuis.tender.ui.TvVideoScreen()
     LaunchedEffect(immersive) {
         AppChrome.immersive = immersive
         activity?.let { setSystemBarsHidden(it, immersive) }
@@ -271,9 +278,22 @@ fun PlaybackScreen(route: PlaybackRoute) {
 
     // Keyboard, as in Frigate: arrows seek, Space plays and pauses.
     val keyFocus = rememberKeyFocus()
-    ReviewActionsHost(reviewActions, Modifier.fillMaxSize().playbackKeys(keyFocus, state::step, state::togglePlay)) {
+    if (tv) {
+        LaunchedEffect(state.focusControls) {
+            if (state.focusControls == 0) return@LaunchedEffect
+            withFrameNanos { }
+            runCatching { state.controlsFocus.requestFocus() }
+        }
+        // Hidden controls give the focus back to the video, where the arrows seek again; so does
+        // the events panel when it closes.
+        LaunchedEffect(state.overlayVisible, state.showEventsPanel) {
+            if (!state.overlayVisible && !state.showEventsPanel) runCatching { keyFocus.requestFocus() }
+        }
+    }
+    ReviewActionsHost(reviewActions, Modifier.fillMaxSize().playbackKeys(keyFocus, state::step, state::togglePlay,
+        onShowControls = { state.overlayVisible = true; state.keepOverlay(); state.focusControls++ })) {
         when {
-            (wide && state.fullscreen) || landscape -> LandscapeBody(state, exporter, actions, wide)
+            (wide && state.fullscreen) || landscape || tv -> LandscapeBody(state, exporter, actions, wide)
             wide -> WideBody(state, exporter, actions)
             else -> PortraitBody(state, exporter, actions)
         }
@@ -384,7 +404,7 @@ private fun PlaybackTopBar(state: PlaybackState, actions: PlaybackActions) {
     TopAppBar(
         title = { CameraMenu(state, onVideo = false) },
         navigationIcon = {
-            IconButton(onClick = { nav.popBackStack() }) {
+            if (!Tv.isTv) IconButton(onClick = { nav.popBackStack() }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
             }
         },
@@ -700,7 +720,7 @@ private fun SaveMenu(state: PlaybackState, exporter: ClipExporter, actions: Play
             val s = span
             if (s != null) {
                 MenuHeader(spanTitle(s))
-                DropdownMenuItem(text = { Text(stringResource(R.string.playback_to_gallery)) }, leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) },
+                if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.playback_to_gallery)) }, leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) },
                     onClick = { close(); actions.saveToGallery(at - s / 2, at + s / 2) })
                 DropdownMenuItem(text = { Text(stringResource(R.string.playback_to_frigate_exports)) }, leadingIcon = { Icon(Icons.Outlined.Storage, null) },
                     onClick = { close(); actions.saveToFrigate(at - s / 2, at + s / 2, null) })
@@ -712,11 +732,12 @@ private fun SaveMenu(state: PlaybackState, exporter: ClipExporter, actions: Play
                 val end = (r.endTime ?: nowSeconds()) + 3
                 HorizontalDivider()
                 MenuHeader(eventTitle(r))
-                DropdownMenuItem(text = { Text(stringResource(R.string.playback_save_event_gallery)) }, leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) },
+                // A TV has no gallery and nothing to share to: only Frigate's exports there.
+                if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.playback_save_event_gallery)) }, leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) },
                     onClick = { close(); actions.saveToGallery(r.startTime - 3, end) })
                 DropdownMenuItem(text = { Text(stringResource(R.string.playback_save_event_frigate)) }, leadingIcon = { Icon(Icons.Outlined.Storage, null) },
                     onClick = { close(); actions.saveToFrigate(r.startTime - 3, end, r.labels.firstOrNull()) })
-                DropdownMenuItem(text = { Text(stringResource(R.string.playback_share_event)) }, leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.playback_share_event)) }, leadingIcon = { Icon(Icons.Outlined.Share, null) },
                     onClick = { close(); actions.share(r.startTime - 3, end) })
                 if (state.conn?.isAdmin != false) {
                     DestructiveMenuItem(stringResource(R.string.playback_delete_event), Icons.Outlined.Delete) { close(); actions.delete(r) }
@@ -724,10 +745,13 @@ private fun SaveMenu(state: PlaybackState, exporter: ClipExporter, actions: Play
             }
             HorizontalDivider()
             MenuHeader(stringResource(R.string.playback_from_playhead))
-            DropdownMenuItem(text = { Text(stringResource(R.string.playback_save_picture_gallery)) }, leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null) },
+            if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.playback_save_picture_gallery)) }, leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null) },
                 onClick = { close(); actions.savePicture(state.wallTime) })
             for (secs in listOf(30.0, 60.0, 300.0)) {
-                DropdownMenuItem(text = { Text(spanTitle(secs)) }, leadingIcon = { Icon(Icons.Outlined.Movie, null) },
+                // On a TV the only choice is Frigate's exports: straight there.
+                if (Tv.isTv) DropdownMenuItem(text = { Text(spanTitle(secs)) }, leadingIcon = { Icon(Icons.Outlined.Movie, null) },
+                    onClick = { close(); actions.saveToFrigate(at - secs / 2, at + secs / 2, null) })
+                else DropdownMenuItem(text = { Text(spanTitle(secs)) }, leadingIcon = { Icon(Icons.Outlined.Movie, null) },
                     trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null) }, onClick = { span = secs })
             }
         }
@@ -872,7 +896,8 @@ private fun LandscapeBody(state: PlaybackState, exporter: ClipExporter, actions:
         if (state.gapTime != null && !state.preview.showing) GapPlaceholder(state)
         VideoStatus(state, large = true)
 
-        FadingControls(state.overlayVisible, Modifier.fillMaxSize()) {
+        // Moving between the controls with the remote keeps them up.
+        FadingControls(state.overlayVisible, Modifier.fillMaxSize().onTvFocusMoved { state.keepOverlay() }) {
             val safe = WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal)
             Column(Modifier.fillMaxSize()) {
                 // Top bar
@@ -881,7 +906,7 @@ private fun LandscapeBody(state: PlaybackState, exporter: ClipExporter, actions:
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (state.fullscreen) FullscreenButton(true, 40.dp) { actions.setFullscreen(false) }
-                    else IconButton(onClick = { nav.popBackStack() }) {
+                    else if (!Tv.isTv) IconButton(onClick = { nav.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White)
                     }
                     CameraMenu(state, onVideo = true)
@@ -901,7 +926,8 @@ private fun LandscapeBody(state: PlaybackState, exporter: ClipExporter, actions:
                         Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                             OverlayButton(Icons.Filled.Replay10, stringResource(R.string.playback_back_10), 50.dp) { player.skip(-10.0); state.keepOverlay() }
                             OverlayButton(if (player.wantsToPlay) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                stringResource(if (player.wantsToPlay) R.string.playback_pause else R.string.playback_play), 60.dp) {
+                                stringResource(if (player.wantsToPlay) R.string.playback_pause else R.string.playback_play), 60.dp,
+                                modifier = Modifier.focusRequester(state.controlsFocus)) {
                                 state.togglePlay(); state.keepOverlay()
                             }
                             OverlayButton(Icons.Filled.Forward10, stringResource(R.string.playback_forward_10), 50.dp) { player.skip(10.0); state.keepOverlay() }
@@ -969,9 +995,13 @@ private fun LandscapeEventsPanel(state: PlaybackState, actions: PlaybackActions)
         } else {
             val list = rememberLazyListState()
             val playingId = state.currentReview?.id
+            // TV: the focus starts on the event that plays (else the first), so the remote can pick one.
+            val focusId = remember { if (state.visibleReviews.any { it.id == playingId }) playingId else state.visibleReviews.firstOrNull()?.id }
+            val rowFocus = remember { androidx.compose.ui.focus.FocusRequester() }
             LaunchedEffect(Unit) {
                 val i = state.visibleReviews.indexOfFirst { it.id == playingId }
                 if (i >= 0) list.scrollToItem(maxOf(0, i - 1))
+                if (Tv.isTv && focusId != null) { withFrameNanos { }; runCatching { rowFocus.requestFocus() } }
             }
             LazyColumn(Modifier.weight(1f), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.visibleReviews, key = { it.id }) { r ->
@@ -982,6 +1012,7 @@ private fun LandscapeEventsPanel(state: PlaybackState, actions: PlaybackActions)
                         Row(
                             Modifier.fillMaxWidth().clip(shape).background(s.surfaceContainerHigh)
                                 .border(if (playing) 1.5.dp else 1.dp, if (playing) s.primary else s.outlineVariant, shape)
+                                .then(if (r.id == focusId) Modifier.focusRequester(rowFocus) else Modifier)
                                 .combinedClickable(onClick = { state.play(r); state.keepOverlay() }, onLongClick = { menu = true })
                                 .padding(6.dp),
                             verticalAlignment = Alignment.CenterVertically,

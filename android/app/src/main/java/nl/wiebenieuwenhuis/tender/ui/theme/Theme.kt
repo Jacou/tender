@@ -70,6 +70,16 @@ fun TenderTheme(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val scheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicDarkColorScheme(ctx) else DarkFallback
     androidx.compose.runtime.CompositionLocalProvider(LocalStatusColors provides StatusColors()) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme) {
+            if (nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) {
+                // Across a room Material's faint focus shade is hard to see: a stronger one, also
+                // in menus and dialogs, where the focus ring of the main window does not reach.
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalRippleConfiguration provides androidx.compose.material3.RippleConfiguration(
+                        rippleAlpha = androidx.compose.material.ripple.RippleAlpha(draggedAlpha = 0.16f, focusedAlpha = 0.32f, hoveredAlpha = 0.08f, pressedAlpha = 0.12f)),
+                    content = content,
+                )
+            } else content()
+        }
     }
 }

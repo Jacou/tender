@@ -1,5 +1,8 @@
 package nl.wiebenieuwenhuis.tender.ui.servers
 
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import nl.wiebenieuwenhuis.tender.ui.components.RefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +95,7 @@ fun ServersScreen(showsBack: Boolean = true) {
             IconButton(onClick = { nav.navigate(ConnectRoute()) }) { Icon(Icons.Filled.Add, stringResource(R.string.add_server)) }
         },
     ) { pad ->
-        PullToRefreshBox(refreshing, onRefresh = {
+        RefreshBox(refreshing, onRefresh = {
             scope.launch { refreshing = true; AppModel.refreshAll(reloadConfig = true); refreshing = false }
         }, Modifier.padding(pad).fillMaxSize()) {
             Column(
@@ -143,9 +146,9 @@ fun ServersScreen(showsBack: Boolean = true) {
 }
 
 @Composable
-private fun ScopeCard(active: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+private fun ScopeCard(active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Card(
-        onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        onClick = onClick, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         border = if (active) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
     ) { Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, content = content) }
@@ -156,7 +159,10 @@ private fun ServerRow(conn: ServerConnection) {
     val nav = LocalNav.current
     val active = AppModel.scopeSelection == Scope.Server(conn.id)
     val status = Palette.status
-    ScopeCard(active, onClick = { AppModel.selectScope(Scope.Server(conn.id)); selectTab(nav, LiveTab) }) {
+    // The settings button sits inside the card, where the remote's arrows do not look: right goes there.
+    val settings = remember { FocusRequester() }
+    ScopeCard(active, onClick = { AppModel.selectScope(Scope.Server(conn.id)); selectTab(nav, LiveTab) },
+        Modifier.focusProperties { right = settings }) {
         val tint = serverTint(conn.server.tintIndex)
         Box(Modifier.size(40.dp).background(tint, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
             Text(conn.server.initial, color = Color(0xFF0A0B0D), fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -181,7 +187,7 @@ private fun ServerRow(conn: ServerConnection) {
         // The server's settings: its connection (address, sign-in) and, for admins, Frigate's own settings.
         FilledTonalIconButton(onClick = {
             nav.navigate(ServerSettingsRoute(conn.id))
-        }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings_of, conn.server.name)) }
+        }, modifier = Modifier.focusRequester(settings)) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings_of, conn.server.name)) }
     }
 }
 

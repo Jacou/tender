@@ -111,7 +111,8 @@ fun ScreenScaffold(
                     }
                 },
                 navigationIcon = {
-                    if (showsBack) IconButton(onClick = { onBack?.invoke() ?: nav.popBackStack() }) {
+                    // Not on a TV: the remote has a Back button.
+                    if (showsBack && !Tv.isTv) IconButton(onClick = { onBack?.invoke() ?: nav.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },

@@ -58,7 +58,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import nl.wiebenieuwenhuis.tender.ui.components.RefreshBox
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -192,7 +192,7 @@ fun ReviewScreen() {
                 MotionReviewPane(Modifier.weight(1f).fillMaxWidth(), cameraFilter = vm.cameraFilter.toSet(),
                     start = vm.range.bounds.first, end = vm.range.bounds.second)
             } else {
-                PullToRefreshBox(
+                RefreshBox(
                     isRefreshing = refreshing,
                     onRefresh = { scope.launch { refreshing = true; try { vm.reload(silent = true) } finally { refreshing = false } } },
                     modifier = Modifier.weight(1f).fillMaxWidth(),

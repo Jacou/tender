@@ -194,7 +194,8 @@ fun ZonesMasksScreen(route: ZonesMasksRoute) {
     ScreenScaffold(
         stringResource(R.string.settings_zones_masks), subtitle = cam?.displayName,
         actions = {
-            if (isAdmin && loaded) Box {
+            // Not on a TV: drawing a zone or mask needs touch.
+            if (isAdmin && loaded && !nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) Box {
                 var addMenu by remember { mutableStateOf(false) }
                 BusyIconButton(Icons.Outlined.Add, stringResource(R.string.settings_new_zone), false) { addMenu = true }
                 DropdownMenu(addMenu, { addMenu = false }) {
@@ -251,7 +252,7 @@ fun ZonesMasksScreen(route: ZonesMasksRoute) {
                             if (i > 0) RowDivider()
                             val color = when (kind) { ShapeKind.Zone -> MaterialTheme.colorScheme.primary; ShapeKind.MotionMask -> Color.Gray
                                 ShapeKind.ObjectMask -> MaterialTheme.colorScheme.error }
-                            val editable = isAdmin
+                            val editable = isAdmin && !nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv
                             Row(Modifier.fillMaxWidth().padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(

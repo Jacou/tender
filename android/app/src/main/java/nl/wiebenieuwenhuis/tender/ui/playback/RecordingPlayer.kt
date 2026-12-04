@@ -344,10 +344,11 @@ fun OverlayButton(
     description: String,
     size: Dp = 44.dp,
     busy: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Box(
-        Modifier
+        modifier
             .size(size)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.6f))

@@ -620,8 +620,11 @@ fun CameraPlaceCard(serverId: String, camera: String) {
     val place = cams.indexOfFirst { it.name == camera }.takeIf { it >= 0 }?.plus(1)
     SectionLabel(stringResource(R.string.settings_order), Modifier.padding(top = 10.dp))
     SectionCard {
+        // On a TV it only shows the place: the order is changed by dragging.
         SettingsRow(Icons.Outlined.SwapVert, stringResource(R.string.settings_place),
-            place?.let { stringResource(R.string.settings_place_of, it, cams.size) } ?: "") { nav.navigate(CameraOrderRoute(serverId)) }
+            place?.let { stringResource(R.string.settings_place_of, it, cams.size) } ?: "",
+            chevron = !nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv,
+            onClick = if (nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) null else ({ nav.navigate(CameraOrderRoute(serverId)) }))
     }
     Footnote(stringResource(R.string.settings_order_footer))
 }

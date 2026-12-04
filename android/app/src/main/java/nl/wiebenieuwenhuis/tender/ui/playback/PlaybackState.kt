@@ -95,6 +95,10 @@ class PlaybackState(
     /** Menus in the overlay that are open; the overlay must not hide underneath them. */
     var menusOpen by mutableIntStateOf(0)
     var showEventsPanel by mutableStateOf(false)
+    /** TV: the remote is to move into the controls (counts up for each time). */
+    var focusControls by mutableIntStateOf(0)
+    /** TV: the control the focus goes to when the controls come up (play and pause). */
+    val controlsFocus = androidx.compose.ui.focus.FocusRequester()
     /** Tablet: the video fills the window. Phone: turned sideways by the full-screen button. */
     var fullscreen by mutableStateOf(false)
 

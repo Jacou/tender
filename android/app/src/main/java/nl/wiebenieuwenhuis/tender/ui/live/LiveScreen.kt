@@ -1,5 +1,11 @@
 package nl.wiebenieuwenhuis.tender.ui.live
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import nl.wiebenieuwenhuis.tender.ui.components.RefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -155,7 +161,9 @@ fun LiveScreen() {
         if (group == NOW_ACTIVE) conn.cameras.filter { isActive(conn, it.name) } else groupCameras(conn, group)
     val groupNames = conns.flatMap { c -> c.config?.orderedGroups?.map { it.first } ?: emptyList() }.distinct()
     // Servers where this user may change camera groups (admins, as in Frigate).
-    val groupAdmins = conns.filter { it.isOnline && it.config != null && it.isAdmin }
+    // Not on a TV: the group editor picks and drags cameras by touch.
+    val groupAdmins = if (nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) emptyList()
+        else conns.filter { it.isOnline && it.config != null && it.isAdmin }
     // The group shown was removed (here or in Frigate): show all cameras again. Only once every server has its
     // config, so one still connecting doesn't drop it.
     val allLoaded = conns.isNotEmpty() && conns.all { it.config != null }
@@ -163,11 +171,21 @@ fun LiveScreen() {
         if (allLoaded && group != null && group != NOW_ACTIVE && group !in groupNames) setGroup(null)
     }
 
+    // TV: every camera of the group at once, filling the screen.
+    var wall by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (wall) {
+        CameraWall(conns.filter { it.config != null }.flatMap { c -> cameras(c).map { c to it } }, onClose = { wall = false })
+        return
+    }
+
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.tab_live)) },
             actions = {
                 ProfileSwitcher()
+                if (nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) IconButton(onClick = { wall = true }) {
+                    Icon(Icons.Filled.Fullscreen, stringResource(R.string.camera_wall))
+                }
                 if (wide) {
                     SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = 8.dp)) {
                         ColumnChoices.forEachIndexed { i, n ->
@@ -184,7 +202,7 @@ fun LiveScreen() {
             },
         )
     }) { pad ->
-        PullToRefreshBox(refreshing, onRefresh = {
+        RefreshBox(refreshing, onRefresh = {
             scope.launch { refreshing = true; AppModel.refreshAll(reloadConfig = true); refreshing = false }
         }, Modifier.padding(pad).fillMaxSize()) {
             LazyVerticalGrid(
@@ -328,6 +346,58 @@ private fun GroupChip(name: String, selected: Boolean, busy: Boolean, icon: Stri
 }
 
 /** A tile that opens the camera; a long press offers live, playback and Frigate's switches. */
+/**
+ * TV: the cameras side by side as large as the screen allows, live, without the rail or bar.
+ * OK opens the camera with focus, Back closes the wall.
+ */
+@Composable
+private fun CameraWall(cams: List<Pair<ServerConnection, CameraConfig>>, onClose: () -> Unit) {
+    val nav = LocalNav.current
+    nl.wiebenieuwenhuis.tender.ui.TvVideoScreen()
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    // Nobody touches the remote while watching: keep the TV from dimming or starting its screensaver.
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    val first = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(cams.isNotEmpty()) { if (cams.isNotEmpty()) { androidx.compose.runtime.withFrameNanos { }; runCatching { first.requestFocus() } } }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).padding(6.dp)) {
+        if (cams.isEmpty()) {
+            EmptyState(Icons.Outlined.VideocamOff, stringResource(R.string.no_cameras), null)
+            return@BoxWithConstraints
+        }
+        val gap = 6.dp
+        // The number of columns that gives the largest 16:9 tiles.
+        val n = cams.size
+        val columns = (1..n).maxBy { c ->
+            val rows = (n + c - 1) / c
+            val w = (maxWidth - gap * (c - 1)) / c
+            val h = (maxHeight - gap * (rows - 1)) / rows
+            minOf(w.value, h.value * 16f / 9f)
+        }
+        val rows = (n + columns - 1) / columns
+        val tileWidth = (maxWidth - gap * (columns - 1)) / columns
+        val tileHeight = minOf((maxHeight - gap * (rows - 1)) / rows, tileWidth * 9f / 16f)
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)) {
+            for (r in 0 until rows) {
+                Row(Modifier.fillMaxWidth().height(tileHeight), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
+                    for (c in 0 until columns) {
+                        val i = r * columns + c
+                        if (i >= n) break
+                        val (conn, cam) = cams[i]
+                        CameraTile(conn, cam, Modifier.fillMaxHeight().width(tileWidth)
+                            .then(if (i == 0) Modifier.focusRequester(first) else Modifier)
+                                                        // The white ring shows the focus; Material's grey shade would dull the video.
+                            .clickable(interactionSource = null, indication = null) { nav.navigate(CameraRoute(conn.id, cam.name)) }, wall = true)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun TileWithMenu(conn: ServerConnection, cam: CameraConfig, wholePicture: Boolean, fill: Boolean = false) {
     val nav = LocalNav.current

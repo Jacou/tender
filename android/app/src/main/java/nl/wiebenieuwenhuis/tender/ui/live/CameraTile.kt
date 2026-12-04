@@ -67,9 +67,13 @@ import nl.wiebenieuwenhuis.tender.ui.components.RefreshingImage
 import nl.wiebenieuwenhuis.tender.ui.components.StatusDot
 import nl.wiebenieuwenhuis.tender.ui.theme.Palette
 
-/** A camera in the Live grid: its latest picture (or live video), objects, motion, and the red outline while an object moves. */
+/**
+ * A camera in the Live grid: its latest picture (or live video), objects, motion, and the red outline while an object moves.
+ * `wall`: a tile of the TV's camera wall: always live, the whole picture, its name on the picture.
+ */
 @Composable
-fun CameraTile(conn: ServerConnection, camera: CameraConfig, modifier: Modifier = Modifier, wholePicture: Boolean = false, fill: Boolean = false) {
+fun CameraTile(conn: ServerConnection, camera: CameraConfig, modifier: Modifier = Modifier, wholePicture: Boolean = false, fill: Boolean = false,
+    wall: Boolean = false) {
     val status = Palette.status
     val on = conn.isCameraEnabled(camera)
     val online = on && conn.isCameraOnline(camera.name)
@@ -95,7 +99,7 @@ fun CameraTile(conn: ServerConnection, camera: CameraConfig, modifier: Modifier 
             // With `fill` the picture takes the height the grid gives the tile (TileBand) and shows the
             // camera's whole picture inside it; otherwise the camera's own shape for one tile per row,
             // or 16:10 so tiles side by side line up.
-            (if (fill) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().aspectRatio(if (wholePicture) camera.aspectRatio else 16f / 10f))
+            (if (wall) Modifier.fillMaxSize() else if (fill) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().aspectRatio(if (wholePicture) camera.aspectRatio else 16f / 10f))
                 .clip(shape)
                 .border(if (tracking) 1.5.dp else 1.dp, if (tracking) status.recording else MaterialTheme.colorScheme.outlineVariant, shape)
                 .onSizeChanged { widthPx = it.width },
@@ -111,10 +115,10 @@ fun CameraTile(conn: ServerConnection, camera: CameraConfig, modifier: Modifier 
                     val factor = if (AppModel.isExpensiveNetwork) 2.5 else 1.0
                     val refresh = if (online) ((if (objects.isEmpty()) 6 else 2) * factor * 1000).toLong() else 0L
                     RefreshingImage(client.latestImageUrl(camera.name, 270), refresh, Modifier.fillMaxSize().alpha(if (online) 1f else 0.4f),
-                        contentScale = if (fill) ContentScale.Fit else ContentScale.Crop)
+                        contentScale = if (fill || wall) ContentScale.Fit else ContentScale.Crop)
                     val stream = tileStream(conn, camera, widthPx)
-                    if (online && stream != null && (AppModel.showsLiveGrid || (AppModel.autoLive && autoLiveOn))) {
-                        TileLivePlayer(conn, client, camera, stream.name, Modifier.fillMaxSize(), fill = !fill)
+                    if (online && stream != null && (wall || AppModel.showsLiveGrid || (AppModel.autoLive && autoLiveOn))) {
+                        TileLivePlayer(conn, client, camera, stream.name, Modifier.fillMaxSize(), fill = !fill && !wall)
                     }
                 }
             }
@@ -135,8 +139,11 @@ fun CameraTile(conn: ServerConnection, camera: CameraConfig, modifier: Modifier 
                 if (detectOff) SwitchedOffIcon(detect = true)
                 if (recordOff) SwitchedOffIcon(detect = false)
             }
+            if (wall) Text(camera.displayName, Modifier.align(Alignment.BottomStart).padding(8.dp)
+                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+                color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
-        Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!wall) Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(camera.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(4.dp))

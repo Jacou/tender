@@ -1,5 +1,13 @@
 package nl.wiebenieuwenhuis.tender.ui.playback
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -547,11 +555,37 @@ fun PlaybackTimeline(
         onPinchEnd = { pinchBase = null }
     }
 
+    // On a TV the remote scrubs: up for later, down for earlier, a row per press and faster
+    // while held; the moment is used when the key is let go. Left and right leave the timeline.
+    var keyTime by remember { mutableStateOf<Double?>(null) }
+    DisposableEffect(Unit) { onDispose { if (nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) nl.wiebenieuwenhuis.tender.ui.components.Tv.arrowsTaken = false } }
+    val tvScrub = if (!nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) Modifier else Modifier
+        .onFocusChanged { nl.wiebenieuwenhuis.tender.ui.components.Tv.arrowsTaken = it.isFocused }
+        .onKeyEvent { e ->
+            val dir = when (e.key) { Key.DirectionUp -> 1; Key.DirectionDown -> -1; else -> return@onKeyEvent false }
+            when (e.type) {
+                KeyEventType.KeyDown -> {
+                    val from = keyTime ?: wallTime()
+                    val rows = if (e.nativeKeyEvent.repeatCount > 8) 4 else 1
+                    val t = clamp(from + dir * rows * secondsPerRow)
+                    // At either end the arrow moves the focus out instead.
+                    if (t == from && keyTime == null) return@onKeyEvent false
+                    keyTime = t
+                    onScrub(t)
+                    true
+                }
+                KeyEventType.KeyUp -> { keyTime?.let { onScrubEnd(it, 0.0) }; keyTime = null; true }
+                else -> false
+            }
+        }
+        .focusable()
+
     BoxWithConstraints(modifier.clipToBounds()) {
         Canvas(
             Modifier
                 .fillMaxSize()
                 .onSizeChanged { height = it.height.toFloat() }
+                .then(tvScrub)
                 .pointerInput(Unit) { timelineGestures(vertical = true) { handler } },
         ) {
             val now = wallTime()

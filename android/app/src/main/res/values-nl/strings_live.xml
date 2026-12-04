@@ -12,6 +12,7 @@
     <string name="nothing_moving">Er beweegt nu niets</string>
     <string name="nothing_moving_info">Camera\'s verschijnen hier zolang Frigate een bewegend object volgt.</string>
     <string name="no_cameras">Geen camera\'s</string>
+    <string name="camera_wall">Volledig scherm</string>
     <string name="group_has_no_cameras">Deze groep heeft geen camera\'s.</string>
     <string name="group_has_no_cameras_on">Deze groep heeft geen camera\'s op %1$s.</string>
     <string name="delete_named">%1$s verwijderen?</string>

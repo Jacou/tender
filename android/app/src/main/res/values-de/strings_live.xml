@@ -12,6 +12,7 @@
     <string name="nothing_moving">Gerade bewegt sich nichts</string>
     <string name="nothing_moving_info">Kameras erscheinen hier, während Frigate ein bewegtes Objekt verfolgt.</string>
     <string name="no_cameras">Keine Kameras</string>
+    <string name="camera_wall">Vollbild</string>
     <string name="group_has_no_cameras">Diese Gruppe hat keine Kameras.</string>
     <string name="group_has_no_cameras_on">Diese Gruppe hat keine Kameras auf %1$s.</string>
     <string name="delete_named">%1$s löschen?</string>

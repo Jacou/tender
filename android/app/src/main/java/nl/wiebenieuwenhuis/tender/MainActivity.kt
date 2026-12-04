@@ -35,6 +35,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         current = this
         pendingUri = intent?.data
+        // TV: the keyboard only when a text field asks for it, not by itself when the window gets
+        // focus back (Android shows it then on large screens, also over the Live grid).
+        if (nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) window.setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         setContent { TenderTheme { AppRoot(this) } }
         ProcessLifecycleOwner.get().lifecycle.addObserver(foreground)
         LocalNetwork.update(this)
