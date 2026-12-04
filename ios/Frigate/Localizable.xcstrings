@@ -17481,22 +17481,6 @@
         }
       }
     },
-    "Push address: %@… (%@)": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Push-Adresse: %1$@… (%2$@)"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pushadres: %1$@… (%2$@)"
-          }
-        }
-      }
-    },
     "Send test notification": {
       "localizations": {
         "de": {

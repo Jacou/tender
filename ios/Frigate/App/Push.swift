@@ -338,15 +338,11 @@ struct PushSettingsView: View {
                     serverRow(conn)
                 }
 
-                Group {
-                    if let token = push.deviceToken {
-                        Text("Push address: \(String(token.prefix(12)))… (\(PushManager.environment))")
-                    } else if let error = push.registrationError {
-                        Text(error)
-                    }
+                if push.deviceToken == nil, let error = push.registrationError {
+                    Text(error)
+                        .font(.system(size: 12)).foregroundStyle(Theme.textSecondary).textSelection(.enabled)
+                        .padding(.top, 6)
                 }
-                .font(.system(size: 12)).foregroundStyle(Theme.textSecondary).textSelection(.enabled)
-                .padding(.top, 6)
             }
             .padding(.horizontal, 16).readableWidth()
             .padding(.bottom, 24)
@@ -382,6 +378,12 @@ struct PushSettingsView: View {
             }
             if let error = push.errors[id] {
                 Text(error).font(.system(size: 13)).foregroundStyle(Theme.warning)
+            } else if !on && conn.client == nil {
+                // Turning on needs the server: the app asks Frigate for its key.
+                Group {
+                    if case .connecting = conn.status { Text(L("Connecting…")) } else { Text(L("The server is offline.")) }
+                }
+                .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
             }
             if on && push.needsRestart.contains(id) {
                 Text("Frigate sends notifications to this device after a restart.")
