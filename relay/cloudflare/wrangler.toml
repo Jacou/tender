@@ -3,9 +3,14 @@ name = "tender-relay"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
-# Logs in the dashboard (Workers, tender-relay, Logs) and with `npx wrangler tail`.
+# The relay's own log lines in the dashboard (Workers, tender-relay, Logs) and with
+# `npx wrangler tail`. No invocation logs: they would keep each request's headers, and a push
+# carries the email address of the Frigate server's VAPID claims (see PRIVACY.md).
 [observability]
 enabled = true
+
+[observability.logs]
+invocation_logs = false
 
 [[d1_databases]]
 binding = "DB"
