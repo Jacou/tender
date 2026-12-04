@@ -21,11 +21,15 @@ Frigate do not see a difference. It runs on Workers' free plan.
 | | Free plan | The relay uses |
 |---|---|---|
 | Requests | 100,000 a day | one per push, subscription change or health check |
-| CPU time | 10 ms per request | a few ms (estimated: signatures are WebCrypto, TLS is Cloudflare's); `npx wrangler tail` shows the real figure |
+| CPU time | 10 ms per request | 3–7 ms per push; 11–12 ms on an instance's first request (measured December 2026, `npx wrangler tail`) |
 | D1 | 5 million rows read, 100,000 written a day; 5 GB | 1–2 rows read per push; a write per subscription change and per token renewal |
 | Logs | Workers Logs, a few days | one line per request |
 
-Waiting for Apple or Google does not count as CPU time.
+Waiting for Apple or Google does not count as CPU time. The free plan let the first requests
+over 10 ms through; if pushes ever fail with error 1102 (exceeded resource limits), the paid
+plan (30 s CPU) solves it.
+
+Measured on the deployed Worker in December 2026: both the socket and `fetch()` reach APNs.
 
 ## Deploying
 
