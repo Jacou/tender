@@ -96,7 +96,17 @@ final class PushManager {
 
     // MARK: Turning it on and off
 
-    func enable(_ conn: ServerConnection) async {
+    /// What Frigate's own settings still lack before it sends notifications: an email address,
+    /// and notifications switched on (for all cameras or at least one).
+    struct FrigateSetup: Equatable {
+        var email: Bool
+        var enable: Bool
+    }
+
+    /// Turns notifications on for a server. When Frigate's settings are not ready and the user may
+    /// change them (an admin), it stops and returns what is missing, for `setUpFrigate`.
+    @discardableResult
+    func enable(_ conn: ServerConnection) async -> FrigateSetup? {
         let serverID = conn.server.id
         busy.insert(serverID)
         errors[serverID] = nil
@@ -104,9 +114,17 @@ final class PushManager {
         do {
             guard let client = conn.client else { throw PushError.offline }
             let relayURL = Self.relayURL
-            // Without an email address Frigate sends no notifications at all.
+            // Without an email address Frigate sends no notifications at all; without notifications
+            // on somewhere it refuses its key.
             let config = try JSONSerialization.jsonObject(with: try await client.data("api/config")) as? [String: Any]
-            let email = (config?["notifications"] as? [String: Any])?["email"] as? String
+            let notifications = config?["notifications"] as? [String: Any]
+            let email = notifications?["email"] as? String
+            let cameraOn = ((config?["cameras"] as? [String: Any]) ?? [:]).values.contains { raw in
+                let camera = raw as? [String: Any]
+                return (camera?["enabled"] as? Bool ?? true) && ((camera?["notifications"] as? [String: Any])?["enabled"] as? Bool ?? false)
+            }
+            let setup = FrigateSetup(email: email?.isEmpty ?? true, enable: !(notifications?["enabled"] as? Bool ?? false) && !cameraOn)
+            if (setup.email || setup.enable) && conn.isAdmin { return setup }
             guard let email, !email.isEmpty else { throw PushError.noEmail }
             let token = try await token()
 
@@ -148,6 +166,37 @@ final class PushManager {
         } catch {
             errors[serverID] = error.localizedDescription
         }
+        return nil
+    }
+
+    /// Fills in what `enable` found missing in Frigate's settings, as Frigate's own notification
+    /// settings save it, then turns notifications on for the server.
+    func setUpFrigate(_ conn: ServerConnection, _ setup: FrigateSetup, email: String) async {
+        let serverID = conn.server.id
+        errors[serverID] = nil
+        var node: [String: Any] = [:]
+        if setup.email {
+            let email = email.trimmingCharacters(in: .whitespaces)
+            let parts = email.split(separator: "@", omittingEmptySubsequences: false)
+            guard parts.count == 2, !parts[0].isEmpty, parts[1].contains("."), !email.contains(" ") else {
+                errors[serverID] = L("Enter a valid email address.")
+                return
+            }
+            node["email"] = email
+        }
+        if setup.enable { node["enabled"] = true }
+        busy.insert(serverID)
+        do {
+            guard let client = conn.client else { throw PushError.offline }
+            try await client.setConfig(["notifications": node], requiresRestart: false,
+                                       updateTopic: ConfigTopics.topic(section: "notifications", camera: nil))
+        } catch {
+            busy.remove(serverID)
+            errors[serverID] = error.localizedDescription
+            return
+        }
+        busy.remove(serverID)
+        await enable(conn)
     }
 
     func restartFrigate(_ conn: ServerConnection) async {
@@ -324,6 +373,12 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 struct PushSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmRestart: UUID?
+    /// The server whose Frigate settings still lack something, and what (see `PushManager.enable`).
+    @State private var setupFor: UUID?
+    @State private var setup: PushManager.FrigateSetup?
+    @State private var askEmail = false
+    @State private var askEnable = false
+    @State private var email = ""
     private var push: PushManager { .shared }
 
     var body: some View {
@@ -358,6 +413,34 @@ struct PushSettingsView: View {
         } message: {
             Text("Live view, recording and detection stop for about half a minute.")
         }
+        .textPrompt(L("Notification email"), isPresented: $askEmail, text: $email, placeholder: L("e.g. example@email.com"),
+                    email: true, message: emailMessage, confirm: L("Save")) { finishSetup() }
+        .alert(L("Turn on notifications in Frigate?"), isPresented: $askEnable) {
+            Button(L("Turn on")) { finishSetup() }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text("Notifications are off in Frigate. Tender turns them on for all cameras; you can turn them off per camera in the server's settings.")
+        }
+    }
+
+    private var emailMessage: String {
+        // Frigate asks for it (its push sender's contact); the relay does not read it.
+        let required = L("Frigate requires an email address before it sends notifications. Tender only saves it in Frigate's settings and does nothing else with it.")
+        return setup?.enable == true ? required + " " + L("Tender also turns on notifications in Frigate, for all cameras.") : required
+    }
+
+    /// Frigate's settings were not ready: ask for what is missing, then save it and carry on.
+    private func turnOn(_ conn: ServerConnection) async {
+        guard let need = await push.enable(conn) else { return }
+        setupFor = conn.server.id
+        setup = need
+        email = ""
+        if need.email { askEmail = true } else { askEnable = true }
+    }
+
+    private func finishSetup() {
+        guard let id = setupFor, let setup, let conn = model.connections[id] else { return }
+        Task { await push.setUpFrigate(conn, setup, email: email) }
     }
 
     private func serverRow(_ conn: ServerConnection) -> some View {
@@ -371,7 +454,7 @@ struct PushSettingsView: View {
                     ProgressView().controlSize(.small)
                 }
                 Toggle("", isOn: Binding(get: { on }, set: { value in
-                    Task { value ? await push.enable(conn) : await push.disable(id) }
+                    Task { value ? await turnOn(conn) : await push.disable(id) }
                 }))
                 .labelsHidden()
                 .disabled(push.busy.contains(id) || (!on && conn.client == nil))

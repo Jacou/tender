@@ -1769,6 +1769,22 @@
         }
       }
     },
+    "A valid email is required and will be used to notify you if there are any issues with the push service.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine gültige E-Mail-Adresse ist erforderlich und wird verwendet, um dich zu benachrichtigen, falls es Probleme mit dem Push-Dienst gibt."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een geldig e-mailadres is verplicht en wordt gebruikt om je te waarschuwen als er problemen zijn met de pushmeldingsdienst."
+          }
+        }
+      }
+    },
     "Acknowledge": {
       "localizations": {
         "de": {
@@ -4489,6 +4505,22 @@
         }
       }
     },
+    "e.g. example@email.com": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "z. B. example@email.com"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bijv. voorbeeld@email.com"
+          }
+        }
+      }
+    },
     "Each class needs its own name.": {
       "localizations": {
         "de": {
@@ -4569,6 +4601,22 @@
         }
       }
     },
+    "Email": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-mail"
+          }
+        }
+      }
+    },
     "Enabled": {
       "localizations": {
         "de": {
@@ -4597,6 +4645,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verrijkingen"
+          }
+        }
+      }
+    },
+    "Enter a valid email address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib eine gültige E-Mail-Adresse ein."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vul een geldig e-mailadres in."
           }
         }
       }
@@ -5525,6 +5589,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Frigate weigerde de configuratie"
+          }
+        }
+      }
+    },
+    "Frigate requires an email address before it sends notifications. Tender only saves it in Frigate's settings and does nothing else with it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate verlangt eine E-Mail-Adresse, bevor es Benachrichtigungen schickt. Tender speichert sie nur in den Einstellungen von Frigate und macht sonst nichts damit."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate vereist een e-mailadres voordat het meldingen stuurt. Tender bewaart het alleen in de instellingen van Frigate en doet er verder niets mee."
           }
         }
       }
@@ -8088,6 +8168,22 @@
         }
       }
     },
+    "Notification email": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail für Benachrichtigungen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-mailadres voor meldingen"
+          }
+        }
+      }
+    },
     "Notifications": {
       "localizations": {
         "de": {
@@ -8100,6 +8196,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meldingen"
+          }
+        }
+      }
+    },
+    "Notifications are off in Frigate. Tender turns them on for all cameras; you can turn them off per camera in the server's settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigungen sind in Frigate aus. Tender schaltet sie für alle Kameras ein; pro Kamera schaltest du sie in den Einstellungen des Servers aus."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen staan uit in Frigate. Tender zet ze aan voor alle camera's; per camera zet je ze uit in de instellingen van de server."
           }
         }
       }
@@ -12140,6 +12252,22 @@
         }
       }
     },
+    "Tender also turns on notifications in Frigate, for all cameras.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tender schaltet auch die Benachrichtigungen in Frigate ein, für alle Kameras."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tender zet ook de meldingen in Frigate aan, voor alle camera's."
+          }
+        }
+      }
+    },
     "Tender for Frigate · connects directly to your Frigate NVR servers. Not affiliated with the Frigate project.": {
       "localizations": {
         "de": {
@@ -13512,6 +13640,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Probeer opnieuw"
+          }
+        }
+      }
+    },
+    "Turn on": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einschalten"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet aan"
+          }
+        }
+      }
+    },
+    "Turn on notifications in Frigate?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigungen in Frigate einschalten?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen in Frigate aanzetten?"
           }
         }
       }
