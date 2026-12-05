@@ -56,6 +56,8 @@ object Http {
             .sslSocketFactory(ClientCertificate.newSocketFactory(), ClientCertificate.serverTrustManager)
             // Also a server certificate the user trusts, which is not made for the address used.
             .hostnameVerifier(ServerTrust.hostnameVerifier())
+            // Extra headers for a proxy in front of a server ([ProxyHeaders]), on every request and socket.
+            .addInterceptor(ProxyHeaders.HeaderInterceptor())
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .callTimeout(0, TimeUnit.SECONDS)

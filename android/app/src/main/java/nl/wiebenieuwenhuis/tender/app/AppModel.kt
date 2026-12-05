@@ -1,6 +1,7 @@
 package nl.wiebenieuwenhuis.tender.app
 
 import android.content.Context
+import nl.wiebenieuwenhuis.tender.api.ProxyHeaders
 import nl.wiebenieuwenhuis.tender.api.ClientCertificate
 import android.net.ConnectivityManager
 import android.net.Network
@@ -174,6 +175,7 @@ object AppModel {
 
     fun delete(server: ServerConfig) {
         server.password = null
+        ProxyHeaders.remove(server.id)
         connections[server.id]?.stopActivityFeed()
         servers.removeAll { it.id == server.id }
         connections.remove(server.id)

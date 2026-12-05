@@ -153,7 +153,8 @@ final class PushManager {
                 serverID: serverID, serverName: conn.server.name, urls: Self.urls(conn.server),
                 privateKey: key.rawRepresentation, auth: auth, token: token, environment: Self.environment,
                 cameraNames: Dictionary(conn.cameras.map { ($0.name, $0.displayName) }) { a, _ in a },
-                authToken: Self.authToken(conn.server))
+                authToken: Self.authToken(conn.server),
+                headers: { let h = ProxyHeaders.dictionary(ProxyHeaders.stored(for: serverID)); return h.isEmpty ? nil : h }())
             do {
                 try await client.post("api/notifications/register", json: ["sub": [
                     "endpoint": created.endpoint,
@@ -258,6 +259,8 @@ final class PushManager {
                 if !cameras.isEmpty { updated.cameraNames = Dictionary(cameras.map { ($0.name, $0.displayName) }) { a, _ in a } }
                 if let token = Self.authToken(server) { updated.authToken = token }
             }
+            let headers = ProxyHeaders.dictionary(ProxyHeaders.stored(for: server.id))
+            updated.headers = headers.isEmpty ? nil : headers
             if updated != sub {
                 subscriptions[i] = updated
                 changed = true

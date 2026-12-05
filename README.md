@@ -146,7 +146,7 @@ of them.
 | Classification | Frigate's custom classification models: examples, training and the new-model wizard |
 | Notifications | Frigate's own notifications as native push notifications (iPhone, iPad and Android), switched on per server: the camera, what it saw, who and the zones, in your language, with a thumbnail; a newer notification for the same review replaces the earlier one, and tapping one opens it. Frigate's notifications can also be paused and resumed per camera |
 | Chat | Ask Frigate's GenAI chat about your cameras and events, with streamed answers (when a server has a GenAI provider with the chat role, Frigate 0.18+) |
-| Settings | Servers (add, edit, remove, reorder; login, a remote address and a client certificate), Live settings, and per server Frigate's own settings: cameras, record, detect, objects, motion, review, audio, enrichments, profiles, users, zones and masks (with an editor), streams, camera address, add-camera wizard, system status and logs, config editor, Frigate's web interface, restart |
+| Settings | Servers (add, edit, remove, reorder; login, a remote address, a client certificate and custom headers), Live settings, and per server Frigate's own settings: cameras, record, detect, objects, motion, review, audio, enrichments, profiles, users, zones and masks (with an editor), streams, camera address, add-camera wizard, system status and logs, config editor, Frigate's web interface, restart |
 | Android TV | Runs on Android TV with the remote: Live as a camera wall that fills the screen when you leave the remote alone, panels instead of menus, hold OK for more on a card, horizontal timelines, and the screen stays on while Live plays |
 | Everywhere | Pinch to zoom on live and recorded video, lighter streams on mobile data, landscape with an overlay that hides on tap, English, Dutch and German (follows the device language) |
 
@@ -160,6 +160,10 @@ one. An optional remote address is used when the primary address is unreachable.
 For a proxy that asks for a client certificate (Cloudflare mTLS, nginx `ssl_verify_client`), a
 server can carry one: a `.p12` in the Keychain (this device only) on iOS and the Mac, a certificate
 from the Android key store on Android. See [docs/client-certificates.md](docs/client-certificates.md).
+
+For a proxy or tunnel that lets a request through only with a header (Pangolin's header
+authentication, Cloudflare Access service tokens), a server can carry custom headers, sent only to
+that server's addresses. See [docs/custom-headers.md](docs/custom-headers.md).
 
 ## Implementation notes
 
@@ -176,6 +180,11 @@ from the Android key store on Android. See [docs/client-certificates.md](docs/cl
   ExoPlayer, websockets) carries a key manager that picks the certificate by host, and the web
   views use `CertificateWebViewClient`. Changing a certificate drops pooled connections and the web
   views' remembered answers.
+- **Custom headers.** `ProxyHeaders` keeps them per server with the password and maps each of the
+  server's hosts to them. On iOS the URL sessions carry them as `httpAdditionalHeaders`, `HLSProxy`
+  and `RemoteImage` add them per request, and playback of such a server goes through `HLSProxy`. On
+  Android an interceptor on the one OkHttp client adds them. Web views get them on the first load
+  only.
 - **Motion activity** is requested per camera: when several cameras are requested at once, Frigate
   merges them into one series.
 - **Live objects** come from Frigate's websocket: `camera_activity` once on connecting, then the

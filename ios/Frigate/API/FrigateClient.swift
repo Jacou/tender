@@ -40,6 +40,9 @@ final class FrigateClient: @unchecked Sendable {
         config.httpCookieStorage = .shared
         config.httpShouldSetCookies = true
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        // Extra headers for a proxy in front of the server (`ProxyHeaders`), on every request and socket.
+        let headers = ProxyHeaders.forHost(baseURL.host, choice: certificate)
+        if !headers.isEmpty { config.httpAdditionalHeaders = headers }
         // The delegate presents a client certificate when the server (its proxy) asks for one.
         let delegate = certificate.map { ClientCertificateDelegate(choice: $0) } ?? .shared
         self.session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)

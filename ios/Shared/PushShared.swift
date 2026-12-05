@@ -36,6 +36,8 @@ enum PushShared {
         var cameraNames: [String: String]? = nil
         /// Frigate's sign-in cookie, for the review and thumbnail when the server has auth on.
         var authToken: String? = nil
+        /// Extra headers for a proxy in front of the server (the app's `ProxyHeaders`).
+        var headers: [String: String]? = nil
     }
 
     private static var query: [String: Any] {

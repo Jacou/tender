@@ -1,5 +1,7 @@
 package nl.wiebenieuwenhuis.tender.ui.servers
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -24,10 +26,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -63,8 +67,11 @@ import nl.wiebenieuwenhuis.tender.api.ClientCertificate
 import nl.wiebenieuwenhuis.tender.api.Format
 import nl.wiebenieuwenhuis.tender.api.FrigateClient
 import nl.wiebenieuwenhuis.tender.api.FrigateException
+import nl.wiebenieuwenhuis.tender.api.FrigateJson
 import nl.wiebenieuwenhuis.tender.api.Http
 import nl.wiebenieuwenhuis.tender.api.L
+import nl.wiebenieuwenhuis.tender.api.ProxyHeader
+import nl.wiebenieuwenhuis.tender.api.ProxyHeaders
 import nl.wiebenieuwenhuis.tender.api.ServerAddress
 import nl.wiebenieuwenhuis.tender.api.ServerTrust
 import nl.wiebenieuwenhuis.tender.api.await
@@ -105,6 +112,10 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
     var remoteUrl by rememberSaveable { mutableStateOf(existing?.remoteUrl ?: "") }
     var certAlias by rememberSaveable { mutableStateOf(existing?.certAlias) }
     var certName by remember { mutableStateOf<String?>(null) }
+    /** Extra headers for a proxy in front of Frigate ([ProxyHeaders]), as changed here; saved with the server. */
+    var headers by rememberSaveable(stateSaver = proxyHeadersSaver) {
+        mutableStateOf(existing?.let { ProxyHeaders.stored(it.id) } ?: emptyList())
+    }
     LaunchedEffect(certAlias) { certName = certAlias?.let { a -> withContext(Dispatchers.IO) { ClientCertificate.name(a) } } }
     val activity = LocalActivity.current
     var testing by remember { mutableStateOf(false) }
@@ -118,7 +129,7 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
     var remoteResult by remember { mutableStateOf<AddressResult?>(null) }
     // One address worked and the other did not: the next press saves anyway.
     var saveAnyway by remember { mutableStateOf(false) }
-    LaunchedEffect(url, remoteUrl, username, password, useRemote) {
+    LaunchedEffect(url, remoteUrl, username, password, useRemote, headers) {
         localResult = null; remoteResult = null; saveAnyway = false
     }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -147,9 +158,10 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
         val wantsRemote = useRemote && remoteUrl.isNotBlank()
         val remoteGuesses = if (wantsRemote) ServerAddress.candidates(remoteUrl) else emptyList()
         if (wantsRemote && remoteGuesses.isEmpty()) { error = FrigateException.InvalidUrl().message; return@launch }
+        headersProblem(headers, context)?.let { error = it; return@launch }
         testing = true
         // The test uses the certificates chosen here (or none), before anything is saved.
-        val testHttp = ClientCertificate.testClient(certAlias, guesses + remoteGuesses, trusted.toSet())
+        val testHttp = ClientCertificate.testClient(certAlias, guesses + remoteGuesses, trusted.toSet(), ProxyHeaders.map(headers))
         try {
             // Android 17: a server at home (or a name that resolves to one) needs local network access.
             val local = !LocalNetwork.granted &&
@@ -231,6 +243,8 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
             }
             url = baseStr
             remoteBase?.let { remoteUrl = it.toString().trimEnd('/') }
+            // Before saving the server, which picks up its headers.
+            ProxyHeaders.save(server.id, headers)
             AppModel.save(server, password.ifEmpty { null })
             if (!onboarding) nav.popBackStack()
         } finally {
@@ -291,6 +305,7 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
                         else TextButton(onClick = { confirmRemoveCertificate = true }) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
                     }
                 }
+                HeadersCard(headers) { headers = it }
                 // Another certificate: the message about the last test no longer applies.
                 LaunchedEffect(certAlias) { error = null }
                 error?.let {
@@ -353,6 +368,64 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
 private data class AddressResult(val message: String?)
 
 /** Whether an address worked in the last test, under its field. Only with a remote address too. */
+private val proxyHeadersSaver = androidx.compose.runtime.saveable.Saver<List<ProxyHeader>, String>(
+    save = { FrigateJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(ProxyHeader.serializer()), it) },
+    restore = { runCatching { FrigateJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ProxyHeader.serializer()), it) }.getOrNull() },
+)
+
+/** What is wrong with the headers, if anything. */
+private fun headersProblem(headers: List<ProxyHeader>, context: android.content.Context): String? {
+    for (h in headers) {
+        val name = h.name.trim()
+        if (name.isEmpty()) {
+            if (h.value.isNotBlank()) return context.getString(R.string.headers_need_name)
+            continue
+        }
+        if (!ProxyHeaders.isValidName(name)) return context.getString(R.string.headers_invalid_name, name)
+        if (!ProxyHeaders.isValidValue(h.value)) return context.getString(R.string.headers_invalid_value)
+    }
+    return null
+}
+
+/**
+ * Extra headers for a proxy or tunnel in front of Frigate that lets requests through only with
+ * them (Pangolin's header authentication, Cloudflare Access service tokens).
+ */
+@Composable
+private fun HeadersCard(headers: List<ProxyHeader>, onChange: (List<ProxyHeader>) -> Unit) {
+    // A header just added: its name field gets the focus.
+    var focusId by remember { mutableStateOf<String?>(null) }
+    SectionCard {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.headers), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(if (headers.isEmpty()) R.string.headers_subtitle else R.string.headers_sent),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { val added = ProxyHeader(); focusId = added.id; onChange(headers + added) }) { Text(stringResource(R.string.add)) }
+            }
+            for (header in headers) {
+                val nameFocus = remember(header.id) { FocusRequester() }
+                if (header.id == focusId) LaunchedEffect(header.id) { nameFocus.requestFocus(); focusId = null }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(header.name, { v -> onChange(headers.map { if (it.id == header.id) it.copy(name = v) else it }) },
+                            label = { Text(stringResource(R.string.header_name)) }, placeholder = { Text("Authorization") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(nameFocus),
+                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None))
+                        PasswordField(header.value, { v -> onChange(headers.map { if (it.id == header.id) it.copy(value = v) else it }) },
+                            stringResource(R.string.header_value))
+                    }
+                    IconButton(onClick = { onChange(headers.filter { it.id != header.id }) }) {
+                        Icon(Icons.Filled.RemoveCircle, contentDescription = stringResource(R.string.remove_header), tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ResultLine(result: AddressResult) {
     val works = result.message == null

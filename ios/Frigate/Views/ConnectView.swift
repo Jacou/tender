@@ -25,6 +25,10 @@ struct ConnectView: View {
     @State private var certificatePassword = ""
     @State private var askCertificatePassword = false
     @State private var confirmRemoveCertificate = false
+    /// Extra headers for a proxy in front of Frigate (`ProxyHeaders`), as changed here; saved with the server.
+    @State private var headers: [ProxyHeader] = []
+    @State private var showHeaderValues = false
+    @FocusState private var headerFocus: String?
     /// Fingerprints of the server certificates trusted here (`ServerTrust`); saved with the server.
     @State private var trusted: Set<String> = []
     /// A certificate the system does not trust, waiting for the user to trust it or not.
@@ -82,6 +86,7 @@ struct ConnectView: View {
                         resultLine(.remote)
                     }
                     certificateRow
+                    headersSection
                 }
 
                 if let error {
@@ -188,6 +193,7 @@ struct ConnectView: View {
             }
         }
         .onChange(of: [url, remoteURL, username, password]) { resetResults() }
+        .onChange(of: headers) { resetResults() }
         .onChange(of: useRemote) { resetResults() }
         .onAppear(perform: populate)
         .task { if existing == nil { await scanner.scan() } }
@@ -226,6 +232,98 @@ struct ConnectView: View {
             }
         }
         .frame(minHeight: 44)
+    }
+
+    /// Extra headers for a proxy or tunnel in front of Frigate that lets requests through only
+    /// with them (Pangolin's header authentication, Cloudflare Access service tokens).
+    private var headersSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Headers").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.text)
+                    Text(headers.isEmpty ? L("For a proxy or tunnel that asks for them") : L("Sent with every request to this server"))
+                        .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
+                }
+                Spacer()
+                Button("Add") {
+                    let header = ProxyHeader(name: "", value: "")
+                    headers.append(header)
+                    DispatchQueue.main.async { headerFocus = header.id.uuidString + ".name" }
+                }
+                .font(.system(size: 15, weight: .semibold))
+            }
+            .frame(minHeight: 44)
+            ForEach($headers) { $header in
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(spacing: 8) {
+                        headerField(text: $header.name, placeholder: L("Name, e.g. Authorization"),
+                                    key: header.id.uuidString + ".name", label: L("Header name"))
+                        headerField(text: $header.value, placeholder: L("Value"),
+                                    key: header.id.uuidString + ".value", label: L("Header value"), secret: true)
+                    }
+                    Button {
+                        withAnimation { headers.removeAll { $0.id == header.id } }
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(Theme.destructive)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove header")
+                }
+            }
+        }
+    }
+
+    private func headerField(text: Binding<String>, placeholder: String, key: String, label: String, secret: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            Group {
+                if secret && !showHeaderValues {
+                    SecureField("", text: text, prompt: Text(placeholder).foregroundStyle(Color(hex: 0x7C8591)))
+                } else {
+                    TextField("", text: text, prompt: Text(placeholder).foregroundStyle(Color(hex: 0x7C8591)))
+                }
+            }
+            .focused($headerFocus, equals: key)
+            if secret {
+                Button {
+                    showHeaderValues.toggle()
+                    DispatchQueue.main.async { headerFocus = key }
+                } label: {
+                    Image(systemName: showHeaderValues ? "eye.slash" : "eye")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showHeaderValues ? "Hide values" : "Show values")
+            }
+        }
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .font(.system(size: 16))
+        .padding(.horizontal, 14)
+        .frame(height: 48)
+        .contentShape(Rectangle())
+        .onTapGesture { headerFocus = key }
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(headerFocus == key ? Theme.accent : Theme.controlBorder, lineWidth: 1))
+        .accessibilityLabel(label)
+    }
+
+    /// What is wrong with the headers, if anything.
+    private var headersProblem: String? {
+        for header in headers {
+            let name = header.name.trimmingCharacters(in: .whitespaces)
+            if name.isEmpty {
+                if !header.value.trimmingCharacters(in: .whitespaces).isEmpty { return L("Every header needs a name.") }
+                continue
+            }
+            if !ProxyHeaders.isValidName(name) { return L("“\(name)” can't be used as a header name.") }
+            if !ProxyHeaders.isValidValue(header.value) { return L("A header value can't contain a line break.") }
+        }
+        return nil
     }
 
     @ViewBuilder
@@ -350,6 +448,7 @@ struct ConnectView: View {
         password = s.password ?? ""
         remoteURL = s.remoteURL ?? ""
         useRemote = !(s.remoteURL ?? "").isEmpty
+        headers = ProxyHeaders.stored(for: s.id)
     }
 
     /// Tries the addresses (and the remote ones) at once.
@@ -366,6 +465,7 @@ struct ConnectView: View {
         error = nil
         let guesses = ServerAddress.candidates(url)
         guard !guesses.isEmpty else { error = FrigateError.invalidURL.localizedDescription; return }
+        if let problem = headersProblem { error = problem; return }
         testing = true
         defer { testing = false }
         // Without http(s) or a port, try the usual ones (at most a few seconds, all at once) and
@@ -374,7 +474,8 @@ struct ConnectView: View {
         let remoteGuesses = wantsRemote ? ServerAddress.candidates(remoteURL) : []
         if wantsRemote && remoteGuesses.isEmpty { error = FrigateError.invalidURL.localizedDescription; return }
         // The test uses the certificates chosen here (or none), before anything is saved.
-        let choice = ClientCertificate.Choice(certificateIdentity, trusted: trusted, for: guesses + remoteGuesses)
+        let choice = ClientCertificate.Choice(certificateIdentity, trusted: trusted, headers: ProxyHeaders.dictionary(headers),
+                                              for: guesses + remoteGuesses)
         var (localReach, remoteReach) = await reach(guesses, remoteGuesses, timeout: 4, certificate: choice)
         // Nothing replied at all (each try timed out): often a slow or new connection, such as the
         // first request on mobile data. Once more with longer to answer.
@@ -455,7 +556,10 @@ struct ConnectView: View {
         case .remove: ClientCertificate.remove(for: server.id)
         }
         certificate = .keep
+        ProxyHeaders.save(headers, for: server.id)
         model.save(server, password: password.isEmpty ? nil : password)
+        // The notification extension fetches thumbnails with the server's headers too.
+        Task { await PushManager.shared.sync(model) }
         if !isOnboarding { closePresented(dismiss) }
     }
 

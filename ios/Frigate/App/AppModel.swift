@@ -843,6 +843,7 @@ final class AppModel {
     func delete(_ server: ServerConfig) {
         server.password = nil
         ClientCertificate.remove(for: server.id)
+        ProxyHeaders.remove(for: server.id)
         servers.removeAll { $0.id == server.id }
         connections[server.id] = nil
         if scope == .server(server.id) { scope = .all }

@@ -1705,6 +1705,22 @@
         }
       }
     },
+    "A header value can't contain a line break.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Wert eines Headers darf keinen Zeilenumbruch enthalten."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De waarde van een header mag geen regeleinde bevatten."
+          }
+        }
+      }
+    },
     "A profile changes several cameras at once, for instance the indoor cameras off while you are home.": {
       "localizations": {
         "de": {
@@ -4745,6 +4761,22 @@
         }
       }
     },
+    "Every header needs a name.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder Header braucht einen Namen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke header heeft een naam nodig."
+          }
+        }
+      }
+    },
     "Every tile plays live video. Uses more data and battery.": {
       "localizations": {
         "de": {
@@ -4981,6 +5013,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Het CPU-gebruik van FFmpeg is hoog (gemiddeld %@%%)"
+          }
+        }
+      }
+    },
+    "For a proxy or tunnel that asks for them": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für einen Proxy oder Tunnel, der sie verlangt"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voor een proxy of tunnel die erom vraagt"
           }
         }
       }
@@ -6025,6 +6073,54 @@
         }
       }
     },
+    "Header name": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name des Headers"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naam van de header"
+          }
+        }
+      }
+    },
+    "Header value": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wert des Headers"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waarde van de header"
+          }
+        }
+      }
+    },
+    "Headers": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Header"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Headers"
+          }
+        }
+      }
+    },
     "Hidden": {
       "localizations": {
         "de": {
@@ -6085,6 +6181,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verberg wachtwoord"
+          }
+        }
+      }
+    },
+    "Hide values": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werte ausblenden"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waarden verbergen"
           }
         }
       }
@@ -7188,6 +7300,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Naam"
+          }
+        }
+      }
+    },
+    "Name, e.g. Authorization": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name, z. B. Authorization"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naam, bijv. Authorization"
           }
         }
       }
@@ -10132,6 +10260,22 @@
         }
       }
     },
+    "Remove header": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Header entfernen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Header verwijderen"
+          }
+        }
+      }
+    },
     "Remove server": {
       "localizations": {
         "de": {
@@ -10544,6 +10688,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "SCORE"
+          }
+        }
+      }
+    },
+    "Sent with every request to this server": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werden bei jeder Anfrage an diesen Server mitgeschickt"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meegestuurd met elk verzoek aan deze server"
+          }
+        }
+      }
+    },
+    "Show values": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werte anzeigen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waarden tonen"
           }
         }
       }
@@ -13912,6 +14088,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gebruikt de hoofdstream en schakelt over naar de substream met lagere kwaliteit als de hoofdstream niet beschikbaar is."
+          }
+        }
+      }
+    },
+    "Value": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wert"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waarde"
           }
         }
       }
@@ -17701,6 +17893,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zet eerst meldingen aan in de instellingen van Frigate."
+          }
+        }
+      }
+    },
+    "“%@” can't be used as a header name.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ kann nicht als Name eines Headers verwendet werden."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” kan niet als naam van een header worden gebruikt."
           }
         }
       }

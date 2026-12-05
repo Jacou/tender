@@ -129,7 +129,9 @@ final class NotificationService: UNNotificationServiceExtension {
     private static func session(_ sub: PushShared.Subscription) -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 5
-        if let token = sub.authToken { config.httpAdditionalHeaders = ["Cookie": "frigate_token=\(token)"] }
+        var headers = sub.headers ?? [:]
+        if let token = sub.authToken { headers["Cookie"] = "frigate_token=\(token)" }
+        if !headers.isEmpty { config.httpAdditionalHeaders = headers }
         return URLSession(configuration: config)
     }
 

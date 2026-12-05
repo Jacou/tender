@@ -66,6 +66,9 @@ enum ServerAddress {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = timeout
         config.timeoutIntervalForResource = timeout
+        // The candidates are one address in several forms (scheme, port): one host, one set of headers.
+        let headers = ProxyHeaders.forHost(candidates[0].host, choice: certificate)
+        if !headers.isEmpty { config.httpAdditionalHeaders = headers }
         let delegate = certificate.map { ClientCertificateDelegate(choice: $0) } ?? .shared
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.invalidateAndCancel() }

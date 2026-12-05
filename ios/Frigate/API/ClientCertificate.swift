@@ -208,10 +208,13 @@ enum ClientCertificate {
         let hosts: Set<String>
         /// Fingerprints of the server certificates trusted on the connect screen (`ServerTrust`).
         let trusted: Set<String>
+        /// The extra headers chosen on the connect screen (`ProxyHeaders`).
+        let headers: [String: String]
 
-        init(_ identity: SecIdentity?, trusted: Set<String> = [], for urls: [URL]) {
+        init(_ identity: SecIdentity?, trusted: Set<String> = [], headers: [String: String] = [:], for urls: [URL]) {
             self.identity = identity
             self.trusted = trusted
+            self.headers = headers
             hosts = Set(urls.compactMap { $0.host?.lowercased() })
         }
     }
@@ -219,6 +222,7 @@ enum ClientCertificate {
     /// Call when the servers change.
     static func update(servers: [ServerConfig]) {
         self.servers.withLock { $0 = servers.map(\.id) }
+        ProxyHeaders.update(servers: servers)
         var map: [String: SecIdentity] = [:]
         for server in servers {
             guard let identity = stored(for: server.id) else { continue }
@@ -243,14 +247,15 @@ enum ClientCertificate {
         return byHost.withLock { $0[host] }
     }
 
-    /// True when requests to `url` carry a certificate, or meet a server certificate trusted in
-    /// the app (`ServerTrust`).
+    /// True when requests to `url` carry a certificate or extra headers (`ProxyHeaders`), or meet a
+    /// server certificate trusted in the app (`ServerTrust`).
     static func applies(to url: URL) -> Bool {
-        (url.host.map { identity(forHost: $0) != nil } ?? false) || ServerTrust.applies(to: url)
+        (url.host.map { identity(forHost: $0) != nil } ?? false) || ServerTrust.applies(to: url) || ProxyHeaders.applies(to: url)
     }
 
-    /// The address to give AVFoundation, which cannot present a certificate nor accept one
-    /// trusted in the app: through `HLSProxy` when the server needs that, else `url` as it is.
+    /// The address to give AVFoundation, which cannot present a certificate, accept one trusted in
+    /// the app, nor add headers to every request: through `HLSProxy` when the server needs that,
+    /// else `url` as it is.
     static func playable(_ url: URL) -> URL {
         applies(to: url) ? HLSProxy.shared.url(for: url) : url
     }

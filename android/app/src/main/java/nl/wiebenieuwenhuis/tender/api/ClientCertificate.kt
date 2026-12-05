@@ -52,6 +52,7 @@ object ClientCertificate {
 
     /** Call when the servers change. */
     fun update(servers: List<ServerConfig>) {
+        ProxyHeaders.update(servers)
         val map = HashMap<String, String>()
         for (s in servers) {
             val alias = s.certAlias ?: continue
@@ -68,21 +69,29 @@ object ClientCertificate {
      * saved, and the server certificates it trusts for them. Only the test's own client uses it;
      * the rest of the app keeps the saved choice.
      */
-    data class Choice(val alias: String?, val hosts: Set<String>, val trusted: Set<String> = emptySet())
+    data class Choice(val alias: String?, val hosts: Set<String>, val trusted: Set<String> = emptySet(),
+                      /** The extra headers chosen on the connect screen ([ProxyHeaders]). */
+                      val headers: Map<String, String> = emptyMap())
 
     /**
      * A client for the connect screen's test: `alias` (also none: then no certificate, not the saved
      * server's) and the server certificates in `trusted` for these addresses. Its own TLS context and connection pool, so it neither reuses
      * nor leaves behind connections made with another choice. Close it with [closeTestClient].
      */
-    fun testClient(alias: String?, urls: List<HttpUrl>, trusted: Set<String> = emptySet()): OkHttpClient {
-        val choice = Choice(alias, urls.map { it.host.lowercase() }.toSet(), trusted)
+    fun testClient(alias: String?, urls: List<HttpUrl>, trusted: Set<String> = emptySet(),
+                   headers: Map<String, String> = emptyMap()): OkHttpClient {
+        val choice = Choice(alias, urls.map { it.host.lowercase() }.toSet(), trusted, headers)
         val trust = ServerTrust.TrustManager(trustManager, choice)
         val context = newContext(HostKeyManager(choice), trust)
         return Http.client.newBuilder()
             .connectionPool(ConnectionPool())
             .sslSocketFactory(newSocketFactory { context }, trust)
             .hostnameVerifier(ServerTrust.hostnameVerifier(choice))
+            .apply {
+                // The headers chosen here, not the saved server's.
+                interceptors().removeAll { it is ProxyHeaders.HeaderInterceptor }
+                addInterceptor(ProxyHeaders.HeaderInterceptor(choice))
+            }
             .build()
     }
 
