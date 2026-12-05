@@ -2,14 +2,14 @@
 
 # Tender for Frigate
 
-Native apps for [Frigate NVR](https://frigate.video) on iPhone, iPad, Mac and Android.
+Native apps for [Frigate NVR](https://frigate.video) on iPhone, iPad, Mac, Android and Android TV.
 Tender is an independent app, compatible with Frigate NVR; it is
 not affiliated with or endorsed by the Frigate project.
 
 | App | Folder | Built with | Requires | Get it |
 | --- | --- | --- | --- | --- |
 | iPhone, iPad and Mac | [`ios/`](ios) | SwiftUI, Mac Catalyst, no third-party dependencies | iOS 17, macOS 14, Xcode 26 | [App Store](https://apps.apple.com/app/id6833388470), [TestFlight](https://testflight.apple.com/join/s6KEWhy1) |
-| Android | [`android/`](android) | Kotlin, Jetpack Compose, Material 3 | Android 9 (API 28) | [Google Play](https://play.google.com/store/apps/details?id=nl.wiebenieuwenhuis.tender) |
+| Android and Android TV | [`android/`](android) | Kotlin, Jetpack Compose, Material 3 | Android 9 (API 28) | [Google Play](https://play.google.com/store/apps/details?id=nl.wiebenieuwenhuis.tender) |
 
 Both apps have the same screens and follow Frigate's web UI for names and flows. A feature or
 fix in one goes into the other too, unless the platform does not allow it.
@@ -79,6 +79,30 @@ The same screens in Kotlin and Jetpack Compose with Material 3, always dark like
   </tr>
 </table>
 
+### Android TV
+
+The same app on a TV, built for the remote: tabs at the top, the camera wall as the home screen
+(after 10 seconds the tabs step aside and the cameras fill the screen), menus as panels from the
+right, rows of cards with a large preview in Review and Explore, and a horizontal timeline in
+Playback and Motion: left and right skip 10 seconds, faster while you hold them.
+
+<p align="center"><img src="docs/screenshots/tv-1-live.jpg" width="820"><br><sub>Live: every camera of the group, with the newest alerts below</sub></p>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/tv-2-camera.jpg" width="410"><br><sub>Camera: the other cameras to zap to, buttons with words</sub></td>
+    <td align="center"><img src="docs/screenshots/tv-4-playback.jpg" width="410"><br><sub>Playback with the timeline</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/tv-3-review.jpg" width="410"><br><sub>Review</sub></td>
+    <td align="center"><img src="docs/screenshots/tv-6-explore.jpg" width="410"><br><sub>Explore</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/tv-5-motion.jpg" width="410"><br><sub>Motion</sub></td>
+    <td align="center"><img src="docs/screenshots/tv-7-settings.jpg" width="410"><br><sub>Settings</sub></td>
+  </tr>
+</table>
+
 ## Run
 
 **iOS, iPadOS and Mac:**
@@ -121,6 +145,7 @@ of them.
 | Notifications | Frigate's own notifications as native push notifications (iPhone, iPad and Android), switched on per server: the camera, what it saw, who and the zones, in your language, with a thumbnail; a newer notification for the same review replaces the earlier one, and tapping one opens it. Frigate's notifications can also be paused and resumed per camera |
 | Chat | Ask Frigate's GenAI chat about your cameras and events, with streamed answers (when a server has a GenAI provider with the chat role, Frigate 0.18+) |
 | Settings | Servers (add, edit, remove, reorder; login, a remote address and a client certificate), Live settings, and per server Frigate's own settings: cameras, record, detect, objects, motion, review, audio, enrichments, profiles, users, zones and masks (with an editor), streams, camera address, add-camera wizard, system status and logs, config editor, Frigate's web interface, restart |
+| Android TV | Runs on Android TV with the remote: Live as a camera wall that fills the screen when you leave the remote alone, panels instead of menus, hold OK for more on a card, horizontal timelines, and the screen stays on while Live plays |
 | Everywhere | Pinch to zoom on live and recorded video, lighter streams on mobile data, landscape with an overlay that hides on tap, English, Dutch and German (follows the device language) |
 
 What Frigate allows only admins (switching cameras and masks, deleting, renaming, settings) is
