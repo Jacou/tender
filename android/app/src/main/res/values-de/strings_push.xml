@@ -15,7 +15,7 @@
     <string name="push_restart_note">Frigate sendet nach einem Neustart Benachrichtigungen an dieses Gerät.</string>
     <string name="push_send_test">Testbenachrichtigung senden</string>
     <string name="push_notification_email">E-Mail für Benachrichtigungen</string>
-    <string name="push_email_required">Frigate verlangt eine E-Mail-Adresse, bevor es Benachrichtigungen schickt. Tender speichert sie nur in den Einstellungen von Frigate und macht sonst nichts damit.</string>
+    <string name="push_email_required">Frigate braucht eine E-Mail-Adresse, bevor es Benachrichtigungen schickt, schickt aber nie eine Mail dorthin. Du kannst diese Adresse also stehen lassen. Tender speichert sie nur in den Einstellungen von Frigate.</string>
     <string name="push_also_turn_on">Tender schaltet auch die Benachrichtigungen in Frigate ein, für alle Kameras.</string>
     <string name="push_turn_on_question">Benachrichtigungen in Frigate einschalten?</string>
     <string name="push_turn_on_message">Benachrichtigungen sind in Frigate aus. Tender schaltet sie für alle Kameras ein; pro Kamera schaltest du sie in den Einstellungen des Servers aus.</string>

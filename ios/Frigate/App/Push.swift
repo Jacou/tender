@@ -11,6 +11,10 @@ import UserNotifications
 /// decrypts them. Which cameras notify, the cooldown and pausing stay Frigate's own settings.
 @MainActor @Observable
 final class PushManager {
+    /// Filled in when Frigate has no notification email yet. Frigate only puts it in its push signature
+    /// (the VAPID contact) and never mails it; example.com is reserved, so the address belongs to no one.
+    static let defaultEmail = "tender@example.com"
+
     static let shared = PushManager()
 
     private(set) var subscriptions: [PushShared.Subscription] = PushShared.load()
@@ -450,7 +454,7 @@ struct PushSettingsView: View {
 
     private var emailMessage: String {
         // Frigate asks for it (its push sender's contact); the relay does not read it.
-        let required = L("Frigate requires an email address before it sends notifications. Tender only saves it in Frigate's settings and does nothing else with it.")
+        let required = L("Frigate needs an email address before it sends notifications, but it never sends mail to it, so you can keep this one. Tender only saves it in Frigate's settings.")
         return setup?.enable == true ? required + " " + L("Tender also turns on notifications in Frigate, for all cameras.") : required
     }
 
@@ -459,7 +463,7 @@ struct PushSettingsView: View {
         guard let need = await push.enable(conn) else { return }
         setupFor = conn.server.id
         setup = need
-        email = ""
+        email = PushManager.defaultEmail
         if need.email { askEmail = true } else { askEnable = true }
     }
 

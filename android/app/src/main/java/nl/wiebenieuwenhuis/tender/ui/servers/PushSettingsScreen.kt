@@ -108,7 +108,7 @@ fun PushSettingsScreen() {
         val required = stringResource(R.string.push_email_required)
         val alsoOn = stringResource(R.string.push_also_turn_on)
         TextPromptDialog(
-            title = stringResource(R.string.push_notification_email), initial = "", confirmText = stringResource(R.string.save),
+            title = stringResource(R.string.push_notification_email), initial = PushManager.DEFAULT_EMAIL, confirmText = stringResource(R.string.save),
             label = stringResource(R.string.settings_email),
             message = if (setup?.enable == true) "$required $alsoOn" else required,
             email = true,

@@ -5593,18 +5593,18 @@
         }
       }
     },
-    "Frigate requires an email address before it sends notifications. Tender only saves it in Frigate's settings and does nothing else with it.": {
+    "Frigate needs an email address before it sends notifications, but it never sends mail to it, so you can keep this one. Tender only saves it in Frigate's settings.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frigate verlangt eine E-Mail-Adresse, bevor es Benachrichtigungen schickt. Tender speichert sie nur in den Einstellungen von Frigate und macht sonst nichts damit."
+            "value": "Frigate braucht eine E-Mail-Adresse, bevor es Benachrichtigungen schickt, schickt aber nie eine Mail dorthin. Du kannst diese Adresse also stehen lassen. Tender speichert sie nur in den Einstellungen von Frigate."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frigate vereist een e-mailadres voordat het meldingen stuurt. Tender bewaart het alleen in de instellingen van Frigate en doet er verder niets mee."
+            "value": "Frigate heeft een e-mailadres nodig voordat het meldingen stuurt, maar stuurt er nooit mail naartoe, dus je kunt dit adres laten staan. Tender bewaart het alleen in de instellingen van Frigate."
           }
         }
       }

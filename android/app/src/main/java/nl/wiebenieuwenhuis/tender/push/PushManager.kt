@@ -46,6 +46,10 @@ import kotlin.coroutines.resume
  * them. Which cameras notify, the cooldown and pausing stay Frigate's own settings.
  */
 object PushManager {
+    /** Filled in when Frigate has no notification email yet. Frigate only puts it in its push signature
+     *  (the VAPID contact) and never mails it; example.com is reserved, so the address belongs to no one. */
+    const val DEFAULT_EMAIL = "tender@example.com"
+
     /** The Tender relay (relay/ in this repo), hosted for every user of the app. */
     const val RELAY_URL = "https://tender.wiebenieuwenhuis.nl"
 
