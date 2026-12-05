@@ -1,5 +1,6 @@
 package nl.wiebenieuwenhuis.tender.ui
 
+import kotlinx.coroutines.flow.first
 import android.net.Uri
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -294,7 +295,12 @@ private fun TvLayout(nav: NavHostController, section: Any, destination: androidx
     }
     val atTab = destination?.let { d -> listOf(LiveTab, ReviewTab, ExploreTab, ExportsTab, SettingsTab).any { d.hasRoute(it::class) } } == true
     val content = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(TvChrome.restoreFocus) { if (TvChrome.restoreFocus > 0) (TvChrome.returnTo ?: content).focusSoon() }
+    LaunchedEffect(TvChrome.restoreFocus) {
+        if (TvChrome.restoreFocus == 0) return@LaunchedEffect
+        // Once the panel has slid away: while it is there, it holds on to the focus.
+        androidx.compose.runtime.snapshotFlow { TvChrome.panelOnScreen }.first { !it }
+        (TvChrome.returnTo ?: content).focusSoon()
+    }
     // A panel belongs to the screen that opened it.
     LaunchedEffect(destination?.id) { TvChrome.panel = null }
     Box(Modifier.fillMaxSize().background(TvColors.background).tvKeys().tvFocusRing()) {

@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -114,6 +116,8 @@ object TvChrome {
     var restoreFocus by mutableIntStateOf(0)
     /** Where the focus goes back to: what opened the panel. */
     var returnTo: FocusRequester? = null
+    /** Whether a panel is on screen, also while it slides away after closing. */
+    var panelOnScreen by mutableStateOf(false)
 
     fun open(title: String, overline: String? = null, returnTo: FocusRequester? = null, content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
         this.returnTo = returnTo
@@ -327,8 +331,10 @@ fun TvPanelHost() {
     var shown by remember { mutableStateOf<TvPanel?>(null) }
     if (panel != null) shown = panel
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-        // It leaves at once, so the focus can go straight back to the screen below.
-        AnimatedVisibility(panel != null, enter = slideInHorizontally { it }, exit = androidx.compose.animation.ExitTransition.None) {
+        // It slides back out the way it came, quickly; the focus goes back to the screen below once
+        // it is gone ([panelOnScreen]).
+        AnimatedVisibility(panel != null, enter = slideInHorizontally { it }, exit = slideOutHorizontally(tween(180)) { it }) {
+            androidx.compose.runtime.DisposableEffect(Unit) { TvChrome.panelOnScreen = true; onDispose { TvChrome.panelOnScreen = false } }
             val p = shown ?: return@AnimatedVisibility
             val first = remember(p) { FocusRequester() }
             LaunchedEffect(p) { withFrameNanos { }; runCatching { first.requestFocus() } }

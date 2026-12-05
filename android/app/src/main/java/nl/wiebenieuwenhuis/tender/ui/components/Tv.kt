@@ -87,6 +87,21 @@ private fun handleTvKey(type: KeyEventType, key: Key, focus: FocusManager): Bool
     return focus.moveFocus(direction)
 }
 
+private data class RingTarget(val rect: Rect, val glide: Boolean)
+
+/** Which element the focus ring last went to, and when it began to glide there. */
+private class FocusedElement {
+    private var element: LayoutCoordinates? = null
+    private var glideStarted = 0L
+
+    /** Whether the ring glides to [c]: it is another element, or the glide to it just began. */
+    fun glide(c: LayoutCoordinates): Boolean {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (c !== element) { element = c; glideStarted = now; return true }
+        return now - glideStarted < 300
+    }
+}
+
 /**
  * A white ring around whatever has focus inside, drawn over the content, so it shows on every
  * button, row, chip and camera tile alike (Material's own focus shade is too faint across a
@@ -97,14 +112,18 @@ private fun handleTvKey(type: KeyEventType, key: Key, focus: FocusManager): Bool
 fun Modifier.tvFocusRing(): Modifier {
     if (!Tv.isTv) return this
     var own by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var target by remember { mutableStateOf<Rect?>(null) }
+    var target by remember { mutableStateOf<RingTarget?>(null) }
     val ring = remember { Animatable(Rect.Zero, Rect.VectorConverter) }
     var shown by remember { mutableStateOf(false) }
+    val focusedNow = remember { FocusedElement() }
     LaunchedEffect(target) {
         val t = target
         if (t == null) { shown = false; return@LaunchedEffect }
-        // From nothing: appear in place; from another element: glide over.
-        if (!shown) { ring.snapTo(t); shown = true } else ring.animateTo(t, tween(110))
+        // From nothing: appear in place; from another element: glide over. The same element moving
+        // with the layout (the tabs coming back, a row growing) takes the ring along at once, so it
+        // does not trail behind; unless it moves right after a glide began (a row scrolling to the
+        // element the focus just went to), then the glide follows it.
+        if (!shown || !t.glide) { ring.snapTo(t.rect); shown = true } else ring.animateTo(t.rect, tween(110))
     }
     return onPlaced { own = it }
         .onFocusedBoundsChanged { c ->
@@ -112,7 +131,7 @@ fun Modifier.tvFocusRing(): Modifier {
             target = if (c == null || root == null || !c.isAttached || !root.isAttached) null else {
                 val r = root.localBoundingBoxOf(c, clipBounds = true)
                 val whole = r.width >= root.size.width * 0.85f && r.height >= root.size.height * 0.85f
-                if (whole || r.isEmpty) null else r
+                if (whole || r.isEmpty) null else RingTarget(r, focusedNow.glide(c))
             }
         }
         .drawWithContent {

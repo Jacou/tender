@@ -21,7 +21,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -574,7 +576,9 @@ fun CameraScreen(route: CameraRoute) {
         // Full screen: video, and an overlay that hides on tap or after 4 s.
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             playerContent(Modifier.fillMaxSize(), false, false) { overlayVisible = !overlayVisible; if (overlayVisible) keepOverlay() }
-            if (showPtz) Box(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 64.dp)) {
+            // Fades in and out as the controls above do, instead of popping up.
+            androidx.compose.animation.AnimatedVisibility(showPtz, Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 64.dp),
+                enter = fadeIn(), exit = fadeOut()) {
                 PtzControls(conn, client, camera.name, overlay = true)
             }
             androidx.compose.animation.AnimatedVisibility(overlayVisible, enter = fadeIn(), exit = fadeOut()) {
@@ -697,7 +701,8 @@ fun CameraScreen(route: CameraRoute) {
                                 OverlayButton(Icons.Filled.Fullscreen, stringResource(R.string.fullscreen), size = 56) { setFullscreen(true) }
                             }
                         }
-                        if (showPtz) Box(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 96.dp)) {
+                        androidx.compose.animation.AnimatedVisibility(showPtz, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 96.dp),
+                            enter = fadeIn(), exit = fadeOut()) {
                             PtzControls(conn, client, camera.name, overlay = true)
                         }
                     }
@@ -725,7 +730,10 @@ fun CameraScreen(route: CameraRoute) {
                     ControlButton(Icons.Filled.Fullscreen, stringResource(R.string.fullscreen), enabled = cameraOn) { setFullscreen(true) }
                 }
                 // PTZ under the controls: the video stays in view and usable while steering.
-                androidx.compose.animation.AnimatedVisibility(showPtz) { Box(Modifier.fillMaxWidth().padding(top = 8.dp)) { PtzControls(conn, client, camera.name, overlay = false) } }
+                // Only its height animates: the default (expandIn) also grows the width, so it would
+                // slide in from the left.
+                androidx.compose.animation.AnimatedVisibility(showPtz, enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)) { Box(Modifier.fillMaxWidth().padding(top = 8.dp)) { PtzControls(conn, client, camera.name, overlay = false) } }
                 TodayHeader(route, Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { }
                 when {
                     loadingReviews && reviews.isEmpty() -> Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
