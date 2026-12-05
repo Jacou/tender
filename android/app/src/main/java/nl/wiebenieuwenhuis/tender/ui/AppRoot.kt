@@ -5,6 +5,9 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.GridView
@@ -296,7 +299,13 @@ private fun TvLayout(nav: NavHostController, section: Any, destination: androidx
     LaunchedEffect(destination?.id) { TvChrome.panel = null }
     Box(Modifier.fillMaxSize().background(TvColors.background).tvKeys().tvFocusRing()) {
         Column(Modifier.fillMaxSize()) {
-            androidx.compose.animation.AnimatedVisibility(atTab && !TvChrome.idle && AppChrome.tvVideoScreens.isEmpty() && !AppChrome.pip) {
+            // Only its height animates: the default (expandIn) also grows the width, so the tabs
+            // would slide in from the left.
+            androidx.compose.animation.AnimatedVisibility(
+                atTab && !TvChrome.idle && AppChrome.tvVideoScreens.isEmpty() && !AppChrome.pip,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
                 TvTopBar(tabs, nav, section)
             }
             Box(Modifier.weight(1f).focusRequester(content).focusRestorer().focusGroup()) { host() }
