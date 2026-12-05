@@ -6,6 +6,8 @@ Native apps for [Frigate NVR](https://frigate.video) on iPhone, iPad, Mac, Andro
 Tender is an independent app, compatible with Frigate NVR; it is
 not affiliated with or endorsed by the Frigate project.
 
+Website: [sweebee.github.io/tender](https://sweebee.github.io/tender/)
+
 | App | Folder | Built with | Requires | Get it |
 | --- | --- | --- | --- | --- |
 | iPhone, iPad and Mac | [`ios/`](ios) | SwiftUI, Mac Catalyst, no third-party dependencies | iOS 17, macOS 14, Xcode 26 | [App Store](https://apps.apple.com/app/id6833388470), [TestFlight](https://testflight.apple.com/join/s6KEWhy1) |
