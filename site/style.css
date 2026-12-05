@@ -416,7 +416,7 @@ p, li, dd, .flow span { text-wrap: pretty; }
 
 .close { padding: 140px 0 120px; }
 .close-in { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.close-in img { border-radius: 20px; box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .9); }
+.close-in > img { border-radius: 20px; box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .9); }
 .close h2 { margin-top: 28px; }
 .close .stores { justify-content: center; margin-top: 28px; }
 
