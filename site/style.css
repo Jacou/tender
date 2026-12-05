@@ -147,29 +147,12 @@ p, li, dd, .flow span { text-wrap: pretty; }
 }
 
 .stores { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+.stores .badge:focus-visible { outline-offset: 4px; }
 
-.store {
-  display: inline-flex;
-  flex-direction: column;
-  min-width: 168px;
-  padding: 10px 22px 11px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--bg2);
-  color: var(--text);
-  font-weight: 700;
-  font-size: 18px;
-  line-height: 1.25;
-  letter-spacing: -.01em;
-  white-space: nowrap;
-  transition: background-color .15s, border-color .15s, transform .15s;
-}
-.store small { font-weight: 500; font-size: 12px; letter-spacing: 0; color: var(--text2); }
-.store:hover { text-decoration: none; border-color: #3a404a; background: var(--bg3); }
-.store:active { transform: translateY(1px); }
-.store.primary { background: var(--text); border-color: var(--text); color: var(--bg); }
-.store.primary small { color: #4d535c; }
-.store.primary:hover { background: #fff; border-color: #fff; }
+.badge { display: block; border-radius: 9px; transition: opacity .15s, transform .15s; }
+.badge img { height: 54px; width: auto; }
+.badge:hover { opacity: .85; }
+.badge:active { transform: translateY(1px); }
 
 .also { margin-top: 20px; font-size: 14px; color: var(--text3); }
 
@@ -475,7 +458,8 @@ p, li, dd, .flow span { text-wrap: pretty; }
   .nav a:not(.gh) { display: none; }
   .hero { padding-top: 48px; }
   .lede { font-size: 17px; }
-  .store { flex: 1; min-width: 0; }
+  .stores { gap: 10px; }
+  .badge img { height: 48px; }
   .hero-shots { padding-left: 40px; padding-bottom: 96px; }
   .shot-tv { border-width: 5px; border-radius: 10px; }
   .shot-phone { width: 30%; border-width: 4px; border-radius: 18px; }
@@ -484,7 +468,7 @@ p, li, dd, .flow span { text-wrap: pretty; }
   .feature { padding-top: 88px; }
   .switch { display: flex; flex-wrap: wrap; }
   .switch button { flex: 1 1 auto; padding: 8px 8px; font-size: 13px; white-space: nowrap; }
-  .close .stores { width: 100%; max-width: 400px; }
+
   .screen[data-shape="phone"] img { width: 240px; border-radius: 30px; }
   .screen[data-shape="wide"] img { border-width: 5px; border-radius: 10px; }
   .notify, .tv, .more-features, .privacy, .oss { padding-top: 96px; }
