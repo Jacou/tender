@@ -8,7 +8,7 @@ import UIKit
 // - Esc leaves full screen, closes a sheet, or else goes back, on every screen.
 // - On a camera's live view the left and right arrows open the previous and next camera.
 // - In playback, as in Frigate: left and right go back and forward 10 seconds, down and up
-//   1 second, and Space plays and pauses.
+//   1 second, Space plays and pauses, and M turns the sound off and on.
 //
 // None of them act while text is being typed (Esc only while a word is being composed).
 
@@ -24,6 +24,9 @@ import UIKit
         var seek: ((Double) -> Void)?
         var togglePlay: (() -> Void)?
         var isPlaying: (() -> Bool)?
+        /// Playback: M turns the sound off and on.
+        var toggleMute: (() -> Void)?
+        var isMuted: (() -> Bool)?
     }
 
     private(set) static var actions: Actions?

@@ -257,7 +257,8 @@ struct PlaybackView: View {
         // Keyboard, as in Frigate: arrows seek, Space plays and pauses; Esc leaves full screen.
         .screenKeys(refresh: [isWide, isLandscape]) {
             ScreenKeys.Actions(back: { escape() }, seek: { step(by: $0) }, togglePlay: { togglePlay() },
-                               isPlaying: { player.wantsToPlay })
+                               isPlaying: { player.wantsToPlay }, toggleMute: { player.muted.toggle() },
+                               isMuted: { player.muted })
         }
         .overlay(alignment: .top) { ExportToast(exporter: exporter) }
         .reviewActionsHost(reviewActions)
@@ -1696,6 +1697,7 @@ extension PlaybackView {
                             .simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
                         speedMenu
                             .simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
+                        PlaybackSoundButton(player: player, onUse: keepOverlay)
                     }
                     .pointerOver($pointerOnControls)
                     .padding(.trailing, 12)

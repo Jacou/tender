@@ -28,7 +28,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         let right = UIKeyCommand(title: L("Forward 10 seconds"), action: #selector(rightKey(_:)), input: UIKeyCommand.inputRightArrow)
         let down = UIKeyCommand(title: L("Back 1 second"), action: #selector(downKey(_:)), input: UIKeyCommand.inputDownArrow)
         let up = UIKeyCommand(title: L("Forward 1 second"), action: #selector(upKey(_:)), input: UIKeyCommand.inputUpArrow)
-        let keys = [playPause, left, right, down, up, back]
+        let mute = UIKeyCommand(title: L("Mute"), action: #selector(muteKey(_:)), input: "m")
+        let keys = [playPause, left, right, down, up, mute, back]
         for command in keys { command.wantsPriorityOverSystemBehavior = true }
         builder.insertChild(UIMenu(options: .displayInline, children: keys), atEndOfMenu: .view)
     }
@@ -44,6 +45,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         case #selector(leftKey(_:)), #selector(rightKey(_:)):
             let actions = ScreenKeys.screenActions
             return actions?.seek != nil || actions?.stepCamera != nil
+        case #selector(muteKey(_:)):
+            return ScreenKeys.screenActions?.toggleMute != nil
         default:
             return super.canPerformAction(action, withSender: sender)
         }
@@ -61,6 +64,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             command.title = onCamera ? L("Previous camera") : L("Back 10 seconds")
         case #selector(rightKey(_:)):
             command.title = onCamera ? L("Next camera") : L("Forward 10 seconds")
+        case #selector(muteKey(_:)):
+            command.title = actions?.isMuted?() == true ? L("Unmute") : L("Mute")
         default:
             break
         }
@@ -74,6 +79,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     @objc func rightKey(_ sender: Any?) { arrow(seconds: 10, camera: 1) }
     @objc func downKey(_ sender: Any?) { ScreenKeys.screenActions?.seek?(-1) }
     @objc func upKey(_ sender: Any?) { ScreenKeys.screenActions?.seek?(1) }
+    @objc func muteKey(_ sender: Any?) { ScreenKeys.screenActions?.toggleMute?() }
 
     /// Left and right: seek in playback, else the previous or next camera.
     private func arrow(seconds: Double, camera: Int) {

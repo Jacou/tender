@@ -96,7 +96,8 @@ screen breaks one, it is a bug.
   On a camera's live view the left and right arrows open the previous and next camera in Live's
   order (the group shown there), in place of the current one, so Back still returns to Live.
   In playback (recordings, an event, an export) the keys follow Frigate's player: left and right
-  go back and forward 10 seconds, down and up 1 second, Space plays and pauses. There the arrows
+  go back and forward 10 seconds, down and up 1 second, Space plays and pauses, M turns the sound
+  off and on. There the arrows
   never switch cameras. On iOS these keys are listed in the View menu (Mac menu bar, the iPad's
   Command-hold list). Keys only act on the screen in front, not on one under a pushed screen or
   a sheet, and never while text is being typed in a field.
@@ -115,6 +116,9 @@ screen breaks one, it is a bug.
   stream in live view, the quality in playback. Picture in picture sits at the bottom right, clear
   of the playback controls. A choice that is a different thing gets its own icon (layers for the
   stream, HQ for the quality, as in Frigate).
+- Recordings play without sound until the sound button next to the speed turns it on, as in
+  Frigate's player. The choice holds for every recording after it (playback, events, exports);
+  live view keeps its own.
 
 ## Text
 

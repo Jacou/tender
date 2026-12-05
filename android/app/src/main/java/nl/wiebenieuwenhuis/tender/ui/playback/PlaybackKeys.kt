@@ -24,7 +24,7 @@ import nl.wiebenieuwenhuis.tender.ui.components.Tv
 
 /**
  * Playback with a keyboard, as in Frigate's player: left and right go back and forward 10 seconds,
- * down and up 1 second, and Space plays and pauses. Goes on the screen's root, which takes focus
+ * down and up 1 second, Space plays and pauses, and M turns the sound off and on ([PlaybackSound]). Goes on the screen's root, which takes focus
  * when the screen opens ([rememberKeyFocus]). The keys reach it after the focused element, so a
  * text field keeps its own. Esc is Back (MainActivity), which leaves full screen or closes the
  * screen. The media keys (play/pause, fast forward, rewind) work everywhere.
@@ -72,6 +72,7 @@ fun Modifier.playbackKeys(
                 Key.DirectionUp -> { onSeek(1.0); true }
                 // Held down: once, not on and off.
                 Key.Spacebar -> { if (first) onTogglePlay(); true }
+                Key.M -> { if (first) PlaybackSound.toggle(); true }
                 else -> false
             }
         }.focusRequester(focus).focusable()

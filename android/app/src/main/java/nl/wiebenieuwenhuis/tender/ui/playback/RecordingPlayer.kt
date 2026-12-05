@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
@@ -40,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,8 +82,28 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import nl.wiebenieuwenhuis.tender.R
 import nl.wiebenieuwenhuis.tender.api.L
+import nl.wiebenieuwenhuis.tender.app.Prefs
 import nl.wiebenieuwenhuis.tender.ui.components.newExoPlayer
 import kotlin.math.abs
+
+/**
+ * The sound of recordings: off until it is turned on, as in Frigate's player, and the choice holds
+ * for every recording after it (the playback, event and export screens).
+ */
+object PlaybackSound {
+    private const val KEY = "playbackSound"
+    var muted by mutableStateOf(!Prefs.bool(KEY, false)); private set
+    fun toggle() {
+        muted = !muted
+        Prefs.setBool(KEY, !muted)
+    }
+}
+
+/** Keeps the player's volume in step with [PlaybackSound]. */
+@Composable
+fun FollowPlaybackSound(player: ExoPlayer) {
+    LaunchedEffect(player) { snapshotFlow { PlaybackSound.muted }.collect { player.volume = if (it) 0f else 1f } }
+}
 
 /**
  * Wraps an ExoPlayer for HLS recordings from Frigate's /vod endpoint, as `RecordingPlayer` in the
@@ -108,6 +131,7 @@ class RecordingPlayer(private val scope: CoroutineScope) {
     private var ticker: Job? = null
 
     init {
+        scope.launch { snapshotFlow { PlaybackSound.muted }.collect { exo.volume = if (it) 0f else 1f } }
         exo.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
@@ -406,8 +430,8 @@ fun <T> OverlayMenuButton(
 }
 
 /**
- * The playback controls drawn over a recording: back 10 s, play/pause, forward 10 s and the
- * speed. `togglePlay`: the playback screen also jumps over gaps. `onUse`: keeps the controls up.
+ * The playback controls drawn over a recording: back 10 s, play/pause, forward 10 s, the speed
+ * and the sound. `togglePlay`: the playback screen also jumps over gaps. `onUse`: keeps the controls up.
  * `onMenuOpen`/`onMenuClose`: the speed menu opens and closes (the controls stay while it is open).
  */
 @Composable
@@ -455,7 +479,18 @@ fun VideoOverlayControls(
             RecordingPlayer.rateTitle(rate), stringResource(R.string.playback_speed), RecordingPlayer.rates, rate,
             RecordingPlayer::rateTitle, size, onOpen = { onMenuOpen(); onUse() }, onClose = { onMenuClose(); onUse() },
         ) { onRate(it); onUse() }
+        PlaybackSoundButton(size, onUse)
     }
+}
+
+/** Turns the sound of recordings off and on ([PlaybackSound]). */
+@Composable
+fun PlaybackSoundButton(size: Dp = 44.dp, onUse: () -> Unit = {}) {
+    val muted = PlaybackSound.muted
+    OverlayButton(
+        if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+        stringResource(if (muted) R.string.playback_unmute else R.string.playback_mute), size,
+    ) { PlaybackSound.toggle(); onUse() }
 }
 
 /** Enters or leaves full screen over a video. */

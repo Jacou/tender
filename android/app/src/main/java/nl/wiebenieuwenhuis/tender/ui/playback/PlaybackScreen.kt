@@ -46,6 +46,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -996,6 +998,10 @@ private fun TvPlaybackBody(state: PlaybackState, actions: PlaybackActions, openE
                                 }
                             }
                         }
+                        TvPill(stringResource(if (PlaybackSound.muted) R.string.playback_unmute else R.string.playback_mute),
+                            icon = if (PlaybackSound.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp) {
+                            PlaybackSound.toggle(); state.keepOverlay()
+                        }
                         if (state.hasSubStream) {
                             val qualityTitle = stringResource(R.string.playback_quality)
                             val autoDetail = stringResource(R.string.playback_quality_auto_detail)
@@ -1093,6 +1099,7 @@ private fun LandscapeBody(state: PlaybackState, exporter: ClipExporter, actions:
                             OverlayMenuButton(RecordingPlayer.rateTitle(player.rate), stringResource(R.string.playback_speed), RecordingPlayer.rates,
                                 player.rate, RecordingPlayer::rateTitle, onOpen = { state.menusOpen++; state.keepOverlay() },
                                 onClose = { state.menusOpen--; state.keepOverlay() }) { player.changeRate(it); state.keepOverlay() }
+                            PlaybackSoundButton(onUse = state::keepOverlay)
                         }
                     }
                 }

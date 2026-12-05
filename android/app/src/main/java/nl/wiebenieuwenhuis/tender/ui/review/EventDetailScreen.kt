@@ -42,6 +42,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -155,6 +157,8 @@ import nl.wiebenieuwenhuis.tender.ui.components.rememberVideoPlayer
 import nl.wiebenieuwenhuis.tender.ui.theme.Palette
 import nl.wiebenieuwenhuis.tender.ui.explore.ObjectDescriptionSection
 import nl.wiebenieuwenhuis.tender.ui.playback.VideoOverlayControls
+import nl.wiebenieuwenhuis.tender.ui.playback.FollowPlaybackSound
+import nl.wiebenieuwenhuis.tender.ui.playback.PlaybackSound
 import nl.wiebenieuwenhuis.tender.ui.playback.playbackKeys
 import nl.wiebenieuwenhuis.tender.ui.playback.rememberKeyFocus
 import java.util.Calendar
@@ -222,6 +226,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
     val focusManager = LocalFocusManager.current
     val actions = remember { ReviewActions(scope) }
     val player = rememberVideoPlayer()
+    FollowPlaybackSound(player)
     val ps = remember { PlayerState() }
     val sizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val tallEnough = sizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
@@ -506,6 +511,10 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
                 keepOverlay()
             }
             RoundButton(Icons.Filled.Forward10, stringResource(R.string.review_forward_10), 48) { seek(ps.position + 10); keepOverlay() }
+            RoundButton(if (PlaybackSound.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                stringResource(if (PlaybackSound.muted) R.string.playback_unmute else R.string.playback_mute), 48) {
+                PlaybackSound.toggle(); keepOverlay()
+            }
         }
     }
 

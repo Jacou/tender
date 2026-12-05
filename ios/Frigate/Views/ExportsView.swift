@@ -602,7 +602,8 @@ struct ExportPlayerView: View {
         .toolbar(.hidden, for: .tabBar)
         // Keyboard, as in Frigate's player: arrows seek, Space plays and pauses.
         .screenKeys {
-            ScreenKeys.Actions(seek: { player.skip($0) }, togglePlay: { player.toggle() }, isPlaying: { player.wantsToPlay })
+            ScreenKeys.Actions(seek: { player.skip($0) }, togglePlay: { player.toggle() }, isPlaying: { player.wantsToPlay },
+                               toggleMute: { player.muted.toggle() }, isMuted: { player.muted })
         }
         .overlay(alignment: .top) { ExportToast(exporter: exporter) }
         .sheet(item: $share) { ShareSheet(items: $0.items) }

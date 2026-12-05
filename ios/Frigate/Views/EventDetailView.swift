@@ -94,7 +94,8 @@ struct EventDetailView: View {
         .screenKeys(refresh: noRecording) {
             ScreenKeys.Actions(back: { if fullscreen { setFullscreen(false) } else { dismiss() } },
                                seek: noRecording ? nil : { player.skip($0) },
-                               togglePlay: { player.toggle() }, isPlaying: { player.wantsToPlay })
+                               togglePlay: { player.toggle() }, isPlaying: { player.wantsToPlay },
+                               toggleMute: noRecording ? nil : { player.muted.toggle() }, isMuted: { player.muted })
         }
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
