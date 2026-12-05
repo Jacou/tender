@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -197,8 +199,12 @@ private fun TvTabButton(title: String, selected: Boolean, badge: Int, onClick: (
                 color = when { focused -> TvColors.onFocus; selected -> Color.White; else -> TvColors.secondary })
             if (badge > 0) {
                 Spacer(Modifier.width(6.dp))
-                Text(if (badge > 99) "99+" else badge.toString(), Modifier.background(Color(0xFFE5484D), CircleShape).padding(horizontal = 5.dp),
-                    color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                // At least as wide as it is tall: a circle for one digit, a pill for more.
+                Box(Modifier.heightIn(min = 17.dp).widthIn(min = 17.dp).background(Color(0xFFE5484D), CircleShape).padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text(if (badge > 99) "99+" else badge.toString(), color = Color.White, fontSize = 10.sp, lineHeight = 12.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1)
+                }
             }
         }
         if (selected && !focused) Box(Modifier.matchParentSize().padding(bottom = 1.dp), contentAlignment = Alignment.BottomCenter) {
