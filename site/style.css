@@ -26,7 +26,6 @@
 
 html {
   background: var(--bg);
-  scroll-behavior: smooth;
   scroll-padding-top: 24px;
   scrollbar-color: var(--line) var(--bg);
   -webkit-text-size-adjust: 100%;
@@ -45,6 +44,7 @@ body {
 ::selection { background: var(--accent); color: var(--accent-ink); }
 
 img, svg { display: block; max-width: 100%; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 img { height: auto; }
 
 a { color: var(--accent); text-decoration: none; }
@@ -161,6 +161,7 @@ p, li, dd, .flow span { text-wrap: pretty; }
   font-size: 18px;
   line-height: 1.25;
   letter-spacing: -.01em;
+  white-space: nowrap;
   transition: background-color .15s, border-color .15s, transform .15s;
 }
 .store small { font-weight: 500; font-size: 12px; letter-spacing: 0; color: var(--text2); }
@@ -195,12 +196,11 @@ p, li, dd, .flow span { text-wrap: pretty; }
 
 /* The one authored moment: the devices settle in once. Without motion, they are simply there. */
 @media (prefers-reduced-motion: no-preference) {
-  .shot-tv { animation: settle .9s cubic-bezier(.2, .7, .2, 1) .1s both; }
-  .shot-phone { animation: settle .9s cubic-bezier(.2, .7, .2, 1) .32s both; }
-  @keyframes settle {
-    from { opacity: 0; transform: translateY(18px); }
-    to { opacity: 1; transform: none; }
-  }
+  .hero-shots { animation: fade .6s ease-out both; }
+  .shot-tv { animation: settle .9s cubic-bezier(.2, .7, .2, 1) both; }
+  .shot-phone { animation: settle 1s cubic-bezier(.2, .7, .2, 1) .12s both; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes settle { from { transform: translateY(18px); } to { transform: none; } }
 }
 
 .platforms {
@@ -343,7 +343,9 @@ p, li, dd, .flow span { text-wrap: pretty; }
 }
 
 .more { margin-top: 32px; font-size: 15px; font-weight: 600; }
-.more a::after { content: " \2192"; }
+.more a { display: inline-flex; align-items: center; gap: 6px; }
+.more .arr { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.more a:hover .arr { transform: translateX(2px); }
 
 /* Android TV */
 
@@ -389,7 +391,7 @@ p, li, dd, .flow span { text-wrap: pretty; }
 .privacy-in {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  gap: 72px;
+  column-gap: 72px;
 }
 .privacy ul { list-style: none; padding: 0; }
 .privacy li { padding: 16px 0; border-top: 1px solid var(--line); color: var(--text2); }
@@ -480,8 +482,9 @@ p, li, dd, .flow span { text-wrap: pretty; }
   .platforms { display: flex; flex-wrap: wrap; gap: 18px 28px; margin-top: 40px; padding: 22px 0; }
   .platforms li, .platforms li + li, .platforms li:nth-child(n) { padding: 0; border: 0; }
   .feature { padding-top: 88px; }
-  .switch { display: flex; }
-  .switch button { flex: 1; padding: 8px 6px; }
+  .switch { display: flex; flex-wrap: wrap; }
+  .switch button { flex: 1 1 auto; padding: 8px 8px; font-size: 13px; white-space: nowrap; }
+  .close .stores { width: 100%; max-width: 400px; }
   .screen[data-shape="phone"] img { width: 240px; border-radius: 30px; }
   .screen[data-shape="wide"] img { border-width: 5px; border-radius: 10px; }
   .notify, .tv, .more-features, .privacy, .oss { padding-top: 96px; }

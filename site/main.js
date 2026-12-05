@@ -15,7 +15,7 @@ document.querySelectorAll(".feature").forEach((section) => {
       img.src = next.src;
       img.width = next.naturalWidth;
       img.height = next.naturalHeight;
-      img.alt = section.querySelector("h2").textContent.replace(/\.$/, "") + " on " + tab.textContent;
+      img.alt = tab.dataset.alt || section.querySelector("h2").textContent.replace(/\.$/, "") + " on " + tab.textContent;
       screen.dataset.shape = tab.dataset.shape;
       requestAnimationFrame(() => screen.classList.remove("swapping"));
     };

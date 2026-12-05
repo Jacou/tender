@@ -50,7 +50,7 @@
         <a class="store primary" href="https://apps.apple.com/app/id6833388470"><small>Download on the</small>App Store</a>
         <a class="store" href="https://play.google.com/store/apps/details?id=nl.wiebenieuwenhuis.tender"><small>Get it on</small>Google Play</a>
       </div>
-      <p class="also">Also on <a href="https://testflight.apple.com/join/s6KEWhy1">TestFlight</a> and as an <a href="https://github.com/sweebee/tender-for-frigate/releases">APK on GitHub</a>.</p>
+      <p class="also">Also on <a href="https://testflight.apple.com/join/s6KEWhy1">TestFlight</a> and as an <a href="https://github.com/sweebee/tender-for-frigate/releases">APK on GitHub</a>. Not affiliated with the Frigate project.</p>
     </div>
     <div class="hero-shots" aria-hidden="true">
       <img class="shot-tv" src="assets/tv-1-live.webp" width="1400" height="700" alt="">
@@ -91,6 +91,7 @@
       <div class="switch" role="group" aria-label="Camera on">
         <button aria-pressed="true" data-src="assets/ipad-2-camera.webp" data-shape="wide">iPad and Mac</button>
         <button aria-pressed="false" data-src="assets/2-camera.webp" data-shape="phone">iPhone</button>
+        <button aria-pressed="false" data-src="assets/android-2-camera.webp" data-shape="phone">Android</button>
         <button aria-pressed="false" data-src="assets/tv-2-camera.webp" data-shape="wide">Android TV</button>
       </div>
     </div>
@@ -103,10 +104,11 @@
     <div class="feature-copy">
       <h2>Alerts and detections from every server.</h2>
       <p>Review Frigate’s alerts and detections in one list, filtered by camera, label, zone and day, and mark them reviewed. Motion shows every camera at the same moment next to a motion timeline, so you find what happened without opening each one.</p>
-      <div class="switch" role="group" aria-label="Review">
-        <button aria-pressed="true" data-src="assets/3-review.webp" data-shape="phone">Review</button>
-        <button aria-pressed="false" data-src="assets/ipad-5-motion.webp" data-shape="wide">Motion</button>
-        <button aria-pressed="false" data-src="assets/tv-3-review.webp" data-shape="wide">Android TV</button>
+      <div class="switch" role="group" aria-label="Review on">
+        <button aria-pressed="true" data-src="assets/3-review.webp" data-shape="phone" data-alt="Review on iPhone">iPhone</button>
+        <button aria-pressed="false" data-src="assets/android-3-review.webp" data-shape="phone" data-alt="Review on Android">Android</button>
+        <button aria-pressed="false" data-src="assets/ipad-5-motion.webp" data-shape="wide" data-alt="Motion on iPad: every camera at one moment, beside a motion timeline">iPad and Mac</button>
+        <button aria-pressed="false" data-src="assets/tv-3-review.webp" data-shape="wide" data-alt="Review on Android TV">Android TV</button>
       </div>
     </div>
     <figure class="screen" data-shape="phone"><img src="assets/3-review.webp" width="460" height="1000" alt="Review on iPhone" loading="lazy"></figure>
@@ -121,10 +123,21 @@
       <div class="switch" role="group" aria-label="Playback on">
         <button aria-pressed="true" data-src="assets/ipad-4-playback.webp" data-shape="wide">iPad and Mac</button>
         <button aria-pressed="false" data-src="assets/7-timeline.webp" data-shape="phone">iPhone</button>
+        <button aria-pressed="false" data-src="assets/android-7-timeline.webp" data-shape="phone">Android</button>
         <button aria-pressed="false" data-src="assets/tv-4-playback.webp" data-shape="wide">Android TV</button>
       </div>
     </div>
     <figure class="screen" data-shape="wide"><img src="assets/ipad-4-playback.webp" width="1400" height="1026" alt="Playback on iPad" loading="lazy"></figure>
+  </div>
+</section>
+
+<section class="feature">
+  <div class="wrap feature-in">
+    <div class="feature-copy">
+      <h2>Search everything Frigate saw.</h2>
+      <p>Explore lists the objects Frigate tracked, per label, just like its own Explore page. One search field covers semantic search and license plates, and Find similar shows objects that look alike. Open one for its snapshot, its lifecycle and its GenAI description.</p>
+    </div>
+    <figure class="screen" data-shape="wide"><img src="assets/tv-6-explore.webp" width="1400" height="656" alt="Explore on Android TV: tracked objects in rows per label" loading="lazy"></figure>
   </div>
 </section>
 
@@ -139,7 +152,7 @@
       <li><b>Apple or Google</b><span>Deliver it, as with any app.</span></li>
       <li><b>Your phone</b><span>Decrypts it and shows the camera, what Frigate saw and a picture.</span></li>
     </ol>
-    <p class="more"><a href="https://github.com/sweebee/tender-for-frigate#push-notifications">How the relay works</a></p>
+    <p class="more"><a href="https://github.com/sweebee/tender-for-frigate#push-notifications">How the relay works<svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></p>
   </div>
 </section>
 
@@ -157,7 +170,7 @@
   <div class="wrap">
     <h2>And the rest of Frigate.</h2>
     <dl class="list">
-      <div><dt>Explore</dt><dd>Tracked objects per label, semantic search, license plates and Find similar.</dd></div>
+      <div><dt>Event details</dt><dd>The clip with the event highlighted, the object’s lifecycle, zones and GenAI analysis; save or share it.</dd></div>
       <div><dt>Several servers</dt><dd>Add as many Frigate servers as you have and see them side by side.</dd></div>
       <div><dt>Away from home</dt><dd>A remote address for when the local one is out of reach, and client certificates for a proxy that asks for one.</dd></div>
       <div><dt>Exports</dt><dd>Frigate’s exports and cases: play, share, save, rename and move them.</dd></div>
@@ -180,12 +193,12 @@
       <li><b>Passwords stay on your device,</b> in the iOS Keychain or encrypted with the Android Keystore.</li>
       <li><b>Push only when you turn it on,</b> through a relay that cannot read your notifications.</li>
     </ul>
-    <p class="more"><a href="https://github.com/sweebee/tender-for-frigate/blob/main/PRIVACY.md">Read the privacy policy</a></p>
+    <p class="more"><a href="https://github.com/sweebee/tender-for-frigate/blob/main/PRIVACY.md">Read the privacy policy<svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></p>
   </div>
 </section>
 
 <section class="oss">
-  <div class="wrap oss-in">
+  <div class="wrap"><div class="oss-in">
     <div>
       <h2>Open source.</h2>
       <p>The code for both apps and the push relay is on GitHub under the GPL-3.0. SwiftUI on Apple devices, Kotlin and Jetpack Compose on Android. Issues and pull requests are welcome.</p>
@@ -194,7 +207,7 @@
       <a class="btn" href="https://github.com/sweebee/tender-for-frigate">View on GitHub</a>
       <a class="btn quiet" href="https://github.com/sweebee/tender-for-frigate/issues">Report an issue</a>
     </div>
-  </div>
+  </div></div>
 </section>
 
 <section class="close">
