@@ -85,4 +85,4 @@ If this policy changes, the new version will be published at this address.
 ## Contact
 
 Questions about privacy: open an issue at
-https://github.com/sweebee/tender-for-frigate/issues or email wiebenieuwenhuis@gmail.com.
+https://github.com/sweebee/tender/issues or email wiebenieuwenhuis@gmail.com.

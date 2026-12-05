@@ -26,7 +26,7 @@ document.querySelectorAll(".feature").forEach((section) => {
 });
 
 // GitHub stars next to the GitHub link; left out when the API does not answer.
-fetch("https://api.github.com/repos/sweebee/tender-for-frigate")
+fetch("https://api.github.com/repos/sweebee/tender")
   .then((r) => (r.ok ? r.json() : null))
   .then((repo) => {
     const el = document.querySelector("[data-stars]");

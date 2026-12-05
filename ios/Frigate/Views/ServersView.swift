@@ -150,7 +150,7 @@ struct ServersView: View {
             Text(L("Version \(version) (\(build))"))
             if let commit {
                 Text("·")
-                Link(commit, destination: URL(string: "https://github.com/sweebee/tender-for-frigate/commit/\(commit)")!)
+                Link(commit, destination: URL(string: "https://github.com/sweebee/tender/commit/\(commit)")!)
                     .font(.system(size: 12).monospaced())
             }
         }
