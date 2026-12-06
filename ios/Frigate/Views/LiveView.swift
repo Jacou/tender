@@ -443,7 +443,7 @@ struct CameraTile: View {
                                         contentMode: fill ? .fit : .fill)
                             if online && (model.showsLiveGrid || (model.autoLive && autoLiveOn)), let client = conn.client,
                                let stream = tileStream {
-                                TileLivePlayer(client: client, camera: camera, stream: stream.name, fill: !fill)
+                                TileLivePlayer(client: client, server: conn.id, camera: camera, stream: stream.name, fill: !fill)
                                     // A new stream (the tile grew or shrank past the threshold) starts fresh.
                                     .id(stream.name)
                             }
@@ -548,6 +548,7 @@ struct CameraTile: View {
 /// The snapshot underneath stays visible until the video plays.
 struct TileLivePlayer: View {
     let client: FrigateClient
+    let server: UUID
     let camera: CameraConfig
     let stream: String
     /// Cropped to the tile; off to show the whole picture.
@@ -555,8 +556,9 @@ struct TileLivePlayer: View {
     @State private var state: LivePlayerState
     @State private var visible = false
 
-    init(client: FrigateClient, camera: CameraConfig, stream: String, fill: Bool = true) {
+    init(client: FrigateClient, server: UUID, camera: CameraConfig, stream: String, fill: Bool = true) {
         self.client = client
+        self.server = server
         self.camera = camera
         self.stream = stream
         self.fill = fill
@@ -565,8 +567,15 @@ struct TileLivePlayer: View {
         // left the tile on the MJPEG fallback.
         let state = LivePlayerState()
         state.stream = stream
-        state.preferred = .mse
+        state.preferred = Self.mode(server: server, camera: camera.name)
         _state = State(initialValue: state)
+    }
+
+    /// MSE, unless another type was picked for the camera in its live view (an H.265 stream
+    /// that only plays over WebRTC, say).
+    private static func mode(server: UUID, camera: String) -> LivePlayerState.Mode {
+        let saved = LivePlayerState.savedMode(server: server, camera: camera)
+        return saved == .auto ? .mse : saved
     }
 
     var body: some View {
@@ -577,7 +586,7 @@ struct TileLivePlayer: View {
                 visible = true
                 // Without the snapshot fallback: the snapshot underneath already shows.
                 state.stream = stream
-                state.preferred = .mse
+                state.preferred = Self.mode(server: server, camera: camera.name)
                 state.suspended = !AppVisibility.shared.isVisible
             }
             // The stream's connection is shared (LiveConnection): a camera opened from this tile

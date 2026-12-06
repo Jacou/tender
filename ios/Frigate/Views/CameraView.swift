@@ -196,6 +196,7 @@ struct CameraView: View {
             if UserDefaults.standard.bool(forKey: LivePlayerState.soundKey) && player.muted { player.setMuted(false) }
             if player.stream.isEmpty {
                 let streams = self.streams
+                player.preferred = LivePlayerState.savedMode(server: route.serverID, camera: route.camera)
                 if streams.isEmpty && conn?.go2rtcStreams != nil {
                     // No restream to play: go straight to snapshots instead of waiting for
                     // MSE and WebRTC to time out.
@@ -337,10 +338,14 @@ struct CameraView: View {
 
     private var moreMenu: some View {
             Menu {
-                // The stream is picked on the video itself (streamChip).
+                // The stream is picked on the video itself (streamChip). The playback type is
+                // remembered per camera, also for its tile in Live.
                 // Plain buttons: a Picker in a Menu becomes a "Playback ›" submenu on the Mac.
                 ForEach([(LivePlayerState.Mode.auto, L("Automatic")), (.mse, "MSE"), (.webrtc, "WebRTC"), (.mjpeg, "MJPEG")], id: \.0) { mode, title in
-                    Button { player.preferred = mode } label: {
+                    Button {
+                        player.preferred = mode
+                        LivePlayerState.saveMode(mode, server: route.serverID, camera: route.camera)
+                    } label: {
                         if player.preferred == mode { Label(title, systemImage: "checkmark") } else { Text(title) }
                     }
                 }

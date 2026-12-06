@@ -46,7 +46,21 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
 /** How a live stream is played: go2rtc's MSE, WebRTC or Frigate's MJPEG snapshots, or the best that works. */
-enum class LiveMode(val raw: String) { Auto("auto"), Mse("mse"), WebRtc("webrtc"), Mjpeg("mjpeg") }
+enum class LiveMode(val raw: String) {
+    Auto("auto"), Mse("mse"), WebRtc("webrtc"), Mjpeg("mjpeg");
+
+    companion object {
+        private fun key(serverId: String, camera: String) = "liveMode.$serverId.$camera"
+
+        /** The type picked in a camera's menu, remembered per camera, also for its tile in Live. */
+        fun saved(serverId: String, camera: String): LiveMode =
+            Prefs.string(key(serverId, camera))?.let { raw -> entries.firstOrNull { it.raw == raw } } ?: Auto
+
+        /** "Automatic" is not stored. */
+        fun save(mode: LiveMode, serverId: String, camera: String) =
+            Prefs.setString(key(serverId, camera), mode.raw.takeIf { mode != Auto })
+    }
+}
 
 /** What go2rtc sends over MSE: its codec string and the video's size. */
 data class MseInfo(val codecs: String, val width: Int, val height: Int)
@@ -204,7 +218,8 @@ private class PlayerBridge(val client: FrigateClient, val camera: String, val st
             LiveMode.WebRtc -> listOf("webrtc", "mjpeg")
             LiveMode.Mjpeg -> listOf("mjpeg")
         }
-        if (fill) modes = listOf("mse")
+        // A tile plays one way only: the picture underneath stays when it fails.
+        if (fill) modes = listOf(modes.first())
         // MSE already failed in the native player.
         if (state.nativeFailed && modes.size > 1) modes = modes - "mse"
         // Talking needs WebRTC (the only transport that sends audio back).

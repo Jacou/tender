@@ -222,7 +222,7 @@ fun CameraScreen(route: CameraRoute) {
         // On mobile data start with the lighter sub stream when the camera has one.
         val first = if (AppModel.isExpensiveNetwork && usable.size > 1) usable.last() else usable.firstOrNull()
         // No restream to play: straight to snapshots instead of waiting for MSE and WebRTC to time out.
-        val mode = if (streams.isEmpty() && conn.go2rtcStreams != null) LiveMode.Mjpeg else LiveMode.Auto
+        val mode = if (streams.isEmpty() && conn.go2rtcStreams != null) LiveMode.Mjpeg else LiveMode.saved(route.serverId, route.camera)
         LivePlayerState(saved ?: first?.name ?: camera.name, mode, muted = !LivePlayerState.soundOn).apply {
             // Opened from its overview tile: the tile's stream shows at once, until the stream
             // picked here has a frame of its own.
@@ -232,6 +232,8 @@ fun CameraScreen(route: CameraRoute) {
     // A stream the user picked in the menu is kept, even one this device turns out not to decode.
     var pickedStream by remember { mutableStateOf(false) }
     fun pickStream(s: String) { player.stream = s; Prefs.setString(streamKey, s); pickedStream = true }
+    // The playback type, remembered per camera (also for its tile in Live).
+    fun pickMode(m: LiveMode) { player.preferred = m; LiveMode.save(m, route.serverId, route.camera) }
     // The stream started but this device cannot decode it at its size: switch to a lighter one
     // rather than wait for MSE and WebRTC to fail and end up on snapshots.
     LaunchedEffect(player.mseInfo) {
@@ -523,7 +525,7 @@ fun CameraScreen(route: CameraRoute) {
             DropdownMenu(menuOpen, { menuOpen = false; keepOverlay() }) {
                 listOf(LiveMode.Auto to stringResource(R.string.automatic), LiveMode.Mse to "MSE", LiveMode.WebRtc to "WebRTC", LiveMode.Mjpeg to "MJPEG").forEach { (m, t) ->
                     DropdownMenuItem(text = { Text(t) }, leadingIcon = { if (player.preferred == m) Icon(Icons.Filled.Check, null) },
-                        onClick = { menuOpen = false; player.preferred = m; keepOverlay() })
+                        onClick = { menuOpen = false; pickMode(m); keepOverlay() })
                 }
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(R.string.reload_stream)) }, leadingIcon = { Icon(Icons.Outlined.Refresh, null) },
@@ -620,7 +622,7 @@ fun CameraScreen(route: CameraRoute) {
                                 TvChrome.open(camera.displayName, moreTitle, moreFocus) { close ->
                                     TvPanelHeader(stringResource(R.string.live))
                                     listOf(LiveMode.Auto to autoTitle, LiveMode.Mse to "MSE", LiveMode.WebRtc to "WebRTC", LiveMode.Mjpeg to "MJPEG").forEach { (m, t) ->
-                                        TvPanelRow(t, leading = { tint -> TvCheck(player.preferred == m, tint) }) { close(); player.preferred = m }
+                                        TvPanelRow(t, leading = { tint -> TvCheck(player.preferred == m, tint) }) { close(); pickMode(m) }
                                     }
                                     TvPanelRow(stringResource(R.string.reload_stream), icon = Icons.Outlined.Refresh) { close(); player.reloadToken++ }
                                     TvCameraSwitchRows(conn, camera, close)

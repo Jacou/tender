@@ -17,6 +17,22 @@ final class LivePlayerState {
     var hasAudio = false
     var preferred: Mode = .auto
     var stream: String = ""
+
+    /// The playback type picked in a camera's menu, remembered per camera, also for its tile
+    /// in Live. "Automatic" is not stored.
+    static func savedMode(server: UUID, camera: String) -> Mode {
+        UserDefaults.standard.string(forKey: modeKey(server, camera)).flatMap(Mode.init(rawValue:)) ?? .auto
+    }
+
+    static func saveMode(_ mode: Mode, server: UUID, camera: String) {
+        if mode == .auto {
+            UserDefaults.standard.removeObject(forKey: modeKey(server, camera))
+        } else {
+            UserDefaults.standard.set(mode.rawValue, forKey: modeKey(server, camera))
+        }
+    }
+
+    private static func modeKey(_ server: UUID, _ camera: String) -> String { "liveMode.\(server.uuidString).\(camera)" }
     /// Bumped to force a reload.
     var reloadToken = 0
     /// While true no stream runs (screen hidden or app in the background).
@@ -130,7 +146,7 @@ struct WebLivePlayerView: UIViewRepresentable {
     let client: FrigateClient
     let camera: String
     @Bindable var state: LivePlayerState
-    /// Fill the frame (crop) and use MSE only, for small grid tiles.
+    /// Fill the frame (crop) and play one way only (MSE, or the type picked for the camera), for small grid tiles.
     var fill: Bool = false
 
     func makeCoordinator() -> Coordinator { Coordinator(state: state, client: client, camera: camera) }
@@ -194,7 +210,8 @@ struct WebLivePlayerView: UIViewRepresentable {
         case .webrtc: modes = ["webrtc", "mjpeg"]
         case .mjpeg: modes = ["mjpeg"]
         }
-        if fill { modes = ["mse"] }
+        // A tile plays one way only: the snapshot underneath stays when it fails.
+        if fill { modes = [modes[0]] }
         // MSE already failed in the native player.
         if state.nativeFailed && modes.count > 1 { modes.removeAll { $0 == "mse" } }
         // Talking needs WebRTC (the only transport that sends audio back).

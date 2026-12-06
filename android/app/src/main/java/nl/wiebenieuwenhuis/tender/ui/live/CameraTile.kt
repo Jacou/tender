@@ -178,7 +178,10 @@ private fun tileStream(conn: ServerConnection, camera: CameraConfig, widthPx: In
 /** Muted live video for a tile; the picture underneath stays visible until the video plays. */
 @Composable
 fun TileLivePlayer(conn: ServerConnection, client: FrigateClient, camera: CameraConfig, stream: String, modifier: Modifier = Modifier, fill: Boolean = true) {
-    val state = remember(stream) { LivePlayerState(stream, LiveMode.Mse) }
+    // MSE, unless another type was picked for the camera in its live view (an H.265 stream that
+    // only plays over WebRTC, say).
+    val mode = LiveMode.saved(conn.id, camera.name).takeIf { it != LiveMode.Auto } ?: LiveMode.Mse
+    val state = remember(stream, mode) { LivePlayerState(stream, mode) }
     // A stream this device cannot decode is remembered; the tile then picks another one (tileStream).
     LaunchedEffect(state.mseInfo) { state.mseInfo?.let { StreamSupport.check(conn.id, stream, it) } }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
