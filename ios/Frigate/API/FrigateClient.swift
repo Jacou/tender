@@ -699,13 +699,29 @@ final class FrigateClient: @unchecked Sendable {
     }
 
     /// Ids can hold slashes; they are part of the path as they are (URLComponents encodes the rest).
-    private func noticePath(_ id: String) -> String { "api/notices/" + id }
     /// Hides a notice until it happens again.
-    func acknowledgeNotice(_ id: String) async throws { try await post(noticePath(id) + "/acknowledge", json: [String: Any]()) }
+    func acknowledgeNotice(_ id: String) async throws {
+        try await noticeAction("acknowledge", id) { try await self.post("api/notices/" + id + "/acknowledge", json: [String: Any]()) }
+    }
     /// Hides a notice for good.
-    func muteNotice(_ id: String) async throws { try await post(noticePath(id) + "/mute", json: [String: Any]()) }
+    func muteNotice(_ id: String) async throws {
+        try await noticeAction("mute", id) { try await self.post("api/notices/" + id + "/mute", json: [String: Any]()) }
+    }
     /// Shows a hidden notice again.
-    func unhideNotice(_ id: String) async throws { try await send("DELETE", noticePath(id) + "/hidden", json: nil) }
+    func unhideNotice(_ id: String) async throws {
+        try await noticeAction("unhide", id) { try await self.send("DELETE", "api/notices/" + id + "/hidden", json: nil) }
+    }
+
+    /// Frigate takes the notice id in the body since December 2026: in the path, nginx mangled
+    /// ids with a colon, slashes or dots (failed logins, zmq detectors). Builds from before only
+    /// know the path form, so on their "route not found" the app falls back to it.
+    private func noticeAction(_ action: String, _ id: String, legacy: () async throws -> Data) async throws {
+        do {
+            try await post("api/notices/" + action, json: ["id": id])
+        } catch FrigateError.http(404, let detail?) where detail == "Not Found" {
+            _ = try await legacy()
+        }
+    }
 
     /// Cases for exports came with Frigate 0.18.
     var servesCases: Bool { versionAtLeast(0, 18) }
