@@ -76,9 +76,9 @@ class PushService : FirebaseMessagingService() {
         val server = Uri.encode(sub.serverName)
         val link = if (isReview) "frigate://event/$reviewId?server=$server" else "frigate://review?server=$server"
         // The same review again (more objects, a zone, a GenAI summary) takes the old one's place.
-        val tag = if (isReview) "review:${sub.serverId}/$reviewId" else Random.nextInt().toString()
-        // Frigate's pause for this camera, as in its camera menu.
-        val actions = if (isReview && camera != null && sub.canPause) NotificationPause.actions(this, sub.serverId, camera) else emptyList()
+        val tag = if (isReview) NotificationActions.reviewTag(sub.serverId, reviewId!!) else Random.nextInt().toString()
+        // "Mark reviewed" as on Frigate's own notifications, and for admins its camera menu's pause.
+        val actions = if (isReview) NotificationActions.actions(this, sub, camera, reviewId!!) else emptyList()
         show(this, title, text, sub.serverName.takeIf { manyServers }, picture, link, tag = tag,
             group = sub.serverId + (camera?.let { "/$it" } ?: ""), actions = actions)
     }

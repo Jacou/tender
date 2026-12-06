@@ -54,9 +54,9 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
-        <!-- "Pause for …" on a camera's notification. -->
+        <!-- "Mark reviewed" and "Pause for …" on a review's notification. -->
         <receiver
-            android:name=".push.NotificationPause"
+            android:name=".push.NotificationActions"
             android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"

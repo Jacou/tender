@@ -47,12 +47,15 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         link.queryItems = [URLQueryItem(name: "server", value: sub.serverName)]
         var userInfo: [String: Any] = ["url": link.url?.absoluteString ?? "frigate://review"]
-        if isReview, let reviewID { userInfo["review"] = sub.serverID.uuidString + "/" + reviewID }
-        // Frigate's pause for this camera, as in its camera menu.
-        if isReview, let camera, sub.canPause == true {
-            content.categoryIdentifier = PushShared.pauseCategory
+        if isReview, let reviewID {
+            userInfo["review"] = sub.serverID.uuidString + "/" + reviewID
+            // "Mark reviewed" as on Frigate's own notifications, and for admins its camera menu's pause.
             userInfo["server"] = sub.serverID.uuidString
-            userInfo["camera"] = camera
+            content.categoryIdentifier = PushShared.reviewCategory
+            if let camera {
+                userInfo["camera"] = camera
+                if sub.canPause == true { content.categoryIdentifier = PushShared.pauseCategory }
+            }
         }
         content.userInfo = userInfo
 

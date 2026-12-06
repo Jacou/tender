@@ -49,8 +49,9 @@ enum PushShared {
         var canPause: Bool? = nil
     }
 
-    /// The category of a camera's notification with "Pause for …" actions (the app's
-    /// `NotificationPause`), and how long they pause.
+    /// The categories of a review's notification (the app's `NotificationActions`): "Mark
+    /// reviewed", and for admins also "Pause for …" its camera, and how long those pause.
+    static let reviewCategory = "review"
     static let pauseCategory = "camera-pause"
     static let pauseMinutes = [30, 60, 480]
 

@@ -25,9 +25,9 @@
     <string name="push_channel">Benachrichtigungen von Frigate</string>
     <string name="push_pause_30_minutes">30 Minuten pausieren</string>
     <string name="push_pause_1_hour">1 Stunde pausieren</string>
-    <string name="push_pause_8_hours">8 Stunden pausieren</string>
     <string name="push_paused_until">Benachrichtigungen pausiert bis %1$s</string>
     <string name="push_pause_failed">Benachrichtigungen konnten nicht pausiert werden: %1$s</string>
+    <string name="push_reviewed_failed">Konnte nicht als geprüft markiert werden: %1$s</string>
     <string name="push_pause_no_server">Der Server ist nicht mehr in Tender.</string>
     <string name="push_pause_no_answer">Frigate hat die Pause nicht bestätigt.</string>
 </resources>

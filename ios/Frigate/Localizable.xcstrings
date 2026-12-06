@@ -3641,6 +3641,22 @@
         }
       }
     },
+    "Could not mark as reviewed: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konnte nicht als geprüft markiert werden: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon niet als beoordeeld markeren: %@"
+          }
+        }
+      }
+    },
     "Could not reach the server.": {
       "localizations": {
         "de": {

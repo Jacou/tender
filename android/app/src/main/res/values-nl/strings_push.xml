@@ -25,9 +25,9 @@
     <string name="push_channel">Meldingen van Frigate</string>
     <string name="push_pause_30_minutes">30 minuten pauzeren</string>
     <string name="push_pause_1_hour">1 uur pauzeren</string>
-    <string name="push_pause_8_hours">8 uur pauzeren</string>
     <string name="push_paused_until">Meldingen gepauzeerd tot %1$s</string>
     <string name="push_pause_failed">Meldingen konden niet worden gepauzeerd: %1$s</string>
+    <string name="push_reviewed_failed">Kon niet als beoordeeld markeren: %1$s</string>
     <string name="push_pause_no_server">De server staat niet meer in Tender.</string>
     <string name="push_pause_no_answer">Frigate heeft de pauze niet bevestigd.</string>
 </resources>

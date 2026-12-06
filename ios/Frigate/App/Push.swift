@@ -383,7 +383,7 @@ private extension Data {
 extension AppDelegate: UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
-        NotificationPause.registerCategory()
+        NotificationActions.registerCategories()
         PushManager.shared.start()
         return true
     }
@@ -405,14 +405,14 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         DispatchQueue.main.async { completionHandler([.banner, .list, .sound]) }
     }
 
-    /// Tapping one opens its review item; "Pause for …" pauses its camera in the background.
+    /// Tapping one opens its review item; "Mark reviewed" and "Pause for …" are done in the background.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        if let minutes = NotificationPause.minutes(action: response.actionIdentifier) {
-            let target = NotificationPause.Target(info)
+        if let action = NotificationActions.Action(response.actionIdentifier) {
+            let target = NotificationActions.Target(info)
             Task { @MainActor in
-                if let target { await NotificationPause.perform(target, minutes: minutes) }
+                if let target { await NotificationActions.perform(action, target) }
                 completionHandler()
             }
             return
