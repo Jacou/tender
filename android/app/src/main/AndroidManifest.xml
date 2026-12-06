@@ -54,6 +54,10 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <!-- "Pause for …" on a camera's notification. -->
+        <receiver
+            android:name=".push.NotificationPause"
+            android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

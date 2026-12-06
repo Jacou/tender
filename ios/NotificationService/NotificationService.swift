@@ -48,6 +48,12 @@ final class NotificationService: UNNotificationServiceExtension {
         link.queryItems = [URLQueryItem(name: "server", value: sub.serverName)]
         var userInfo: [String: Any] = ["url": link.url?.absoluteString ?? "frigate://review"]
         if isReview, let reviewID { userInfo["review"] = sub.serverID.uuidString + "/" + reviewID }
+        // Frigate's pause for this camera, as in its camera menu.
+        if isReview, let camera, sub.canPause == true {
+            content.categoryIdentifier = PushShared.pauseCategory
+            userInfo["server"] = sub.serverID.uuidString
+            userInfo["camera"] = camera
+        }
         content.userInfo = userInfo
 
         task = Task { [weak self] in

@@ -5385,6 +5385,22 @@
         }
       }
     },
+    "Frigate did not confirm the pause.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate hat die Pause nicht bestätigt."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frigate heeft de pauze niet bevestigd."
+          }
+        }
+      }
+    },
     "Frigate did not save it.": {
       "localizations": {
         "de": {
@@ -8344,6 +8360,38 @@
         }
       }
     },
+    "Notifications could not be paused: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigungen konnten nicht pausiert werden: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen konden niet worden gepauzeerd: %@"
+          }
+        }
+      }
+    },
+    "Notifications paused until %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigungen pausiert bis %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldingen gepauzeerd tot %@"
+          }
+        }
+      }
+    },
     "Now": {
       "localizations": {
         "de": {
@@ -9082,6 +9130,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anders gaan tegels op mobiele data alleen live bij activiteit."
+          }
+        }
+      }
+    },
+    "Pause for 1 hour": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Stunde pausieren"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 uur pauzeren"
+          }
+        }
+      }
+    },
+    "Pause for 30 minutes": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 Minuten pausieren"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 minuten pauzeren"
+          }
+        }
+      }
+    },
+    "Pause for 8 hours": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 Stunden pausieren"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 uur pauzeren"
           }
         }
       }
@@ -12904,6 +13000,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "De server antwoordde niet op tijd. Controleer je verbinding, of het adres en de poort, en probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "The server is no longer in Tender.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server ist nicht mehr in Tender."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De server staat niet meer in Tender."
           }
         }
       }

@@ -44,7 +44,15 @@ enum PushShared {
         var clientCertificatePassword: String? = nil
         /// Fingerprints of the server certificates trusted in the app (`ServerTrust`).
         var trustedCertificates: [String]? = nil
+        /// The app signs in as an admin: Frigate takes the pause command only from admins, so
+        /// only then does a notification offer it.
+        var canPause: Bool? = nil
     }
+
+    /// The category of a camera's notification with "Pause for …" actions (the app's
+    /// `NotificationPause`), and how long they pause.
+    static let pauseCategory = "camera-pause"
+    static let pauseMinutes = [30, 60, 480]
 
     private static var query: [String: Any] {
         [

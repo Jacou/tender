@@ -170,6 +170,7 @@ object PushManager {
                 auth = PushSubscription.encode(keys.auth),
                 token = token,
                 cameraNames = conn.cameras.associate { it.name to it.displayName },
+                canPause = conn.isAdmin,
             )
             try {
                 client.post("api/notifications/register", mapOf("sub" to mapOf(
@@ -265,11 +266,14 @@ object PushManager {
         var changed = false
         for ((i, sub) in subscriptions.withIndex().toList()) {
             val server = servers.firstOrNull { it.id == sub.serverId } ?: continue
-            val cameras = AppModel.connection(server.id)?.cameras.orEmpty()
+            val conn = AppModel.connection(server.id)
+            val cameras = conn?.cameras.orEmpty()
             val updated = sub.copy(
                 serverName = server.name,
                 urls = urls(server),
                 cameraNames = if (cameras.isEmpty()) sub.cameraNames else cameras.associate { it.name to it.displayName },
+                // The role is known once connected.
+                canPause = if (conn?.isOnline == true) conn.isAdmin else sub.canPause,
             )
             if (updated != sub) { subscriptions[i] = updated; changed = true }
         }

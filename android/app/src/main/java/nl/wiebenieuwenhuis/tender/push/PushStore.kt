@@ -27,6 +27,8 @@ data class PushSubscription(
     val token: String,
     /** Camera names as the app shows them (Frigate's friendly name, or the name tidied up). */
     val cameraNames: Map<String, String> = emptyMap(),
+    /** The app signs in as an admin: Frigate takes the pause command only from admins, so only then does a notification offer it. */
+    val canPause: Boolean = false,
 ) {
     val keys: WebPush.Keys get() = WebPush.Keys(decode(privateKey), decode(publicKey), decode(auth))
 

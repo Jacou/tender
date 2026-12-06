@@ -77,8 +77,10 @@ class PushService : FirebaseMessagingService() {
         val link = if (isReview) "frigate://event/$reviewId?server=$server" else "frigate://review?server=$server"
         // The same review again (more objects, a zone, a GenAI summary) takes the old one's place.
         val tag = if (isReview) "review:${sub.serverId}/$reviewId" else Random.nextInt().toString()
+        // Frigate's pause for this camera, as in its camera menu.
+        val actions = if (isReview && camera != null && sub.canPause) NotificationPause.actions(this, sub.serverId, camera) else emptyList()
         show(this, title, text, sub.serverName.takeIf { manyServers }, picture, link, tag = tag,
-            group = sub.serverId + (camera?.let { "/$it" } ?: ""))
+            group = sub.serverId + (camera?.let { "/$it" } ?: ""), actions = actions)
     }
 
     /** The server's own client when the app is connected, else the first address that answers. */
@@ -127,7 +129,7 @@ class PushService : FirebaseMessagingService() {
 
         fun show(
             context: Context, title: String?, text: String?, subText: String?, picture: Bitmap?,
-            link: String, tag: String, group: String? = null,
+            link: String, tag: String, group: String? = null, actions: List<NotificationCompat.Action> = emptyList(),
         ) {
             createChannel(context)
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
@@ -142,6 +144,7 @@ class PushService : FirebaseMessagingService() {
                 .setOnlyAlertOnce(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_EVENT)
+            actions.forEach { builder.addAction(it) }
             if (picture != null) {
                 builder.setLargeIcon(picture)
                     .setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Bitmap?).setSummaryText(text))

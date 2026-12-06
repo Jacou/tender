@@ -154,7 +154,8 @@ final class PushManager {
                 privateKey: key.rawRepresentation, auth: auth, token: token, environment: Self.environment,
                 cameraNames: Dictionary(conn.cameras.map { ($0.name, $0.displayName) }) { a, _ in a },
                 authToken: Self.authToken(conn.server),
-                headers: { let h = ProxyHeaders.dictionary(ProxyHeaders.stored(for: serverID)); return h.isEmpty ? nil : h }())
+                headers: { let h = ProxyHeaders.dictionary(ProxyHeaders.stored(for: serverID)); return h.isEmpty ? nil : h }(),
+                canPause: conn.isAdmin)
             Self.applyTLS(conn.server, to: &sub)
             do {
                 try await client.post("api/notifications/register", json: ["sub": [
@@ -259,6 +260,8 @@ final class PushManager {
                 let cameras = conn.cameras
                 if !cameras.isEmpty { updated.cameraNames = Dictionary(cameras.map { ($0.name, $0.displayName) }) { a, _ in a } }
                 if let token = Self.authToken(server) { updated.authToken = token }
+                // The role is known once connected.
+                if case .online = conn.status { updated.canPause = conn.isAdmin }
             }
             let headers = ProxyHeaders.dictionary(ProxyHeaders.stored(for: server.id))
             updated.headers = headers.isEmpty ? nil : headers
@@ -380,6 +383,7 @@ private extension Data {
 extension AppDelegate: UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        NotificationPause.registerCategory()
         PushManager.shared.start()
         return true
     }
@@ -401,10 +405,19 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         DispatchQueue.main.async { completionHandler([.banner, .list, .sound]) }
     }
 
-    /// Tapping one opens its review item.
+    /// Tapping one opens its review item; "Pause for …" pauses its camera in the background.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
-        let link = response.notification.request.content.userInfo["url"] as? String
+        let info = response.notification.request.content.userInfo
+        if let minutes = NotificationPause.minutes(action: response.actionIdentifier) {
+            let target = NotificationPause.Target(info)
+            Task { @MainActor in
+                if let target { await NotificationPause.perform(target, minutes: minutes) }
+                completionHandler()
+            }
+            return
+        }
+        let link = info["url"] as? String
         DispatchQueue.main.async {
             if let link, let url = URL(string: link) { PushManager.shared.pendingURL = url }
             completionHandler()

@@ -23,4 +23,11 @@
     <string name="push_invalid_email">Enter a valid email address.</string>
     <string name="push_fallback">New notification from Frigate</string>
     <string name="push_channel">Notifications from Frigate</string>
+    <string name="push_pause_30_minutes">Pause for 30 minutes</string>
+    <string name="push_pause_1_hour">Pause for 1 hour</string>
+    <string name="push_pause_8_hours">Pause for 8 hours</string>
+    <string name="push_paused_until">Notifications paused until %1$s</string>
+    <string name="push_pause_failed">Notifications could not be paused: %1$s</string>
+    <string name="push_pause_no_server">The server is no longer in Tender.</string>
+    <string name="push_pause_no_answer">Frigate did not confirm the pause.</string>
 </resources>
