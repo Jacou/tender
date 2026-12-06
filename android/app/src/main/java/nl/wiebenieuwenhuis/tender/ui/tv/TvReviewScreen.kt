@@ -207,7 +207,7 @@ private fun ColumnScope.TvReviewFilters(vm: ReviewModel, close: () -> Unit) {
             vm.labelFilter = if (l in vm.labelFilter) vm.labelFilter - l else vm.labelFilter + l
         }
     }
-    val zonesByServer = conns.map { it to it.zones(vm.cameraFilter) }.filter { it.second.isNotEmpty() }
+    val zonesByServer = conns.map { it to it.zonesIn(vm.cameraFilter) }.filter { it.second.isNotEmpty() }
     if (zonesByServer.isNotEmpty()) {
         TvPanelHeader(stringResource(R.string.review_zones))
         TvPanelRow(stringResource(R.string.review_all_zones), leading = { TvCheck(vm.zoneFilter.isEmpty(), it) }) { vm.zoneFilter = emptySet() }

@@ -128,10 +128,16 @@ final class ServerConnection: Identifiable {
         cameras.filter { filter.isEmpty || filter.contains(cameraKey($0.name)) }
     }
 
-    /// Zones configured on this server's cameras (all, or only those in `only`, a filter of `cameraKey`s).
+    /// Zones configured on this server's cameras (all, or only `only` when it names cameras).
     func zones(only: Set<String> = []) -> [String] {
-        let cams = cameras(in: only)
-        return Set(cams.flatMap { $0.zones?.keys.map { $0 } ?? [] })
+        zones(of: cameras.filter { only.isEmpty || only.contains($0.name) })
+    }
+
+    /// Zones configured on this server's cameras in a filter of `cameraKey`s (all when it is empty).
+    func zones(in filter: Set<String>) -> [String] { zones(of: cameras(in: filter)) }
+
+    private func zones(of cams: [CameraConfig]) -> [String] {
+        Set(cams.flatMap { $0.zones?.keys.map { $0 } ?? [] })
             .sorted { FrigateFormat.prettyName($0).localizedStandardCompare(FrigateFormat.prettyName($1)) == .orderedAscending }
     }
 

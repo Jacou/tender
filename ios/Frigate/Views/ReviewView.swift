@@ -257,7 +257,7 @@ struct ReviewView: View {
                             Button { zoneFilter = [] } label: { checkLabel(L("All zones"), zoneFilter.isEmpty) }
                             // With several servers, zones are grouped under their server's name.
                             ForEach(connections) { conn in
-                                let zones = conn.zones(only: cameraFilter)
+                                let zones = conn.zones(in: cameraFilter)
                                 if !zones.isEmpty {
                                     Section(connections.count > 1 ? conn.server.name : "") {
                                         ForEach(zones, id: \.self) { z in
