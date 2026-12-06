@@ -21,6 +21,8 @@ struct ConnectView: View {
     /// The client certificate as changed here; saved with the server.
     @State private var certificate: CertificateChange = .keep
     @State private var importingCertificate = false
+    /// While a picked certificate file is read; one in a cloud folder may download first.
+    @State private var readingCertificate = false
     @State private var certificateFile: Data?
     @State private var certificatePassword = ""
     @State private var askCertificatePassword = false
@@ -147,15 +149,18 @@ struct ConnectView: View {
         }
         .fileImporter(isPresented: $importingCertificate, allowedContentTypes: [.pkcs12]) { result in
             guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url) else {
-                error = ClientCertificate.ImportError.invalid.localizedDescription
-                return
+            readingCertificate = true
+            Task { @MainActor in
+                defer { readingCertificate = false }
+                do {
+                    certificateFile = try await ClientCertificate.readPicked(url)
+                    certificatePassword = ""
+                    error = nil
+                    askCertificatePassword = true
+                } catch {
+                    self.error = ClientCertificate.ImportError.unreadable.localizedDescription
+                }
             }
-            certificateFile = data
-            certificatePassword = ""
-            askCertificatePassword = true
         }
         .textPrompt(L("Certificate password"), isPresented: $askCertificatePassword, text: $certificatePassword,
                     placeholder: L("Password"), secure: true,
@@ -222,7 +227,9 @@ struct ConnectView: View {
                     .lineLimit(1)
             }
             Spacer()
-            if certificateIdentity == nil {
+            if readingCertificate {
+                ProgressView()
+            } else if certificateIdentity == nil {
                 Button("Add") { importingCertificate = true }
                     .font(.system(size: 15, weight: .semibold))
             } else {

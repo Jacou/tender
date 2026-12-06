@@ -7,16 +7,33 @@ import Security
 /// address) only when they ask for a certificate; other servers never see it.
 enum ClientCertificate {
     enum ImportError: LocalizedError {
-        case wrongPassword, invalid, inKeychain, notSaved(OSStatus)
+        case wrongPassword, invalid, unreadable, inKeychain, notSaved(OSStatus)
 
         var errorDescription: String? {
             switch self {
             case .wrongPassword: return L("Wrong password for this certificate.")
             case .invalid: return L("This file does not hold a certificate with its private key.")
+            case .unreadable: return L("The file could not be read. If it is in iCloud Drive or another cloud folder, check that it can be downloaded.")
             case .inKeychain: return L("This certificate is already in the Mac's keychain. Remove it in Keychain Access, then add it again.")
             case .notSaved(let status): return L("The certificate could not be saved in the Keychain (error \(String(status))).")
             }
         }
+    }
+
+    /// Reads a .p12 file picked in Files. One in iCloud Drive or another cloud provider may not be
+    /// on the device yet; a coordinated read has the provider download it first.
+    static func readPicked(_ url: URL) async throws -> Data {
+        try await Task.detached {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            var coordinatorError: NSError?
+            var result: Result<Data, Error> = .failure(ImportError.unreadable)
+            NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinatorError) { local in
+                result = Result { try Data(contentsOf: local) }
+            }
+            guard coordinatorError == nil, let data = try? result.get() else { throw ImportError.unreadable }
+            return data
+        }.value
     }
 
     /// The identity in a .p12 file. `certificate` is the certificate it holds, when known from an

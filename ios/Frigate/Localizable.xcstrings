@@ -12764,6 +12764,22 @@
         }
       }
     },
+    "The file could not be read. If it is in iCloud Drive or another cloud folder, check that it can be downloaded.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei konnte nicht gelesen werden. Liegt sie in iCloud Drive oder einem anderen Cloud-Ordner, prüfe, ob sie sich herunterladen lässt."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het bestand kon niet worden gelezen. Staat het in iCloud Drive of een andere cloudmap, controleer dan of het te downloaden is."
+          }
+        }
+      }
+    },
     "The main stream for large tiles on Wi-Fi, otherwise the lighter sub stream.": {
       "localizations": {
         "de": {
