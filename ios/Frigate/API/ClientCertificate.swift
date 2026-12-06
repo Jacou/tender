@@ -4,7 +4,9 @@ import Security
 /// A client certificate (a .p12 file) for a server behind a proxy that asks for one (mutual TLS,
 /// such as Cloudflare's mTLS or nginx with `ssl_verify_client`). One per server, in the Keychain
 /// next to the password. It is offered to the hosts of that server (its address and its remote
-/// address) only when they ask for a certificate; other servers never see it.
+/// address) only when they ask for a certificate; other servers never see it. With push
+/// notifications on, the server's subscription holds a copy for the notification extension
+/// (`PushShared.Subscription`), which `PushManager.sync` keeps up to date and removes.
 enum ClientCertificate {
     enum ImportError: LocalizedError {
         case wrongPassword, invalid, unreadable, inKeychain, notSaved(OSStatus)
@@ -186,6 +188,12 @@ enum ClientCertificate {
         try write(Stored(p12: p12, password: password, certificate: new), for: id)
         cache.withLock { $0[id] = nil }
         if old != new { removeCopy(old, keeping: id) }
+    }
+
+    /// The server's .p12 and its password, for the notification extension, which runs apart from
+    /// the app and cannot read the app's Keychain items (`PushShared.Subscription`).
+    static func p12(for id: UUID) -> (data: Data, password: String)? {
+        load(id).map { ($0.p12, $0.password) }
     }
 
     static func remove(for id: UUID) {

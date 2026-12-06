@@ -1,4 +1,5 @@
 import CryptoKit
+import Security
 import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
@@ -51,6 +52,7 @@ final class NotificationService: UNNotificationServiceExtension {
 
         task = Task { [weak self] in
             let session = Self.session(sub)
+            defer { session.finishTasksAndInvalidate() }
             if isReview, let reviewID {
                 await Self.replaceEarlier(content)
                 if let review = await Self.review(reviewID, sub: sub, session: session) {
@@ -132,7 +134,7 @@ final class NotificationService: UNNotificationServiceExtension {
         var headers = sub.headers ?? [:]
         if let token = sub.authToken { headers["Cookie"] = "frigate_token=\(token)" }
         if !headers.isEmpty { config.httpAdditionalHeaders = headers }
-        return URLSession(configuration: config)
+        return URLSession(configuration: config, delegate: TLSDelegate(sub), delegateQueue: nil)
     }
 
     /// From the first of the server's addresses that answers.
@@ -160,5 +162,59 @@ final class NotificationService: UNNotificationServiceExtension {
         guard (try? jpeg.write(to: file)) != nil else { return nil }
         return try? UNNotificationAttachment(identifier: "thumbnail", url: file,
                                              options: [UNNotificationAttachmentOptionsTypeHintKey: UTType.jpeg.identifier])
+    }
+}
+
+/// Answers the TLS challenges the app answers for this server: its client certificate for a proxy
+/// that asks for one (the app's `ClientCertificate`), and a server certificate the user trusted in
+/// the app, such as the one Frigate makes itself for port 8971 (`ServerTrust`). Only for the
+/// server's own addresses; everything else gets the system's handling.
+private final class TLSDelegate: NSObject, URLSessionDelegate, @unchecked Sendable {
+    private let sub: PushShared.Subscription
+    private let hosts: Set<String>
+    /// Read once, on the session's serial delegate queue.
+    private lazy var identity: SecIdentity? = Self.importIdentity(sub)
+
+    init(_ sub: PushShared.Subscription) {
+        self.sub = sub
+        hosts = Set(sub.urls.compactMap { URL(string: $0)?.host?.lowercased() })
+    }
+
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let space = challenge.protectionSpace
+        guard hosts.contains(space.host.lowercased()) else { return completionHandler(.performDefaultHandling, nil) }
+        switch space.authenticationMethod {
+        case NSURLAuthenticationMethodClientCertificate:
+            guard let identity else { return completionHandler(.performDefaultHandling, nil) }
+            completionHandler(.useCredential, URLCredential(identity: identity, certificates: nil, persistence: .forSession))
+        case NSURLAuthenticationMethodServerTrust:
+            if let trust = space.serverTrust, trusts(trust) {
+                completionHandler(.useCredential, URLCredential(trust: trust))
+            } else {
+                completionHandler(.performDefaultHandling, nil)
+            }
+        default:
+            completionHandler(.performDefaultHandling, nil)
+        }
+    }
+
+    /// A certificate the system does not trust, but whose fingerprint the user trusted in the app.
+    private func trusts(_ trust: SecTrust) -> Bool {
+        guard let trusted = sub.trustedCertificates, !trusted.isEmpty,
+              !SecTrustEvaluateWithError(trust, nil),
+              let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first else { return false }
+        let fingerprint = SHA256.hash(data: SecCertificateCopyData(leaf) as Data).map { String(format: "%02x", $0) }.joined()
+        return trusted.contains(fingerprint)
+    }
+
+    private static func importIdentity(_ sub: PushShared.Subscription) -> SecIdentity? {
+        guard let p12 = sub.clientCertificate else { return nil }
+        var options: [String: Any] = [kSecImportExportPassphrase as String: sub.clientCertificatePassword ?? ""]
+        if #available(iOS 18.0, macCatalyst 18.0, *) { options[kSecImportToMemoryOnly as String] = true }
+        var items: CFArray?
+        guard SecPKCS12Import(p12 as CFData, options as CFDictionary, &items) == errSecSuccess,
+              let ref = (items as? [[String: Any]])?.first?[kSecImportItemIdentity as String] else { return nil }
+        return (ref as! SecIdentity)
     }
 }

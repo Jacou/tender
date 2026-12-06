@@ -148,13 +148,14 @@ final class PushManager {
             let key = P256.KeyAgreement.PrivateKey()
             var auth = Data(count: 16)
             _ = auth.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
-            let sub = PushShared.Subscription(
+            var sub = PushShared.Subscription(
                 id: created.id, secret: created.secret, relay: relayURL.absoluteString, endpoint: created.endpoint,
                 serverID: serverID, serverName: conn.server.name, urls: Self.urls(conn.server),
                 privateKey: key.rawRepresentation, auth: auth, token: token, environment: Self.environment,
                 cameraNames: Dictionary(conn.cameras.map { ($0.name, $0.displayName) }) { a, _ in a },
                 authToken: Self.authToken(conn.server),
                 headers: { let h = ProxyHeaders.dictionary(ProxyHeaders.stored(for: serverID)); return h.isEmpty ? nil : h }())
+            Self.applyTLS(conn.server, to: &sub)
             do {
                 try await client.post("api/notifications/register", json: ["sub": [
                     "endpoint": created.endpoint,
@@ -245,7 +246,7 @@ final class PushManager {
     }
 
     /// Keeps what the extension needs current (names, addresses, camera names, the sign-in
-    /// cookie), and drops servers that were removed.
+    /// cookie, the certificates), and drops servers that were removed.
     func sync(_ model: AppModel) async {
         let servers = model.servers
         var changed = false
@@ -261,6 +262,7 @@ final class PushManager {
             }
             let headers = ProxyHeaders.dictionary(ProxyHeaders.stored(for: server.id))
             updated.headers = headers.isEmpty ? nil : headers
+            Self.applyTLS(server, to: &updated)
             if updated != sub {
                 subscriptions[i] = updated
                 changed = true
@@ -309,6 +311,17 @@ final class PushManager {
             }
         }
         PushShared.save(subscriptions)
+    }
+
+    /// What the extension needs to connect where the app does: the server's client certificate
+    /// and the server certificates trusted in the app. It runs in its own process, without the
+    /// app's Keychain items or its session delegate.
+    private static func applyTLS(_ server: ServerConfig, to sub: inout PushShared.Subscription) {
+        let certificate = ClientCertificate.p12(for: server.id)
+        sub.clientCertificate = certificate?.data
+        sub.clientCertificatePassword = certificate?.password
+        let trusted = server.trustedCertificates ?? []
+        sub.trustedCertificates = trusted.isEmpty ? nil : trusted
     }
 
     private static func urls(_ server: ServerConfig) -> [String] {

@@ -38,6 +38,12 @@ enum PushShared {
         var authToken: String? = nil
         /// Extra headers for a proxy in front of the server (the app's `ProxyHeaders`).
         var headers: [String: String]? = nil
+        /// The server's client certificate (the .p12 and its password), for a proxy that asks for
+        /// one (the app's `ClientCertificate`).
+        var clientCertificate: Data? = nil
+        var clientCertificatePassword: String? = nil
+        /// Fingerprints of the server certificates trusted in the app (`ServerTrust`).
+        var trustedCertificates: [String]? = nil
     }
 
     private static var query: [String: Any] {
