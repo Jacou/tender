@@ -119,9 +119,18 @@ final class ServerConnection: Identifiable {
     var isOnline: Bool { status == .online }
     var cameras: [CameraConfig] { config?.orderedCameras ?? [] }
 
-    /// Zones configured on this server's cameras (all, or only `only` when it names cameras).
+    /// A camera's key in a camera filter that spans servers, "server/camera": two servers can each
+    /// have a camera of the same name.
+    func cameraKey(_ name: String) -> String { "\(serverID)/\(name)" }
+
+    /// This server's cameras in a filter of `cameraKey`s; all of them when the filter is empty.
+    func cameras(in filter: Set<String>) -> [CameraConfig] {
+        cameras.filter { filter.isEmpty || filter.contains(cameraKey($0.name)) }
+    }
+
+    /// Zones configured on this server's cameras (all, or only those in `only`, a filter of `cameraKey`s).
     func zones(only: Set<String> = []) -> [String] {
-        let cams = cameras.filter { only.isEmpty || only.contains($0.name) }
+        let cams = cameras(in: only)
         return Set(cams.flatMap { $0.zones?.keys.map { $0 } ?? [] })
             .sorted { FrigateFormat.prettyName($0).localizedStandardCompare(FrigateFormat.prettyName($1)) == .orderedAscending }
     }

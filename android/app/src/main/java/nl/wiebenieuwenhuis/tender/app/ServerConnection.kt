@@ -147,8 +147,17 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
     val supportsClassification: Boolean get() = isOnline && Format.versionAtLeast(version, 0, 17)
     private val servesProfiles: Boolean get() = Format.versionAtLeast(version, 0, 18)
 
+    /** A camera's key in a camera filter that spans servers, "server/camera": two servers can each
+     *  have a camera of the same name. */
+    fun cameraKey(name: String): String = "$id/$name"
+
+    /** This server's cameras in a filter of [cameraKey]s; all of them when the filter is empty. */
+    fun camerasIn(filter: Set<String>): List<CameraConfig> =
+        cameras.filter { filter.isEmpty() || cameraKey(it.name) in filter }
+
+    /** Zones configured on this server's cameras (all, or only those in `only`, a filter of [cameraKey]s). */
     fun zones(only: Set<String> = emptySet()): List<String> =
-        cameras.filter { only.isEmpty() || it.name in only }.flatMap { it.zones }.distinct().sortedBy { Format.prettyName(it).lowercase() }
+        camerasIn(only).flatMap { it.zones }.distinct().sortedBy { Format.prettyName(it).lowercase() }
 
     var lastSeen: Date?
         get() = Prefs.long("lastSeen.${server.id}")?.let { Date(it) }
