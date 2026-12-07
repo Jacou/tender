@@ -89,6 +89,11 @@ struct ReviewView: View {
             .sheet(isPresented: $pickingDay) {
                 DayPickerSheet(day: Binding(get: { range.day }, set: { if let d = $0 { range = .day(d) } }))
             }
+            // A server that leaves the scope takes its cameras out of the filter, so the chip counts what the list shows.
+            .onChange(of: model.reviewConnections.map(\.id), initial: true) { _, _ in
+                let kept = cameraFilter.filter { key in model.reviewConnections.contains { $0.owns(cameraKey: key) } }
+                if kept != cameraFilter { cameraFilter = kept }
+            }
             .task(id: filterKey) { await reload() }
             .onChange(of: model.reviewKindRequest, initial: true) { _, v in
                 guard let v else { return }

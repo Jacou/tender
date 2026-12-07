@@ -133,6 +133,7 @@ fun ReviewScreen() {
             else -> ReviewKind.Alert
         }
     }
+    LaunchedEffect(AppModel.scopedConnections.map { it.id }) { vm.keepCamerasInScope() }
     LaunchedEffect(vm.filterKey) { vm.reload() }
     // Keep up with reviews done elsewhere while this tab is open.
     LaunchedEffect(Unit) {

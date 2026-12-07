@@ -151,6 +151,9 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
      *  have a camera of the same name. */
     fun cameraKey(name: String): String = "$id/$name"
 
+    /** Whether a [cameraKey] names one of this server's cameras. */
+    fun ownsCameraKey(key: String): Boolean = key.startsWith("$id/")
+
     /** This server's cameras in a filter of [cameraKey]s; all of them when the filter is empty. */
     fun camerasIn(filter: Set<String>): List<CameraConfig> =
         cameras.filter { filter.isEmpty() || cameraKey(it.name) in filter }

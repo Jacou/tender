@@ -123,6 +123,9 @@ final class ServerConnection: Identifiable {
     /// have a camera of the same name.
     func cameraKey(_ name: String) -> String { "\(serverID)/\(name)" }
 
+    /// Whether a `cameraKey` names one of this server's cameras.
+    func owns(cameraKey key: String) -> Bool { key.hasPrefix("\(serverID)/") }
+
     /// This server's cameras in a filter of `cameraKey`s; all of them when the filter is empty.
     func cameras(in filter: Set<String>) -> [CameraConfig] {
         cameras.filter { filter.isEmpty || filter.contains(cameraKey($0.name)) }

@@ -113,6 +113,13 @@ class ReviewModel : ViewModel() {
     private val contentKey: String
         get() = listOf(kind, cameraFilter.sorted(), labelFilter.sorted(), zoneFilter.sorted(), unreviewedOnly, range).joinToString("|")
 
+    /** Drops the cameras of servers that left the scope from [cameraFilter], so the chip counts what the list shows. */
+    fun keepCamerasInScope() {
+        val scoped = AppModel.scopedConnections
+        val kept = cameraFilter.filterTo(mutableSetOf()) { key -> scoped.any { it.ownsCameraKey(key) } }
+        if (kept != cameraFilter) cameraFilter = kept
+    }
+
     val filterKey: String
         get() = contentKey + "|" + AppModel.scopedConnections.joinToString(",") { "${it.id}${it.isOnline}" }
 
