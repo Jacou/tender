@@ -122,6 +122,8 @@ class MainActivity : ComponentActivity() {
             // Back from the app's settings, where local network access may have been switched on.
             current?.let { LocalNetwork.update(it) }
             if (!started) { started = true; return }
+            // Back in front: try MSE again where it did not play, as Frigate's dashboard does.
+            nl.wiebenieuwenhuis.tender.ui.live.MseFallback.reset()
             AppModel.scope.launch {
                 AppModel.refreshAll(reloadConfig = true)
                 PushManager.sync()

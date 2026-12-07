@@ -117,6 +117,21 @@ class LivePlayerState(stream: String = "", preferred: LiveMode = LiveMode.Auto, 
 }
 
 /**
+ * Streams whose MSE does not play on this device (a codec or profile it does not decode), as
+ * Frigate's live dashboard remembers per camera: they play over WebRTC from then on, overview
+ * tiles included, without trying MSE again on every screen. Kept while the app runs, and
+ * forgotten when it comes back to the front (MainActivity), when Frigate's dashboard tries MSE
+ * again too. As the iOS app's `MSEFallback`.
+ */
+object MseFallback {
+    private val streams = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private fun key(client: FrigateClient, stream: String) = "${client.baseUrl}|$stream"
+    fun failed(client: FrigateClient, stream: String) = key(client, stream) in streams
+    fun record(client: FrigateClient, stream: String) { streams += key(client, stream) }
+    fun reset() = streams.clear()
+}
+
+/**
  * Live video of a camera, as in the iOS app: the native player (go2rtc's MSE stream played by
  * ExoPlayer) first, and the web player (WebRTC, then MJPEG snapshots) when that fails or a mode
  * needs it: talking (WebRTC), or WebRTC or MJPEG picked by hand.
@@ -126,12 +141,13 @@ fun LivePlayerView(client: FrigateClient, camera: String, state: LivePlayerState
     val stream = state.stream.ifEmpty { camera }
     // A new stream, a retry or coming back on screen gets another native attempt.
     LaunchedEffect(stream, state.reloadToken, state.suspended) { if (!state.suspended) state.nativeFailed = false }
-    val native = !state.suspended && !state.talking && !state.nativeFailed &&
+    val native = !state.suspended && !state.talking && !state.nativeFailed && !MseFallback.failed(client, stream) &&
         (state.preferred == LiveMode.Auto || state.preferred == LiveMode.Mse)
     if (native) {
         key(stream, state.reloadToken) {
-            NativeLivePlayer(client, stream, state, fill, modifier, state.bridgeStream) { reason ->
-                if (nl.wiebenieuwenhuis.tender.BuildConfig.DEBUG) android.util.Log.d("TenderLive", "$camera $stream: native failed: $reason")
+            NativeLivePlayer(client, stream, state, fill, modifier, state.bridgeStream) { reason, codec ->
+                if (nl.wiebenieuwenhuis.tender.BuildConfig.DEBUG) android.util.Log.d("TenderLive", "$camera $stream: native failed: $reason (codec $codec)")
+                if (codec) MseFallback.record(client, stream)
                 state.nativeFailed = true
             }
         }
@@ -218,6 +234,8 @@ private class PlayerBridge(val client: FrigateClient, val camera: String, val st
             LiveMode.WebRtc -> listOf("webrtc", "mjpeg")
             LiveMode.Mjpeg -> listOf("mjpeg")
         }
+        // MSE does not play this stream here: WebRTC instead, as Frigate's player switches.
+        if (MseFallback.failed(client, stream)) modes = modes.map { if (it == "mse") "webrtc" else it }.distinct()
         // A tile plays one way only: the picture underneath stays when it fails.
         if (fill) modes = listOf(modes.first())
         // MSE already failed in the native player.

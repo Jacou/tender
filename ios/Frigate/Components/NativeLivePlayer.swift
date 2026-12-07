@@ -13,8 +13,10 @@ struct NativeLivePlayer: UIViewRepresentable {
     let state: LivePlayerState
     var fill = false
     var pip = false
-    /// Called once when the stream cannot play natively (no data, unsupported codec).
-    let onFailure: (String) -> Void
+    /// Called once when the stream cannot play natively (no data, unsupported codec). `codec`:
+    /// it does not decode here (Frigate's "mse-decode" and "mse-codec"), rather than a connection
+    /// that failed.
+    let onFailure: (_ reason: String, _ codec: Bool) -> Void
 
     func makeUIView(context: Context) -> SampleView {
         let view = SampleView()
@@ -54,7 +56,7 @@ struct NativeLivePlayer: UIViewRepresentable {
     @MainActor
     final class Coordinator {
         let state: LivePlayerState
-        var onFailure: (String) -> Void
+        var onFailure: (String, Bool) -> Void
         weak var view: SampleView?
         private(set) var stream = ""
         private var failed = false
@@ -108,7 +110,7 @@ struct NativeLivePlayer: UIViewRepresentable {
             state.togglePiP = nil
         }
 
-        init(state: LivePlayerState, onFailure: @escaping (String) -> Void) {
+        init(state: LivePlayerState, onFailure: @escaping (String, Bool) -> Void) {
             self.state = state
             self.onFailure = onFailure
         }
@@ -186,14 +188,14 @@ struct NativeLivePlayer: UIViewRepresentable {
             view?.displayLayer.flushAndRemoveImage()
         }
 
-        private func fail(_ reason: String) {
+        private func fail(_ reason: String, codec: Bool = false) {
             guard !failed else { return }
             failed = true
             #if DEBUG
             NSLog("[native] %@ failed: %@", stream, reason)
             #endif
             stop()
-            onFailure(reason)
+            onFailure(reason, codec)
         }
 
         private func handle(_ event: LiveConnection.Event) {
@@ -219,8 +221,8 @@ struct NativeLivePlayer: UIViewRepresentable {
                 // A new connection after a stall: its own timestamps.
                 needsClockSync = true
                 if state.playing { state.status = "Reconnecting" }
-            case .failed(let reason):
-                fail(reason)
+            case .failed(let reason, let codec):
+                fail(reason, codec: codec)
             }
         }
 
@@ -276,7 +278,7 @@ struct NativeLivePlayer: UIViewRepresentable {
             guard let layer = view?.displayLayer else { return }
             if layer.status == .failed {
                 // A decoder error (e.g. an unsupported codec): try the web player instead.
-                fail(layer.error?.localizedDescription ?? "decode failed")
+                fail(layer.error?.localizedDescription ?? "decode failed", codec: true)
                 return
             }
             // Frames show on a clock running `latency` behind the stream, so they come at an
@@ -348,7 +350,7 @@ struct NativeLivePlayer: UIViewRepresentable {
                         return
                     }
                     if ContinuousClock.now - started > Self.pictureTimeout {
-                        self.fail("no picture")
+                        self.fail("no picture", codec: true)
                         return
                     }
                 }
@@ -368,7 +370,7 @@ struct NativeLivePlayer: UIViewRepresentable {
                 let reason = error?.localizedDescription ?? "decode failed"
                 MainActor.assumeIsolated {
                     guard let self, !self.pictureShown, self.bridge == nil else { return }
-                    self.fail(reason)
+                    self.fail(reason, codec: true)
                 }
             }
         }
@@ -900,7 +902,8 @@ final class LiveConnection {
         case video(CMSampleBuffer, shown: Bool)
         /// Reconnected after a stall.
         case restarted
-        case failed(String)
+        /// `codec`: go2rtc cannot send it in a codec offered here.
+        case failed(String, codec: Bool = false)
     }
 
     private static var all: [String: LiveConnection] = [:]
@@ -999,7 +1002,8 @@ final class LiveConnection {
                 switch message {
                 case .data(let data): self.handle(data)
                 case .string(let text):
-                    if text.contains("\"error\"") { self.fail(text) }
+                    // go2rtc's only error here: none of the offered codecs matches the stream's.
+                    if text.contains("\"error\"") { self.fail(text, codec: true) }
                 @unknown default: break
                 }
             }
@@ -1036,9 +1040,9 @@ final class LiveConnection {
         if LiveConnection.all[key] === self { LiveConnection.all[key] = nil }
     }
 
-    private func fail(_ reason: String) {
+    private func fail(_ reason: String, codec: Bool = false) {
         close()
-        send(.failed(reason))
+        send(.failed(reason, codec: codec))
         subscribers = [:]
     }
 
