@@ -99,6 +99,7 @@ struct MotionReviewView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
+                    .onPicture()
                     .padding(8)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -148,6 +149,7 @@ struct MotionReviewView: View {
                     .foregroundStyle(.white)
                     .frame(width: size, height: size)
                     .background(.black.opacity(0.6), in: Circle())
+                    .onPicture()
             }
             .accessibilityLabel("Playback speed")
         }

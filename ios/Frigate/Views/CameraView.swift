@@ -96,7 +96,7 @@ struct CameraView: View {
     var body: some View {
         Group {
             if isLandscape, let conn, let client = conn.client, let camera {
-                landscapeBody(conn: conn, client: client, camera: camera)
+                landscapeBody(conn: conn, client: client, camera: camera).onPicture()
             } else {
                 portraitBody
             }
@@ -291,6 +291,7 @@ struct CameraView: View {
                 }
                 .fullScreenCover(isPresented: $fullscreen) {
                     FullscreenLiveView(client: client, camera: camera, stream: player.stream, muted: player.muted)
+                        .onPicture()
                 }
                 // Sound changed in full screen: follow it here too.
                 .onChange(of: fullscreen) { _, open in
@@ -429,6 +430,7 @@ struct CameraView: View {
                     Image(systemName: "pip.enter").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 32, height: VideoChip.height + 6)
                         .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                        .onPicture()
                         .padding(8)
                         .contentShape(Rectangle())
                 }
@@ -489,6 +491,7 @@ struct CameraView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+                    .onPicture()
                     .padding()
                 } else if connectingShown {
                     // Small, so the refreshing picture underneath stays in view: at the bottom on
@@ -501,6 +504,7 @@ struct CameraView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8).frame(height: VideoChip.height)
                     .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                    .onPicture()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isWide ? .top : .bottom)
                     .padding(isWide ? 10 : 0)
                     .padding(.bottom, isWide ? 0 : 10)
@@ -530,6 +534,7 @@ struct CameraView: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 9).padding(.vertical, 5)
                 .background(.black.opacity(0.6), in: Capsule())
+                .onPicture()
             }
             .accessibilityLabel("Stream")
         }
@@ -563,6 +568,7 @@ struct CameraView: View {
         // Same look as the time label in playback.
         .padding(.horizontal, 8).frame(height: VideoChip.height)
         .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+        .onPicture()
     }
 
     // MARK: Landscape
@@ -612,6 +618,7 @@ struct CameraView: View {
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 8)
                     .background(Color.black.opacity(0.55).ignoresSafeArea(edges: [.top, .horizontal]))
+                    .onPicture()
 
                     HStack {
                         Spacer()
@@ -665,6 +672,7 @@ struct CameraView: View {
                                 .foregroundStyle(Theme.accent)
                                 .padding(.horizontal, 14).padding(.vertical, 8)
                                 .background(.black.opacity(0.55), in: Capsule())
+                                .onPicture()
                                 .overlay(Capsule().stroke(Theme.accent, lineWidth: 1))
                         }
                     }
@@ -1061,6 +1069,7 @@ struct CameraView: View {
                                                 .foregroundStyle(.white)
                                                 .padding(.horizontal, 5).padding(.vertical, 2)
                                                 .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 5))
+                                                .onPicture()
                                                 .padding(6)
                                         }
                                     }

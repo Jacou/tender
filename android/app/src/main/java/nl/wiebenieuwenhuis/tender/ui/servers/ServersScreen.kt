@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Settings
@@ -62,6 +63,7 @@ import nl.wiebenieuwenhuis.tender.BuildConfig
 import nl.wiebenieuwenhuis.tender.R
 import nl.wiebenieuwenhuis.tender.api.ServerAddress
 import nl.wiebenieuwenhuis.tender.app.AppModel
+import nl.wiebenieuwenhuis.tender.app.Appearance
 import nl.wiebenieuwenhuis.tender.app.ConnectionStatus
 import nl.wiebenieuwenhuis.tender.app.Scope
 import nl.wiebenieuwenhuis.tender.app.ServerConnection
@@ -71,6 +73,7 @@ import nl.wiebenieuwenhuis.tender.ui.PushSettingsRoute
 import nl.wiebenieuwenhuis.tender.ui.LiveTab
 import nl.wiebenieuwenhuis.tender.ui.LocalNav
 import nl.wiebenieuwenhuis.tender.ui.ServerSettingsRoute
+import nl.wiebenieuwenhuis.tender.ui.components.ChoiceRow
 import nl.wiebenieuwenhuis.tender.ui.components.LinkRow
 import nl.wiebenieuwenhuis.tender.ui.components.ScreenScaffold
 import nl.wiebenieuwenhuis.tender.ui.components.SectionCard
@@ -133,6 +136,13 @@ fun ServersScreen(showsBack: Boolean = true) {
                         RowDivider()
                         LinkRow(stringResource(R.string.push_notifications), { nav.navigate(PushSettingsRoute) },
                             subtitle = stringResource(R.string.push_subtitle), icon = Icons.Outlined.NotificationsActive)
+                        RowDivider()
+                        ChoiceRow(
+                            stringResource(R.string.appearance), Appearance.entries, AppModel.appearance,
+                            label = { stringResource(when (it) { Appearance.System -> R.string.appearance_system; Appearance.Light -> R.string.appearance_light; Appearance.Dark -> R.string.appearance_dark }) },
+                            onSelect = { AppModel.updateAppearance(it) },
+                            subtitle = stringResource(R.string.appearance_subtitle), icon = Icons.Outlined.Contrast,
+                        )
                     }
                     Text(stringResource(R.string.about_line), Modifier.fillMaxWidth().padding(top = 20.dp),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)

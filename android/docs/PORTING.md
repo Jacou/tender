@@ -52,5 +52,6 @@ app/src/main/java/nl/wiebenieuwenhuis/tender/
   - hide what does not apply (no face library without face recognition, admin-only actions
     only for admins: `ServerConnection.isAdmin`);
   - text in buttons and chips never wraps (`maxLines = 1`), check Dutch, German and Hungarian.
-- The app is always dark, as the iOS app (`TenderTheme`, dark system bars), with dynamic colours
-  where available. Use `MaterialTheme.colorScheme`; no hard-coded colours except behind video.
+- The app is dark by default, as the iOS app, with Light and System under Settings → Appearance
+  (`TenderTheme`, system bars to match), with dynamic colours where available. Video and what is
+  drawn on it stays dark. Use `MaterialTheme.colorScheme`; no hard-coded colours except behind video.

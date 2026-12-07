@@ -11,7 +11,9 @@ struct FrigateApp: App {
         TextViewSafety.install()
         let tab = UITabBarAppearance()
         tab.configureWithOpaqueBackground()
-        tab.backgroundColor = UIColor(red: 16 / 255, green: 18 / 255, blue: 21 / 255, alpha: 0.96)
+        tab.backgroundColor = UIColor {
+            $0.userInterfaceStyle == .light ? UIColor(hex: 0xF8F9FA, alpha: 0.96) : UIColor(hex: 0x101215, alpha: 0.96)
+        }
         tab.shadowColor = UIColor(Theme.cardBorder)
         UITabBar.appearance().standardAppearance = tab
         UITabBar.appearance().scrollEdgeAppearance = tab
@@ -36,7 +38,8 @@ struct FrigateApp: App {
                 // settings row the same as on the iPhone: label on the left, switch on the right.
                 .toggleStyle(RowSwitchStyle())
                 .environment(model)
-                .preferredColorScheme(.dark)
+                // Every new window (a second one on the iPad or Mac) gets the chosen look.
+                .onAppear { model.appearance.apply() }
                 .tint(Theme.accent)
                 // Menus draw their own chips and buttons; on the Mac they would otherwise get a
                 // bezel and extra arrows around them.

@@ -686,6 +686,13 @@ final class AppModel {
     }
     /// Live tiles show the camera's whole picture in its own shape instead of a 16:10 crop;
     /// wide cameras take two columns and standing ones two rows, as in Frigate's dashboard.
+    /// Light, dark or the system's look; dark unless chosen otherwise.
+    var appearance: Appearance = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .dark {
+        didSet {
+            UserDefaults.standard.set(appearance.rawValue, forKey: "appearance")
+            appearance.apply()
+        }
+    }
     var tileWholePicture: Bool = UserDefaults.standard.bool(forKey: "tileWholePicture") {
         didSet { UserDefaults.standard.set(tileWholePicture, forKey: "tileWholePicture") }
     }

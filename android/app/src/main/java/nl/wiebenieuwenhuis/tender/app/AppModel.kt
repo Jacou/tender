@@ -39,6 +39,9 @@ enum class TileLive { Always, OnActivity, Off }
 /** Which stream live tiles play. */
 enum class TileStream(val raw: String) { Automatic("automatic"), Main("main"), Sub("sub") }
 
+/** The app's look, as Frigate's Appearance menu: light, dark, or the system's. */
+enum class Appearance(val raw: String) { System("system"), Light("light"), Dark("dark") }
+
 /** The app's state, shared by every screen, as `AppModel` in the iOS app. */
 object AppModel {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -102,6 +105,10 @@ object AppModel {
     fun updateLiveLabels(v: Boolean) { liveLabels = v; Prefs.setBool("liveLabels", v) }
     fun updateLiveGroup(v: String?) { liveGroup = v; Prefs.setString("liveGroup", v) }
     fun updateTileStream(v: TileStream) { tileStream = v; Prefs.setString("tileStream", v.raw) }
+
+    /** Light, dark or the system's look; dark unless chosen otherwise. */
+    var appearance by mutableStateOf(Appearance.entries.firstOrNull { it.raw == Prefs.string("appearance") } ?: Appearance.Dark); private set
+    fun updateAppearance(v: Appearance) { appearance = v; Prefs.setString("appearance", v.raw) }
 
     var tileLive: TileLive
         get() = if (liveGrid) TileLive.Always else if (autoLive) TileLive.OnActivity else TileLive.Off

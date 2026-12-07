@@ -505,6 +505,7 @@ struct CameraTile: View {
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 7).padding(.vertical, 3)
                     .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
+                    .onPicture()
                     .padding(8)
                 }
             }
@@ -708,6 +709,7 @@ struct SwitchedOffIcon: View {
             .foregroundStyle(Theme.warning)
             .frame(minWidth: 20, minHeight: 20)
             .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 6))
+            .onPicture()
             .accessibilityLabel(kind == .detect ? Text("Detect off") : Text("Recording off"))
     }
 }

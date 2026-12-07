@@ -426,6 +426,7 @@ struct PlaybackOverlayControls: View {
                     .foregroundStyle(.white)
                     .frame(width: size, height: size)
                     .background(.black.opacity(0.6), in: Circle())
+                    .onPicture()
             }
             .accessibilityLabel("Playback speed")
             PlaybackSoundButton(player: player, size: size, onUse: onUse)
@@ -461,6 +462,7 @@ struct FullscreenButton: View {
                 .foregroundStyle(.white)
                 .frame(width: size, height: size)
                 .background(.black.opacity(0.6), in: Circle())
+                .onPicture()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isOn ? "Exit full screen" : "Full screen")
@@ -486,6 +488,7 @@ struct OverlayButton: View {
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(.black.opacity(0.6), in: Circle())
+            .onPicture()
         }
         .disabled(busy)
         .accessibilityLabel(label)
@@ -497,7 +500,7 @@ struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        // The Mac shows sharing as a see-through menu. In the app's forced dark mode its white text
+        // The Mac shows sharing as a see-through menu. In the app's dark look its white text
         // is unreadable over a bright video; the Mac's own appearance makes it a normal menu.
         if ProcessInfo.processInfo.isMacCatalystApp {
             vc.overrideUserInterfaceStyle = UIScreen.main.traitCollection.userInterfaceStyle

@@ -250,7 +250,7 @@ struct PlaybackView: View {
         Group {
             // Into and out of full screen with a cross-fade.
             // Full screen wins over the tabletop layout: chosen there, the video takes the whole screen.
-            if isWide && fullscreen { landscapeBody.transition(.opacity) } else if isWide && tabletop { tabletopBody } else if isWide { wideBody.transition(.opacity) } else if isLandscape { landscapeBody } else { portraitBody }
+            if isWide && fullscreen { landscapeBody.onPicture().transition(.opacity) } else if isWide && tabletop { tabletopBody } else if isWide { wideBody.transition(.opacity) } else if isLandscape { landscapeBody.onPicture() } else { portraitBody }
         }
         .onTabletop($tabletop)
         .statusBarHidden(tabletop)
@@ -568,6 +568,7 @@ struct PlaybackView: View {
                 .offset(y: exporter.isWorking ? 0 : -1)
                 .frame(width: 36, height: 36)
                 .background(.black.opacity(0.6), in: Circle())
+                .onPicture()
         }
         .disabled(exporter.isWorking)
         .accessibilityLabel("Save video")
@@ -746,6 +747,7 @@ struct PlaybackView: View {
                         .font(.system(size: 12, weight: .semibold).monospacedDigit())
                         .padding(.horizontal, 8).frame(height: VideoChip.height)
                         .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                        .onPicture()
                     // Every object in the event, as icons (text only for labels without one).
                     ForEach(currentReview?.labels ?? [], id: \.self) { LabelIcon(label: $0, size: VideoChip.height) }
                 }
@@ -811,6 +813,7 @@ struct PlaybackView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 9).frame(height: 36)
                     .background(.black.opacity(0.6), in: Capsule())
+                    .onPicture()
                 }
                 .accessibilityLabel("Quality")
             }
@@ -827,6 +830,7 @@ struct PlaybackView: View {
                 .foregroundStyle(Theme.warning)
                 .padding(.horizontal, 7).frame(height: 20)
                 .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 5))
+                .onPicture()
                 .lineLimit(1)
                 .allowsHitTesting(false)
         }
@@ -882,6 +886,7 @@ struct PlaybackView: View {
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(.black.opacity(0.6), in: Circle())
+                .onPicture()
         }
         .accessibilityLabel("Playback speed")
     }
@@ -948,6 +953,7 @@ struct PlaybackView: View {
                                             .font(.system(size: 10, weight: .semibold).monospacedDigit())
                                             .padding(.horizontal, 4).padding(.vertical, 1)
                                             .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 4))
+                                            .onPicture()
                                             .padding(3)
                                     }
                                 VStack(alignment: .leading, spacing: 5) {
@@ -1663,6 +1669,7 @@ extension PlaybackView {
                     .font(.system(size: 13, weight: .semibold).monospacedDigit())
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(.black.opacity(0.55), in: Capsule())
+                    .onPicture()
                 ForEach(currentReview?.labels ?? [], id: \.self) { LabelIcon(label: $0, size: 26) }
                 qualityMenu.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
                 Button { showDatePicker = true; keepOverlay() } label: {
@@ -1675,6 +1682,7 @@ extension PlaybackView {
             // Mac full screen: below the window buttons, which sit in the top-left corner.
             .padding(.top, fullscreen && ProcessInfo.processInfo.isMacCatalystApp ? 26 : 0)
             .background(Color.black.opacity(0.55).ignoresSafeArea(edges: [.top, .horizontal]))
+            .onPicture()
             .pointerOver($pointerOnControls)
 
             // Middle: play controls centered, side buttons on the right.
@@ -1710,6 +1718,7 @@ extension PlaybackView {
                 .padding(.top, 8)
                 // One dark block with the timeline, so the names read on any picture.
                 .background(Color.black.opacity(0.6).ignoresSafeArea(edges: .horizontal))
+                .onPicture()
                 .pointerOver($pointerOnControls)
 
             // Bottom: horizontal timeline.
@@ -1757,6 +1766,7 @@ extension PlaybackView {
             .padding(.horizontal, 8)
             .padding(.bottom, 34)
             .background(Color.black.opacity(0.6).ignoresSafeArea(edges: [.bottom, .horizontal]))
+            .onPicture()
             .pointerOver($pointerOnControls)
         }
     }
@@ -1837,6 +1847,7 @@ struct VideoSpinner: View {
             .tint(.white)
             .frame(width: large ? 64 : 36, height: large ? 64 : 36)
             .background(.black.opacity(0.55), in: Circle())
+            .onPicture()
     }
 }
 

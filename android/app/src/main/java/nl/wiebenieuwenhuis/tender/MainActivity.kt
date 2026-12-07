@@ -9,7 +9,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -20,6 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import nl.wiebenieuwenhuis.tender.api.Format
 import nl.wiebenieuwenhuis.tender.app.AppModel
+import nl.wiebenieuwenhuis.tender.app.Appearance
 import nl.wiebenieuwenhuis.tender.app.LocalNetwork
 import nl.wiebenieuwenhuis.tender.push.PushManager
 import nl.wiebenieuwenhuis.tender.ui.AppRoot
@@ -31,7 +37,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Dark bars with light icons, whatever the system's theme.
+        // Light icons until the theme below knows the appearance.
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         current = this
         pendingUri = intent?.data
@@ -39,9 +45,37 @@ class MainActivity : ComponentActivity() {
         // focus back (Android shows it then on large screens, also over the Live grid).
         if (nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv) window.setSoftInputMode(
             android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        setContent { TenderTheme { AppRoot(this) } }
+        setContent {
+            // A TV stays dark: it is watched across a room, often in the dark.
+            val dark = nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv || when (AppModel.appearance) {
+                Appearance.System -> isSystemInDarkTheme()
+                Appearance.Light -> false
+                Appearance.Dark -> true
+            }
+            TenderTheme(dark) {
+                SystemBars(dark)
+                AppRoot(this)
+            }
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(foreground)
         LocalNetwork.update(this)
+    }
+
+    /**
+     * The status and navigation bars follow the appearance: dark icons on a light app, light icons
+     * on a dark one and over full-screen video. The window behind the screens takes the background,
+     * so screens that fade into each other do not show black between them.
+     */
+    @Composable
+    private fun SystemBars(dark: Boolean) {
+        val lightBars = !dark && !nl.wiebenieuwenhuis.tender.ui.AppChrome.immersive
+        LaunchedEffect(lightBars) {
+            val t = android.graphics.Color.TRANSPARENT
+            val style = if (lightBars) SystemBarStyle.light(t, t) else SystemBarStyle.dark(t)
+            enableEdgeToEdge(style, style)
+        }
+        val background = MaterialTheme.colorScheme.background
+        LaunchedEffect(background) { window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(background.toArgb())) }
     }
 
     private var permissionResult: CompletableDeferred<Boolean>? = null

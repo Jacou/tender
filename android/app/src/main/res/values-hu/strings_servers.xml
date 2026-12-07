@@ -8,6 +8,11 @@
     <string name="reorder_servers">Szerverek sorrendje</string>
     <string name="live_view">Élő nézet</string>
     <string name="live_view_subtitle">Élő videó, automatikus élő nézet, legutóbbi riasztások</string>
+    <string name="appearance">Megjelenés</string>
+    <string name="appearance_subtitle">Világos, sötét vagy a rendszer szerint</string>
+    <string name="appearance_system">Rendszer</string>
+    <string name="appearance_light">Világos</string>
+    <string name="appearance_dark">Sötét</string>
     <string name="about_line">Tender for Frigate · közvetlenül csatlakozik a Frigate NVR-szervereidhez. Nem kapcsolódik a Frigate projekthez.</string>
     <string name="version_line">Verzió: %1$s (%2$d)</string>
     <string name="active_server">Aktív szerver</string>

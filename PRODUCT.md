@@ -64,7 +64,8 @@ from Frigate itself through a relay that cannot read them. Independent and open 
 
 - Name: "Tender for Frigate" (short: Tender). Always state independence from the Frigate project.
 - Icon: a brass porthole with a blue eye (`docs/icon.png`, `design/icon/`).
-- The apps are always dark.
+- The apps are dark by default; Settings → Appearance offers Light and System too. Video and
+  anything drawn on it stays dark.
 - The landing page is in English only.
 - The landing page does not mention that the app is built by an AI agent (that note stays in the
   README).

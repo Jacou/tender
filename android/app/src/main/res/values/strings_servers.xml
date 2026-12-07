@@ -8,6 +8,11 @@
     <string name="reorder_servers">Reorder servers</string>
     <string name="live_view">Live view</string>
     <string name="live_view_subtitle">Live video, automatic live view, recent alerts</string>
+    <string name="appearance">Appearance</string>
+    <string name="appearance_subtitle">Light, dark or as the system</string>
+    <string name="appearance_system">System</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
     <string name="about_line">Tender for Frigate · connects directly to your Frigate NVR servers. Not affiliated with the Frigate project.</string>
     <string name="version_line">Version %1$s (%2$d)</string>
     <string name="active_server">Active server</string>

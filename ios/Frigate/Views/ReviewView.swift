@@ -546,6 +546,7 @@ struct ReviewRow: View {
                         .font(.system(size: 10, weight: .semibold).monospacedDigit())
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background(item.inProgress ? Theme.recording : .black.opacity(0.7), in: RoundedRectangle(cornerRadius: 4))
+                        .onPicture()
                         .padding(4)
                 }
             if let title = item.data.metadata?.trimmedTitle {

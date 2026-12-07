@@ -485,6 +485,7 @@ struct ExportsView: View {
             RoundedRectangle(cornerRadius: 10)
                 .stroke(ok ? Theme.accent : Theme.destructive, lineWidth: 3)
                 .background(RoundedRectangle(cornerRadius: 10).fill(.black.opacity(ok ? 0 : 0.55)))
+                .onPicture()
                 .overlay {
                     if !ok {
                         Label(dragging?.serverID != c.serverID ? L("Other server")

@@ -318,7 +318,8 @@ fun PlaybackScreen(route: PlaybackRoute) {
         })) {
         when {
             tv -> TvPlaybackBody(state, actions, tvEvents)
-            (wide && state.fullscreen) || landscape -> LandscapeBody(state, exporter, actions, wide)
+            // Over the video: dark, also when the app is light.
+            (wide && state.fullscreen) || landscape -> nl.wiebenieuwenhuis.tender.ui.theme.DarkTheme { LandscapeBody(state, exporter, actions, wide) }
             wide -> WideBody(state, exporter, actions)
             else -> PortraitBody(state, exporter, actions)
         }

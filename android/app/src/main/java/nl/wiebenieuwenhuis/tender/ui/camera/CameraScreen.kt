@@ -576,7 +576,7 @@ fun CameraScreen(route: CameraRoute) {
         .focusRequester(keyFocus).focusable()) {
     if (landscapeLayout) {
         // Full screen: video, and an overlay that hides on tap or after 4 s.
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        nl.wiebenieuwenhuis.tender.ui.theme.DarkTheme { Box(Modifier.fillMaxSize().background(Color.Black)) {
             playerContent(Modifier.fillMaxSize(), false, false) { overlayVisible = !overlayVisible; if (overlayVisible) keepOverlay() }
             // Fades in and out as the controls above do, instead of popping up.
             androidx.compose.animation.AnimatedVisibility(showPtz, Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 64.dp),
@@ -678,7 +678,7 @@ fun CameraScreen(route: CameraRoute) {
                     }
                 }
             }
-        }
+        } }
     } else if (wide) {
         // Tablet: the video as large as fits, controls over it, today's events in a row under it.
         ScreenScaffold(camera.displayName, subtitle = subtitle, actions = { MoreMenu() }) { pad ->

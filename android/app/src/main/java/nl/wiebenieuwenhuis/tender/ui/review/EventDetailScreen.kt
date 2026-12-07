@@ -838,7 +838,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
         onShowControls = { overlayVisible = true; keepOverlay(); focusControls++ })) {
         if (immersive) {
             // Full-screen video. A tap shows or hides the controls; they hide by themselves after 4 seconds of playback.
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
+            nl.wiebenieuwenhuis.tender.ui.theme.DarkTheme { Box(Modifier.fillMaxSize().background(Color.Black)) {
                 VideoSurface(player, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { overlayVisible = !overlayVisible; keepOverlay() } })
                 if (!ps.appeared && !noRecording && posterUrl != null) RemoteImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
@@ -879,7 +879,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
                             .navigationBarsPadding().padding(bottom = 10.dp))
                     }
                 }
-            }
+            } }
         } else {
             // No title: the camera's name is the large heading under the video.
             ScreenScaffold(
