@@ -891,8 +891,12 @@ private fun StatusChips(conn: ServerConnection, camera: CameraConfig, recordingN
     if (!AppModel.liveLabels) { if (manualRecording) ManualRecordingBadge(manualStarted); return }
     if (recordingNow == false) WarningChip(stringResource(R.string.not_recording))
     if (conn.isCameraEnabled(camera)) {
-        if (!conn.isDetectEnabled(camera)) WarningChip(stringResource(R.string.detect_off), stringResource(R.string.switch_detection_on)) { conn.setDetectEnabled(camera, true) }
-        if (conn.isRecordSwitchedOff(camera)) WarningChip(stringResource(R.string.recording_off), stringResource(R.string.switch_recording_on)) { conn.setRecordEnabled(camera, true) }
+        // Only an admin may switch them on again, as in Frigate.
+        val admin = conn.isAdmin
+        if (!conn.isDetectEnabled(camera)) WarningChip(stringResource(R.string.detect_off), stringResource(R.string.switch_detection_on),
+            if (admin) ({ conn.setDetectEnabled(camera, true) }) else null)
+        if (conn.isRecordSwitchedOff(camera)) WarningChip(stringResource(R.string.recording_off), stringResource(R.string.switch_recording_on),
+            if (admin) ({ conn.setRecordEnabled(camera, true) }) else null)
     }
     if (manualRecording) ManualRecordingBadge(manualStarted)
 }
@@ -958,7 +962,7 @@ private fun OffCover(conn: ServerConnection, camera: CameraConfig, switching: Bo
         Text(stringResource(if (switching) R.string.switching_camera_on else R.string.camera_is_off), color = Color.White, fontWeight = FontWeight.SemiBold)
         Text(stringResource(if (switching) R.string.switching_camera_on_info else R.string.camera_is_off_info), color = Color(0xFF9AA3AF),
             fontSize = 13.sp, textAlign = TextAlign.Center)
-        if (!switching && camera.canSwitchOff) {
+        if (!switching && conn.isAdmin && camera.canSwitchOff) {
             val pending = conn.isSwitchPending(camera, "enabled")
             Button(onClick = { conn.setCameraEnabled(camera, true) }, enabled = !pending) {
                 if (pending) SmallSpinner() else Text(stringResource(R.string.switch_on))

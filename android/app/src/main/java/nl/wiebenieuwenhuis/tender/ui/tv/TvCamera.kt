@@ -105,7 +105,8 @@ fun BoxScope.TvCameraOverlay(
 fun ColumnScope.TvCameraSwitchRows(conn: ServerConnection, camera: CameraConfig, close: () -> Unit) {
     val on = conn.isCameraEnabled(camera)
     TvPanelHeader("Frigate")
-    if (on) {
+    // Switching is for admins, as in Frigate's camera menu; anyone may pause notifications.
+    if (on && conn.isAdmin) {
         TvSwitchRow(stringResource(R.string.detection), conn.isDetectEnabled(camera), busy = conn.isSwitchPending(camera, "detect")) {
             conn.setDetectEnabled(camera, it)
         }
@@ -125,6 +126,6 @@ fun ColumnScope.TvCameraSwitchRows(conn: ServerConnection, camera: CameraConfig,
             }
         }
     }
-    if (camera.canSwitchOff) TvPanelRow(stringResource(if (on) R.string.switch_camera_off else R.string.switch_camera_on),
+    if (conn.isAdmin && camera.canSwitchOff) TvPanelRow(stringResource(if (on) R.string.switch_camera_off else R.string.switch_camera_on),
         icon = Icons.Outlined.PowerSettingsNew, busy = conn.isSwitchPending(camera, "enabled")) { conn.setCameraEnabled(camera, !on); close() }
 }

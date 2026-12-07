@@ -96,7 +96,8 @@ fun CameraSwitchItems(conn: ServerConnection, camera: CameraConfig, close: () ->
     HorizontalDivider()
     Text("Frigate", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (on) {
+    // Switching is for admins, as in Frigate's camera menu; anyone may pause notifications.
+    if (on && conn.isAdmin) {
         SwitchMenuItem(stringResource(R.string.detection), conn.isDetectEnabled(camera), conn.isSwitchPending(camera, "detect")) {
             conn.setDetectEnabled(camera, it)
         }
@@ -120,7 +121,7 @@ fun CameraSwitchItems(conn: ServerConnection, camera: CameraConfig, close: () ->
             }
         }
     }
-    if (camera.canSwitchOff) DropdownMenuItem(
+    if (conn.isAdmin && camera.canSwitchOff) DropdownMenuItem(
         text = { Text(stringResource(if (on) R.string.switch_camera_off else R.string.switch_camera_on)) },
         leadingIcon = { if (conn.isSwitchPending(camera, "enabled")) SmallSpinner() else Icon(Icons.Outlined.PowerSettingsNew, null) },
         onClick = { conn.setCameraEnabled(camera, !on); close() },
