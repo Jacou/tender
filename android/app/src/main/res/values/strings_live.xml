@@ -108,4 +108,9 @@
     <string name="switch_recording_on">Switch recording on</string>
     <string name="local_network_off">Local network access is off</string>
     <string name="local_network_off_info">No connection to %1$s on your home network. Allow Nearby devices for Tender in Settings.</string>
+    <string name="tile_size">Tile size</string>
+    <string name="tile_size_small">Small</string>
+    <string name="tile_size_wide">Wide</string>
+    <string name="tile_size_tall">Tall</string>
+    <string name="tile_size_large">Large</string>
 </resources>

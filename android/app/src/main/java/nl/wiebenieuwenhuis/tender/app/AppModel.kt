@@ -21,6 +21,10 @@ import kotlinx.coroutines.coroutineScope
 import nl.wiebenieuwenhuis.tender.R
 import nl.wiebenieuwenhuis.tender.TenderApplication
 import nl.wiebenieuwenhuis.tender.api.L
+import nl.wiebenieuwenhuis.tender.api.FrigateJson
+import nl.wiebenieuwenhuis.tender.ui.live.TileSize
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import nl.wiebenieuwenhuis.tender.ui.theme.ServerTints
 
 /** Which servers the tabs show: all, or one. */
@@ -78,6 +82,23 @@ object AppModel {
     fun updateShowRecentAlerts(v: Boolean) { showRecentAlerts = v; Prefs.setBool("showRecentAlerts", v) }
     fun updateLargeTiles(v: Boolean) { largeTiles = v; Prefs.setBool("liveLargeTiles", v) }
     fun updateTileWholePicture(v: Boolean) { tileWholePicture = v; Prefs.setBool("tileWholePicture", v) }
+
+    /** Tile sizes chosen per camera in a camera group, as Frigate's dashboard keeps its layout per group in the
+     *  browser: "<server id>|<group, empty for all>|<camera>" → [TileSize.raw]. */
+    var tileSizes by mutableStateOf(Prefs.string("tileSizes")?.let {
+        runCatching { FrigateJson.decodeFromString(tileSizesSerializer, it) }.getOrNull()
+    } ?: emptyMap()); private set
+    fun tileSize(server: String, group: String?, camera: String): TileSize? {
+        val stored = tileSizes["$server|${group ?: ""}|$camera"] ?: return null
+        return TileSize.entries.firstOrNull { size -> size.raw == stored }
+    }
+    fun setTileSize(size: TileSize?, server: String, group: String?, camera: String) {
+        val key = "$server|${group ?: ""}|$camera"
+        tileSizes = if (size == null) tileSizes - key else tileSizes + (key to size.raw)
+        Prefs.setString("tileSizes", FrigateJson.encodeToString(tileSizesSerializer, tileSizes))
+    }
+    // A getter: `tileSizes` above reads it while AppModel is still being initialised.
+    private val tileSizesSerializer get() = MapSerializer(String.serializer(), String.serializer())
     fun updateLiveLabels(v: Boolean) { liveLabels = v; Prefs.setBool("liveLabels", v) }
     fun updateLiveGroup(v: String?) { liveGroup = v; Prefs.setString("liveGroup", v) }
     fun updateTileStream(v: TileStream) { tileStream = v; Prefs.setString("tileStream", v.raw) }

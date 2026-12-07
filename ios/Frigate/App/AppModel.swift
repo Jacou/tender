@@ -671,6 +671,17 @@ final class AppModel {
     var tileWholePicture: Bool = UserDefaults.standard.bool(forKey: "tileWholePicture") {
         didSet { UserDefaults.standard.set(tileWholePicture, forKey: "tileWholePicture") }
     }
+    /// Tile sizes chosen per camera in a camera group, as Frigate's dashboard keeps its layout
+    /// per group in the browser: "<server id>|<group, empty for all>|<camera>" → `TileSize`.
+    var tileSizes: [String: String] = UserDefaults.standard.dictionary(forKey: "tileSizes") as? [String: String] ?? [:] {
+        didSet { UserDefaults.standard.set(tileSizes, forKey: "tileSizes") }
+    }
+    func tileSize(server: UUID, group: String?, camera: String) -> TileSize? {
+        tileSizes["\(server.uuidString)|\(group ?? "")|\(camera)"].flatMap(TileSize.init(rawValue:))
+    }
+    func setTileSize(_ size: TileSize?, server: UUID, group: String?, camera: String) {
+        tileSizes["\(server.uuidString)|\(group ?? "")|\(camera)"] = size?.rawValue
+    }
     /// What the app draws over live video: on the tiles object icons, the motion dot and
     /// switched-off icons; in a camera's live view the clock, recording status, switched-off chips
     /// and object icons. On by default.

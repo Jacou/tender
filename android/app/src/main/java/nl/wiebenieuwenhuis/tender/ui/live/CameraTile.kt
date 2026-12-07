@@ -73,7 +73,10 @@ import nl.wiebenieuwenhuis.tender.ui.theme.Palette
  */
 @Composable
 fun CameraTile(conn: ServerConnection, camera: CameraConfig, modifier: Modifier = Modifier, wholePicture: Boolean = false, fill: Boolean = false,
-    wall: Boolean = false) {
+    wall: Boolean = false, crop: Boolean = false) {
+    // `crop`: with `fill`, cropped to the cell instead of the whole picture (a size chosen in the tile menu
+    // without "whole picture" on).
+    val fits = (fill && !crop) || wall
     val status = Palette.status
     val on = conn.isCameraEnabled(camera)
     val online = on && conn.isCameraOnline(camera.name)
@@ -115,10 +118,10 @@ fun CameraTile(conn: ServerConnection, camera: CameraConfig, modifier: Modifier 
                     val factor = if (AppModel.isExpensiveNetwork) 2.5 else 1.0
                     val refresh = if (online) ((if (objects.isEmpty()) 6 else 2) * factor * 1000).toLong() else 0L
                     RefreshingImage(client.latestImageUrl(camera.name, 270), refresh, Modifier.fillMaxSize().alpha(if (online) 1f else 0.4f),
-                        contentScale = if (fill || wall) ContentScale.Fit else ContentScale.Crop)
+                        contentScale = if (fits) ContentScale.Fit else ContentScale.Crop)
                     val stream = tileStream(conn, camera, widthPx)
                     if (online && stream != null && (wall || AppModel.showsLiveGrid || (AppModel.autoLive && autoLiveOn))) {
-                        TileLivePlayer(conn, client, camera, stream.name, Modifier.fillMaxSize(), fill = !fill && !wall)
+                        TileLivePlayer(conn, client, camera, stream.name, Modifier.fillMaxSize(), fill = !fits)
                     }
                 }
             }

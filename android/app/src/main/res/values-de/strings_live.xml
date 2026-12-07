@@ -108,4 +108,9 @@
     <string name="switch_recording_on">Aufnahme einschalten</string>
     <string name="local_network_off">Zugriff aufs lokale Netzwerk ist aus</string>
     <string name="local_network_off_info">Keine Verbindung zu %1$s in deinem Heimnetzwerk. Erlaube Tender „Geräte in der Nähe“ in den Einstellungen.</string>
+    <string name="tile_size">Kachelgröße</string>
+    <string name="tile_size_small">Klein</string>
+    <string name="tile_size_wide">Breit</string>
+    <string name="tile_size_tall">Hoch</string>
+    <string name="tile_size_large">Groß</string>
 </resources>

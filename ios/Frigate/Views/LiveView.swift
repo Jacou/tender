@@ -284,10 +284,45 @@ struct LiveView: View {
 
     private func tileLink(_ conn: ServerConnection, _ cam: CameraConfig, fill: Bool) -> some View {
         NavigationLink(value: CameraRoute(serverID: conn.server.id, camera: cam.name)) {
-            CameraTile(conn: conn, camera: cam, wholePicture: largeTiles && sizeClass != .regular, fill: fill)
+            CameraTile(conn: conn, camera: cam, wholePicture: largeTiles && sizeClass != .regular, fill: fill,
+                       crop: !model.tileWholePicture)
         }
         .buttonStyle(.plain)
         .contextMenu { tileMenu(conn, cam) }
+    }
+
+    /// Tile sizes apply in a camera group or all cameras with more than one column; "Now
+    /// active" changes too often to arrange.
+    private var canSizeTiles: Bool { group != Self.nowActive && columns.count > 1 }
+
+    /// The size a camera's tile takes: the one chosen in its menu, else the camera's shape with
+    /// whole picture on, else one cell.
+    private func tileSpan(_ conn: ServerConnection, _ cam: CameraConfig) -> TileSpan {
+        if canSizeTiles, let size = model.tileSize(server: conn.server.id, group: group, camera: cam.name) { return size.span }
+        return model.tileWholePicture ? cam.tileSpan : TileSpan()
+    }
+
+    /// Like resizing a camera on Frigate's dashboard: per camera group, kept on this device.
+    @ViewBuilder
+    private func tileSizeMenu(_ conn: ServerConnection, _ cam: CameraConfig) -> some View {
+        if canSizeTiles {
+            let current = model.tileSize(server: conn.server.id, group: group, camera: cam.name)
+            Menu {
+                Picker("Tile size", selection: Binding(get: { current }, set: { size in
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        model.setTileSize(size, server: conn.server.id, group: group, camera: cam.name)
+                    }
+                })) {
+                    Label("Automatic", systemImage: "wand.and.stars").tag(TileSize?.none)
+                    ForEach(TileSize.allCases, id: \.self) { size in
+                        Label(size.title, systemImage: size.icon).tag(TileSize?.some(size))
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Label("Tile size", systemImage: "square.resize")
+            }
+        }
     }
 
     /// Long press on a tile (right click on the Mac).
@@ -301,6 +336,7 @@ struct LiveView: View {
         } label: {
             Label("Playback", systemImage: "clock.arrow.circlepath")
         }
+        tileSizeMenu(conn, cam)
         CameraSwitches(conn: conn, camera: cam)
     }
 
@@ -358,9 +394,10 @@ struct LiveView: View {
             if cams.isEmpty {
                 EmptyStateView(systemImage: "video.slash", title: L("No cameras"), message: group == nil ? nil : L("This group has no cameras on \(conn.server.name)."))
             } else {
-                if model.tileWholePicture && columns.count > 1 {
+                let spans = cams.map { tileSpan(conn, $0) }
+                if columns.count > 1 && (model.tileWholePicture || spans.contains { $0 != TileSpan() }) {
                     // Frigate's dashboard shapes, in bands of rows so the grid stays lazy.
-                    let cells = TileGridPlacement.place(cams.map(\.tileSpan), columns: columns.count)
+                    let cells = TileGridPlacement.place(spans, columns: columns.count)
                     LazyVStack(spacing: 12) {
                         ForEach(TileGridPlacement.bands(cells), id: \.first) { band in
                             let top = cells[band[0]].row
@@ -392,6 +429,10 @@ struct CameraTile: View {
     /// The picture fills the height the grid gives the tile (`TileBand`) and shows the camera's
     /// whole picture inside it.
     var fill = false
+    /// With `fill`, cropped to the cell instead: a size chosen in the tile menu without "whole
+    /// picture" on.
+    var crop = false
+    private var fits: Bool { fill && !crop }
     @Environment(AppModel.self) private var model
     @Environment(\.displayScale) private var displayScale
     @State private var autoLiveOn = false
@@ -440,10 +481,10 @@ struct CameraTile: View {
                             RemoteImage(url: conn.client?.latestImageURL(camera: camera.name, height: 270),
                                         session: conn.client?.session ?? .shared,
                                         refresh: online ? (objects.isEmpty ? 6 : 2) * (NetworkStatus.shared.isExpensive ? 2.5 : 1) : nil,
-                                        contentMode: fill ? .fit : .fill)
+                                        contentMode: fits ? .fit : .fill)
                             if online && (model.showsLiveGrid || (model.autoLive && autoLiveOn)), let client = conn.client,
                                let stream = tileStream {
-                                TileLivePlayer(client: client, server: conn.id, camera: camera, stream: stream.name, fill: !fill)
+                                TileLivePlayer(client: client, server: conn.id, camera: camera, stream: stream.name, fill: !fits)
                                     // A new stream (the tile grew or shrank past the threshold) starts fresh.
                                     .id(stream.name)
                             }
