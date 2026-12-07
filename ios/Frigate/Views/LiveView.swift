@@ -671,8 +671,8 @@ struct SwitchedOffIcon: View {
     }
 }
 
-/// "Detection off" and "Recording off" by the clock on the camera's video; a tap offers to
-/// switch it on again.
+/// "Detection off" and "Recording off" by the clock on the camera's video; for an admin a tap
+/// offers to switch it on again.
 struct SwitchedOffChips: View {
     let conn: ServerConnection
     let camera: CameraConfig
@@ -688,23 +688,33 @@ struct SwitchedOffChips: View {
         }
     }
 
+    /// Only an admin may switch it on again, as in Frigate; for others it only says so.
+    @ViewBuilder
     private func chip(_ title: LocalizedStringKey, kind: SwitchedOffIcon.Kind, on: LocalizedStringKey,
                       action: @escaping () -> Void) -> some View {
-        Menu {
-            Button(action: action) { Label(on, systemImage: "power") }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: kind == .detect ? "person.crop.rectangle" : "record.circle")
-                    .font(.system(size: 10, weight: .bold))
-                    .overlay { Capsule().frame(width: 1.6).rotationEffect(.degrees(-45)).padding(-1.5) }
-                Text(title).lineLimit(1).minimumScaleFactor(0.8)
+        if conn.isAdmin {
+            Menu {
+                Button(action: action) { Label(on, systemImage: "power") }
+            } label: {
+                chipLabel(title, kind: kind)
             }
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Theme.onLabel)
-            .padding(.horizontal, 8).frame(height: VideoChip.height)
-            .background(Theme.warning, in: RoundedRectangle(cornerRadius: 6))
+            .menuStyle(.button).buttonStyle(.plain)
+        } else {
+            chipLabel(title, kind: kind)
         }
-        .menuStyle(.button).buttonStyle(.plain)
+    }
+
+    private func chipLabel(_ title: LocalizedStringKey, kind: SwitchedOffIcon.Kind) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: kind == .detect ? "person.crop.rectangle" : "record.circle")
+                .font(.system(size: 10, weight: .bold))
+                .overlay { Capsule().frame(width: 1.6).rotationEffect(.degrees(-45)).padding(-1.5) }
+            Text(title).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(Theme.onLabel)
+        .padding(.horizontal, 8).frame(height: VideoChip.height)
+        .background(Theme.warning, in: RoundedRectangle(cornerRadius: 6))
     }
 }
 

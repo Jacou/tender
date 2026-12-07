@@ -197,6 +197,8 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
 
     /** Sends `<camera>/<topic>/set` ON or OFF over Frigate's websocket. */
     private fun sendSwitch(cam: CameraConfig, topic: String, on: Boolean): Boolean {
+        // Frigate ignores a viewer's switch; showing it as switched would play a camera that is off.
+        if (!isAdmin) return false
         if (!command("${cam.name}/$topic/set", if (on) "ON" else "OFF")) return false
         val key = "${cam.name}/$topic"
         pendingSwitches[key] = true

@@ -205,7 +205,8 @@ final class ServerConnection: Identifiable {
 
     /// Sends `<camera>/<topic>/set` ON or OFF over Frigate's websocket.
     private func send(_ cam: CameraConfig, _ topic: String, _ on: Bool) -> Bool {
-        guard command("\(cam.name)/\(topic)/set", on ? "ON" : "OFF") else { return false }
+        // Frigate ignores a viewer's switch; showing it as switched would play a camera that is off.
+        guard isAdmin, command("\(cam.name)/\(topic)/set", on ? "ON" : "OFF") else { return false }
         let key = "\(cam.name)/\(topic)"
         pendingSwitches.insert(key)
         // Frigate answers within a second; stop waiting after a while so the switch is usable again.
