@@ -185,7 +185,14 @@ private fun ColumnScope.ServerPane(conn: ServerConnection) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(cam.displayName, Modifier.weight(1f), fontSize = 14.sp, color = if (on) TvColors.text else TvColors.dim, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
-            if (on) {
+            if (on && !conn.isAdmin) {
+                // Switching is for admins, as in Frigate; a viewer only sees what is on.
+                val parts = listOfNotNull(
+                    stringResource(R.string.detection).takeIf { conn.isDetectEnabled(cam) },
+                    stringResource(R.string.recordings).takeIf { conn.canSwitchRecording(cam) && conn.isRecordEnabled(cam) },
+                )
+                Text(parts.joinToString(" · "), fontSize = 13.sp, color = TvColors.dim, maxLines = 1)
+            } else if (on) {
                 val detect = conn.isDetectEnabled(cam)
                 TvPill(stringResource(R.string.detection), icon = if (detect) Icons.Filled.Check else null, selected = detect,
                     busy = conn.isSwitchPending(cam, "detect")) { if (!conn.isSwitchPending(cam, "detect")) conn.setDetectEnabled(cam, !detect) }

@@ -93,6 +93,8 @@ import nl.wiebenieuwenhuis.tender.ui.components.closeOnEscape
 @Composable
 fun CameraSwitchItems(conn: ServerConnection, camera: CameraConfig, close: () -> Unit) {
     val on = conn.isCameraEnabled(camera)
+    // A viewer of a camera without notifications has nothing here: no empty "Frigate" heading.
+    if (!(on && (conn.isAdmin || conn.hasNotifications(camera))) && !(conn.isAdmin && camera.canSwitchOff)) return
     HorizontalDivider()
     Text("Frigate", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -104,6 +104,8 @@ fun BoxScope.TvCameraOverlay(
 @Composable
 fun ColumnScope.TvCameraSwitchRows(conn: ServerConnection, camera: CameraConfig, close: () -> Unit) {
     val on = conn.isCameraEnabled(camera)
+    // A viewer of a camera without notifications has nothing here: no empty "Frigate" heading.
+    if (!(on && (conn.isAdmin || conn.hasNotifications(camera))) && !(conn.isAdmin && camera.canSwitchOff)) return
     TvPanelHeader("Frigate")
     // Switching is for admins, as in Frigate's camera menu; anyone may pause notifications.
     if (on && conn.isAdmin) {
