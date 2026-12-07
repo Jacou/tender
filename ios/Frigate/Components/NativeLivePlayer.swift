@@ -40,6 +40,7 @@ struct NativeLivePlayer: UIViewRepresentable {
 
     static func dismantleUIView(_ view: SampleView, coordinator: Coordinator) {
         coordinator.stop()
+        coordinator.endObserving()
         coordinator.tearDownPiP()
     }
 
@@ -72,7 +73,14 @@ struct NativeLivePlayer: UIViewRepresentable {
         private var needsClockSync = true
         /// The next clock sync shows its frame at once instead of `latency` later.
         private var syncWithoutDelay = false
-        private var markingPlaying = false
+        /// A frame of this stream was seen on screen (`checkPicture`).
+        private var pictureShown = false
+        private var checkingPicture = false
+        /// Counts `start` and `stop`, so a check for an earlier stream ends.
+        private var generation = 0
+        private var decodeObserver: NSObjectProtocol?
+        /// How long frames may go in without one showing, before the web player takes over.
+        private static let pictureTimeout = Duration.seconds(10)
         /// The stream already plays elsewhere (its tile): its latest frame shows at once, without
         /// "Connecting" or the snapshot in between.
         private var joiningRunning = false
@@ -107,7 +115,9 @@ struct NativeLivePlayer: UIViewRepresentable {
 
         func start(client: FrigateClient, stream: String) {
             stop()
-            markingPlaying = false
+            observeDecodeFailures()
+            pictureShown = false
+            checkingPicture = false
             joiningRunning = false
             needsClockSync = true
             self.stream = stream
@@ -144,7 +154,7 @@ struct NativeLivePlayer: UIViewRepresentable {
             case .size(let size):
                 if state.videoSize == .zero, size.width > 0 { state.videoSize = size }
             case .video(let sample, let shown):
-                enqueue(sample, shown: shown)
+                enqueue(sample, shown: shown, own: false)
             case .failed:
                 endBridge()
             default: break
@@ -161,6 +171,7 @@ struct NativeLivePlayer: UIViewRepresentable {
         }
 
         func stop() {
+            generation += 1
             bridge?.unsubscribe(id)
             bridge = nil
             connection?.unsubscribe(id)
@@ -260,7 +271,8 @@ struct NativeLivePlayer: UIViewRepresentable {
         }
 
         /// `shown`: false for frames only decoded to catch up (they cannot set the clock).
-        private func enqueue(_ sample: CMSampleBuffer, shown: Bool = true) {
+        /// `own`: false for the bridge's frames (another stream).
+        private func enqueue(_ sample: CMSampleBuffer, shown: Bool = true, own: Bool = true) {
             guard let layer = view?.displayLayer else { return }
             if layer.status == .failed {
                 // A decoder error (e.g. an unsupported codec): try the web player instead.
@@ -291,27 +303,79 @@ struct NativeLivePlayer: UIViewRepresentable {
                 }
             }
             layer.enqueue(sample)
+            if own && shown && !pictureShown && !checkingPicture { checkPicture(layer) }
             if !state.playing && joiningRunning && shown {
                 // Joined a running stream: its frame is on screen now.
                 joiningRunning = false
-                pip?.videoStarted()
-                state.playing = true
-                state.status = "Live"
-            } else if !state.playing && !markingPlaying {
-                // Once the first frame is on screen (`latency` after it arrives): until then the
-                // picture underneath (a snapshot) stays, rather than a black frame.
-                markingPlaying = true
-                Task { [weak self] in
-                    try? await Task.sleep(for: .milliseconds(300))
-                    guard let self, self.markingPlaying else { return }
-                    self.markingPlaying = false
-                    self.pip?.videoStarted()
-                    self.state.playing = true
-                    self.state.status = "Live"
-                }
+                markPlaying()
             } else if state.playing && state.status != "Live" {
                 state.status = "Live"
             }
+        }
+
+        private func markPlaying() {
+            pip?.videoStarted()
+            state.playing = true
+            state.status = "Live"
+        }
+
+        /// Waits for this stream's first frame on screen, and only then counts it as playing: until
+        /// then the picture underneath (a snapshot, or the bridge's last frame) stays rather than a
+        /// black frame. Frames that never show, such as an HEVC stream the decoder does not take
+        /// while the layer reports no failure, hand over to the web player after `pictureTimeout`,
+        /// as Frigate's own player then falls back to WebRTC.
+        private func checkPicture(_ layer: AVSampleBufferDisplayLayer) {
+            checkingPicture = true
+            let generation = generation
+            let started = ContinuousClock.now
+            // What the layer shows now (the bridge's frame): a picture of this stream replaces it.
+            let before: CVPixelBuffer?
+            if #available(iOS 17.4, *) { before = layer.sampleBufferRenderer.displayedPixelBuffer() } else { before = nil }
+            func onScreen() -> Bool {
+                // Without a way to ask: the first frame is on screen `latency` after it arrives.
+                guard #available(iOS 17.4, *) else { return ContinuousClock.now - started >= .milliseconds(300) }
+                guard let shown = layer.sampleBufferRenderer.displayedPixelBuffer() else { return false }
+                return shown !== before
+            }
+            Task { [weak self] in
+                while true {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    guard let self, self.generation == generation, !self.failed else { return }
+                    if onScreen() {
+                        self.checkingPicture = false
+                        self.pictureShown = true
+                        if !self.state.playing { self.markPlaying() }
+                        return
+                    }
+                    if ContinuousClock.now - started > Self.pictureTimeout {
+                        self.fail("no picture")
+                        return
+                    }
+                }
+            }
+        }
+
+        /// The layer does not always change its status when frames fail to decode; it does post
+        /// this. Before the stream's first picture that means it does not decode here, and the web
+        /// player takes over. Later a broken frame is left to the decoder, which carries on from
+        /// the next keyframe.
+        private func observeDecodeFailures() {
+            guard decodeObserver == nil, let layer = view?.displayLayer else { return }
+            decodeObserver = NotificationCenter.default.addObserver(
+                forName: .AVSampleBufferDisplayLayerFailedToDecode, object: layer, queue: .main
+            ) { [weak self] note in
+                let error = note.userInfo?[AVSampleBufferDisplayLayerFailedToDecodeNotificationErrorKey] as? Error
+                let reason = error?.localizedDescription ?? "decode failed"
+                MainActor.assumeIsolated {
+                    guard let self, !self.pictureShown, self.bridge == nil else { return }
+                    self.fail(reason)
+                }
+            }
+        }
+
+        func endObserving() {
+            if let decodeObserver { NotificationCenter.default.removeObserver(decodeObserver) }
+            decodeObserver = nil
         }
 
     }
