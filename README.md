@@ -148,7 +148,7 @@ of them.
 | Chat | Ask Frigate's GenAI chat about your cameras and events, with streamed answers (when a server has a GenAI provider with the chat role, Frigate 0.18+) |
 | Settings | Servers (add, edit, remove, reorder; login, a remote address, a client certificate and custom headers), Live settings, and per server Frigate's own settings: cameras, record, detect, objects, motion, review, audio, enrichments, profiles, users, zones and masks (with an editor), streams, camera address, add-camera wizard, system status and logs, config editor, Frigate's web interface, restart |
 | Android TV | Runs on Android TV with the remote: Live as a camera wall that fills the screen when you leave the remote alone, panels instead of menus, hold OK for more on a card, horizontal timelines, and the screen stays on while Live plays |
-| Everywhere | Pinch to zoom on live and recorded video, lighter streams on mobile data, landscape with an overlay that hides on tap, English, Dutch and German (follows the device language) |
+| Everywhere | Pinch to zoom on live and recorded video, lighter streams on mobile data, landscape with an overlay that hides on tap, English, Dutch, German and Hungarian (follows the device language) |
 
 What Frigate allows only admins (switching cameras and masks, deleting, renaming, settings) is
 hidden from viewers or shown disabled, as in Frigate's web UI.
@@ -251,7 +251,7 @@ The Android app has no store release yet.
 ## Contributing
 
 Contributions are welcome, also when made with an AI coding agent. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for what a change needs: both apps, Dutch and German strings, the UX
+[CONTRIBUTING.md](CONTRIBUTING.md) for what a change needs: both apps, Dutch, German and Hungarian strings, the UX
 rules, and what was tested.
 
 ## Repository layout

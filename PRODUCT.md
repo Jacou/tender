@@ -54,7 +54,7 @@ from Frigate itself through a relay that cannot read them. Independent and open 
   classification, GenAI chat, Frigate's settings and zone/mask editor.
 - Push notifications on iPhone, iPad and Android (not yet on the Mac).
 - Android TV: a remote-first interface with a camera wall that fills the screen.
-- English, Dutch and German.
+- English, Dutch, German and Hungarian.
 - Not yet: Birdseye without a go2rtc restream; push on the Mac.
 - Where to get it: App Store (iPhone, iPad, Mac), TestFlight, Google Play (phones, tablets, TV
   pending review), APK on GitHub releases.
