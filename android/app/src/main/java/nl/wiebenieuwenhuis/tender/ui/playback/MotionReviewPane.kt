@@ -98,7 +98,7 @@ private class MotionCam(val conn: ServerConnection, val camera: CameraConfig) {
  * default) moves every preview together; cameras with motion at that moment get a border. A tap
  * on a camera opens its recording at that moment. Shown inside the Review tab, without its own bar.
  *
- * `cameraFilter`: only these cameras (empty: all). `start`/`end`: the period, epoch seconds;
+ * `cameraFilter`: only these cameras, as [ServerConnection.cameraKey]s (empty: all). `start`/`end`: the period, epoch seconds;
  * the last 24 hours by default.
  */
 @Composable
@@ -115,7 +115,7 @@ fun MotionReviewPane(
         currentWindowAdaptiveInfo().windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val connections = AppModel.scopedConnections.filter { it.isOnline }
     val cams = connections.flatMap { c ->
-        c.cameras.filter { cameraFilter.isEmpty() || it.name in cameraFilter }.map { MotionCam(c, it) }
+        c.camerasIn(cameraFilter).map { MotionCam(c, it) }
     }
     val periodStart = start ?: (nowSeconds() - 86400)
 
@@ -171,7 +171,7 @@ fun MotionReviewPane(
             } + connections.mapNotNull { conn ->
                 // Motion per server, every camera on its own (Frigate merges cameras asked for together).
                 val client = conn.client ?: return@mapNotNull null
-                val names = conn.cameras.filter { cameraFilter.isEmpty() || it.name in cameraFilter }.map { it.name }
+                val names = conn.camerasIn(cameraFilter).map { it.name }
                 async {
                     val byCamera = client.motionActivityByCamera(names, rangeStart, now, BUCKET.toInt())
                     for ((cam, items) in byCamera) activity["${conn.id}/$cam"] = items.sortedBy { it.startTime }

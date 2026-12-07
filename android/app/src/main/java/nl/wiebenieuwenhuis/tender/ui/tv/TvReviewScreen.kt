@@ -190,8 +190,11 @@ private fun ColumnScope.TvReviewFilters(vm: ReviewModel, close: () -> Unit) {
     TvPanelRow(stringResource(R.string.review_all_cameras), leading = { TvCheck(vm.cameraFilter.isEmpty(), it) }) { vm.cameraFilter = emptySet() }
     for (conn in conns) {
         if (several) TvPanelHeader(conn.server.name)
-        for (cam in conn.cameras) TvPanelRow(cam.displayName, leading = { TvCheck(cam.name in vm.cameraFilter, it) }) {
-            vm.cameraFilter = if (cam.name in vm.cameraFilter) vm.cameraFilter - cam.name else vm.cameraFilter + cam.name
+        for (cam in conn.cameras) {
+            val key = conn.cameraKey(cam.name)
+            TvPanelRow(cam.displayName, leading = { TvCheck(key in vm.cameraFilter, it) }) {
+                vm.cameraFilter = if (key in vm.cameraFilter) vm.cameraFilter - key else vm.cameraFilter + key
+            }
         }
     }
 
@@ -204,7 +207,7 @@ private fun ColumnScope.TvReviewFilters(vm: ReviewModel, close: () -> Unit) {
             vm.labelFilter = if (l in vm.labelFilter) vm.labelFilter - l else vm.labelFilter + l
         }
     }
-    val zonesByServer = conns.map { it to it.zones(vm.cameraFilter) }.filter { it.second.isNotEmpty() }
+    val zonesByServer = conns.map { it to it.zonesIn(vm.cameraFilter) }.filter { it.second.isNotEmpty() }
     if (zonesByServer.isNotEmpty()) {
         TvPanelHeader(stringResource(R.string.review_zones))
         TvPanelRow(stringResource(R.string.review_all_zones), leading = { TvCheck(vm.zoneFilter.isEmpty(), it) }) { vm.zoneFilter = emptySet() }

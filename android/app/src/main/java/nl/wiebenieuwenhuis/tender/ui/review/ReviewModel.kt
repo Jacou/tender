@@ -58,6 +58,7 @@ fun startOfDay(epochSeconds: Double): Long = Calendar.getInstance().apply {
 /** State of the Review tab; kept while an item or its recordings are open on top of it. */
 class ReviewModel : ViewModel() {
     var kind by mutableStateOf(ReviewKind.Alert)
+    /** Selected cameras, as [ServerConnection.cameraKey]s: two servers can each have a camera of the same name. */
     var cameraFilter by mutableStateOf(emptySet<String>())
     var labelFilter by mutableStateOf(emptySet<String>())
     var zoneFilter by mutableStateOf(emptySet<String>())
@@ -126,7 +127,7 @@ class ReviewModel : ViewModel() {
     private suspend fun fetch(before: Double?): List<ReviewEntry> {
         if (kind == ReviewKind.Motion) return emptyList()
         val severity = if (kind == ReviewKind.Alert) Severity.Alert else Severity.Detection
-        val cams = cameraFilter.takeIf { it.isNotEmpty() }
+        val cams = cameraFilter
         val labels = labelFilter.takeIf { it.isNotEmpty() }?.toList()
         val zones = zoneFilter.takeIf { it.isNotEmpty() }?.toList()
         val reviewed = if (unreviewedOnly) false else null
@@ -134,8 +135,7 @@ class ReviewModel : ViewModel() {
         return coroutineScope {
             connections.mapNotNull { conn ->
                 val client = conn.client ?: return@mapNotNull null
-                val known = conn.cameras.map { it.name }.toSet()
-                val serverCams = cams?.filter { it in known }
+                val serverCams = if (cams.isEmpty()) null else conn.camerasIn(cams).map { it.name }
                 if (serverCams != null && serverCams.isEmpty()) return@mapNotNull null
                 async {
                     client.reviews(serverCams, labels, zones, severity, reviewed, after, before ?: end, pageSize)
@@ -243,13 +243,12 @@ class ReviewModel : ViewModel() {
             markingAll = true
             try {
                 val severity = if (kind == ReviewKind.Alert) Severity.Alert else Severity.Detection
-                val cams = cameraFilter.takeIf { it.isNotEmpty() }
+                val cams = cameraFilter
                 val labels = labelFilter.takeIf { it.isNotEmpty() }?.toList()
                 val zones = zoneFilter.takeIf { it.isNotEmpty() }?.toList()
                 for (conn in connections) {
                     val client = conn.client ?: continue
-                    val known = conn.cameras.map { it.name }.toSet()
-                    val serverCams = cams?.filter { it in known }
+                    val serverCams = if (cams.isEmpty()) null else conn.camerasIn(cams).map { it.name }
                     if (serverCams != null && serverCams.isEmpty()) continue
                     try {
                         // Pages of unreviewed items until none are left (bounded, to be safe).

@@ -13,6 +13,7 @@ struct ReviewView: View {
     @State private var kind: Kind = .alert
     /// "Mark all reviewed" is going through the pages on the server.
     @State private var markingAll = false
+    /// Selected cameras, as `ServerConnection.cameraKey`s: two servers can each have a camera of the same name.
     @State private var cameraFilter: Set<String> = []
     @State private var labelFilter: Set<String> = []
     @State private var zoneFilter: Set<String> = []
@@ -181,7 +182,7 @@ struct ReviewView: View {
     /// Zones configured on the cameras in view, plus any seen in the loaded items.
     private var availableZones: [String] {
         var zones = Set<String>()
-        for (_, cam) in availableCameras where cameraFilter.isEmpty || cameraFilter.contains(cam.name) {
+        for (conn, cam) in availableCameras where cameraFilter.isEmpty || cameraFilter.contains(conn.cameraKey(cam.name)) {
             zones.formUnion(cam.zones?.keys ?? [:].keys)
         }
         for e in entries { zones.formUnion(e.item.data.zones ?? []) }
@@ -228,9 +229,10 @@ struct ReviewView: View {
                     ForEach(connections) { conn in
                         Section(connections.count > 1 ? conn.server.name : "") {
                             ForEach(conn.cameras, id: \.name) { cam in
+                                let key = conn.cameraKey(cam.name)
                                 Button {
-                                    if cameraFilter.contains(cam.name) { cameraFilter.remove(cam.name) } else { cameraFilter.insert(cam.name) }
-                                } label: { checkLabel(cam.displayName, cameraFilter.contains(cam.name)) }
+                                    if cameraFilter.contains(key) { cameraFilter.remove(key) } else { cameraFilter.insert(key) }
+                                } label: { checkLabel(cam.displayName, cameraFilter.contains(key)) }
                             }
                         }
                     }
@@ -255,7 +257,7 @@ struct ReviewView: View {
                             Button { zoneFilter = [] } label: { checkLabel(L("All zones"), zoneFilter.isEmpty) }
                             // With several servers, zones are grouped under their server's name.
                             ForEach(connections) { conn in
-                                let zones = conn.zones(only: cameraFilter)
+                                let zones = conn.zones(in: cameraFilter)
                                 if !zones.isEmpty {
                                     Section(connections.count > 1 ? conn.server.name : "") {
                                         ForEach(zones, id: \.self) { z in
@@ -402,7 +404,7 @@ struct ReviewView: View {
     private func fetch(before: Date?) async throws -> [ReviewEntry] {
         guard kind != .motion else { return [] }
         let severity: Severity = kind == .alert ? .alert : .detection
-        let cams = cameraFilter.isEmpty ? nil : Array(cameraFilter)
+        let cams = cameraFilter
         let labels = labelFilter.isEmpty ? nil : Array(labelFilter)
         let zones = zoneFilter.isEmpty ? nil : Array(zoneFilter)
         let reviewed: Bool? = unreviewedOnly ? false : nil
@@ -411,8 +413,7 @@ struct ReviewView: View {
             for conn in connections {
                 guard let client = conn.client else { continue }
                 let id = conn.server.id
-                let known = Set(conn.cameras.map(\.name))
-                let serverCams = cams?.filter { known.contains($0) }
+                let serverCams = cams.isEmpty ? nil : conn.cameras(in: cams).map(\.name)
                 if let serverCams, serverCams.isEmpty { continue }
                 group.addTask {
                     let items = try await client.reviews(cameras: serverCams, labels: labels, zones: zones, severity: severity,
@@ -491,13 +492,12 @@ struct ReviewView: View {
         markingAll = true
         defer { markingAll = false }
         let severity: Severity = kind == .alert ? .alert : .detection
-        let cams = cameraFilter.isEmpty ? nil : Array(cameraFilter)
+        let cams = cameraFilter
         let labels = labelFilter.isEmpty ? nil : Array(labelFilter)
         let zones = zoneFilter.isEmpty ? nil : Array(zoneFilter)
         for conn in connections {
             guard let client = conn.client else { continue }
-            let known = Set(conn.cameras.map(\.name))
-            let serverCams = cams?.filter { known.contains($0) }
+            let serverCams = cams.isEmpty ? nil : conn.cameras(in: cams).map(\.name)
             if let serverCams, serverCams.isEmpty { continue }
             do {
                 // Pages of unreviewed items until none are left (bounded, to be safe).

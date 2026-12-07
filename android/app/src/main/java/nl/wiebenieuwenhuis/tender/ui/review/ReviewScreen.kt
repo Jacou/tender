@@ -342,7 +342,9 @@ private fun Filters(vm: ReviewModel, onPickDay: () -> Unit, modifier: Modifier, 
             }
         }
         val camTitle = if (vm.cameraFilter.isEmpty()) stringResource(R.string.review_cameras)
-        else vm.cameraFilter.singleOrNull()?.let { name -> cameraName(conns.firstOrNull { it.camera(name) != null }, name) }
+        else vm.cameraFilter.singleOrNull()?.let { key ->
+            conns.firstNotNullOfOrNull { c -> c.cameras.firstOrNull { c.cameraKey(it.name) == key }?.let { cameraName(c, it.name) } }
+        }
             ?: pluralStringResource(R.plurals.review_n_cameras, vm.cameraFilter.size, vm.cameraFilter.size)
         MenuChip(camTitle, vm.cameraFilter.isNotEmpty()) { close ->
             CheckItem(stringResource(R.string.review_all_cameras), vm.cameraFilter.isEmpty()) { vm.cameraFilter = emptySet(); close() }
@@ -350,8 +352,9 @@ private fun Filters(vm: ReviewModel, onPickDay: () -> Unit, modifier: Modifier, 
             for (conn in conns) {
                 if (several) { HorizontalDivider(); MenuHeading(conn.server.name) }
                 for (cam in conn.cameras) {
-                    CheckItem(cam.displayName, cam.name in vm.cameraFilter) {
-                        vm.cameraFilter = if (cam.name in vm.cameraFilter) vm.cameraFilter - cam.name else vm.cameraFilter + cam.name
+                    val key = conn.cameraKey(cam.name)
+                    CheckItem(cam.displayName, key in vm.cameraFilter) {
+                        vm.cameraFilter = if (key in vm.cameraFilter) vm.cameraFilter - key else vm.cameraFilter + key
                     }
                 }
             }
@@ -371,7 +374,7 @@ private fun Filters(vm: ReviewModel, onPickDay: () -> Unit, modifier: Modifier, 
             }
 
             // The zones configured on the cameras in view, under their server's name with several servers.
-            val zonesByServer = conns.map { it to it.zones(vm.cameraFilter) }.filter { it.second.isNotEmpty() }
+            val zonesByServer = conns.map { it to it.zonesIn(vm.cameraFilter) }.filter { it.second.isNotEmpty() }
             if (zonesByServer.isNotEmpty()) {
                 MenuChip(
                     if (vm.zoneFilter.isEmpty()) stringResource(R.string.review_zones) else vm.zoneFilter.map { Format.prettyName(it) }.sorted().joinToString(", "),
