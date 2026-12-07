@@ -1233,13 +1233,16 @@ struct PlaybackTimeline: View {
     /// use the full width right of the labels, and a short time on the playhead.
     var compact = false
 
-    /// Seconds per row: the zoom, set by the buttons or by pinching (trackpad on the Mac).
+    /// Seconds per row: the zoom, set by the buttons, by pinching (trackpad on the Mac) or by
+    /// scrolling sideways or with ⌘ or ⌃ held (a mouse wheel), as Frigate's ⌃-scroll.
     @State private var secondsPerRow: Double = 60
     @State private var pinchBase: Double?
     @State private var dragStartTime: Double?
     @State private var fling = TimelineFling()
     /// Where a trackpad scroll has got to.
     @State private var scrollTime: Double?
+    /// The zoom when a sideways scroll (or one with ⌘ or ⌃ held) started zooming.
+    @State private var scrollZoomBase: Double?
     /// When an event was last tapped. A tap that moves a little also ends a drag, which must
     /// not then seek back to where the finger started.
     @State private var lastTap = Date.distantPast
@@ -1275,6 +1278,7 @@ struct PlaybackTimeline: View {
                     // Two fingers on a trackpad: the same as dragging, with the same follow-through.
                     .overlay {
                         TrackpadScroll(
+                            axis: .vertical,
                             onBegan: { fling.cancel(); dragStartTime = wallTime; scrollTime = wallTime },
                             onChanged: { p in
                                 let t = clamp((dragStartTime ?? wallTime) + Double(p.y) * secondsPerPoint)
@@ -1292,6 +1296,15 @@ struct PlaybackTimeline: View {
                                 } else {
                                     onScrubEnd(released, snap)
                                 }
+                            },
+                            onZoom: { d in
+                                guard let d else { scrollZoomBase = nil; return }
+                                let base = scrollZoomBase ?? secondsPerRow
+                                if scrollZoomBase == nil { scrollZoomBase = base; fling.cancel() }
+                                // The pinch's steps, so rows line up with the segments and buckets.
+                                let wanted = base * exp(-Double(d) * 0.01)
+                                let step = Self.pinchSteps.min { abs(log($0 / wanted)) < abs(log($1 / wanted)) }!
+                                if step != secondsPerRow { secondsPerRow = step }
                             })
                     }
                     .simultaneousGesture(SpatialTapGesture().onEnded { tap in

@@ -89,7 +89,10 @@ screen breaks one, it is a bug.
   give every page the same maximum readable width (`readableWidth`).
 - Mac: controls are large enough to click. Video controls appear when the pointer moves over
   the video (on touch: when you tap it). Full screen fills the screen, not only the
-  window. Timelines scroll with two fingers on the trackpad.
+  window. Timelines scroll with two fingers on the trackpad or with a mouse wheel; scrolling
+  across a timeline, or with ⌘ or Ctrl held (Frigate's Ctrl-scroll), changes its scale. A mouse
+  wheel over a video zooms it around the pointer, as in Frigate; on a trackpad you pinch to zoom
+  and swipe with two fingers to pan.
 - Keyboard (Mac, iPad and Android with a keyboard): Esc goes back on every screen, as Back
   does: it closes a sheet, menu or dialog, leaves full screen or a panel, or else goes to the
   screen before. On a first screen it does nothing (on Android it does not leave the app).

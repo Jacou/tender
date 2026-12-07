@@ -52,6 +52,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -244,6 +246,50 @@ internal suspend fun PointerInputScope.timelineGestures(vertical: Boolean, h: ()
     }
 }
 
+/**
+ * A mouse wheel or touchpad over a timeline. Scrolling along it scrubs, like a drag; scrolling
+ * across it, or with Ctrl held (as Frigate's Ctrl-scroll), zooms, like a pinch. A scroll ends a
+ * moment after its last step.
+ */
+internal suspend fun PointerInputScope.timelineScroll(vertical: Boolean, h: () -> TimelineGestureHandler) {
+    val step = 48.dp.toPx() // a wheel notch, as far as a drag
+    awaitPointerEventScope {
+        while (true) {
+            val first = awaitPointerEvent()
+            if (first.type != PointerEventType.Scroll) continue
+            val d0 = first.changes.firstOrNull()?.scrollDelta ?: continue
+            val along0 = if (vertical) d0.y else d0.x
+            val across0 = if (vertical) d0.x else d0.y
+            if (along0 == 0f && across0 == 0f) continue
+            val zoom = first.keyboardModifiers.isCtrlPressed || abs(across0) > abs(along0)
+            val zoomAcross = abs(across0) >= abs(along0)
+            h().onDown()
+            if (zoom) h().onPinchStart() else h().onDragStart()
+            var total = Offset.Zero
+            var event: androidx.compose.ui.input.pointer.PointerEvent? = first
+            while (event != null) {
+                if (event.type == PointerEventType.Scroll) {
+                    event.changes.firstOrNull()?.let { c ->
+                        val d = c.scrollDelta
+                        // Rolling towards you moves the content up, as dragging it up would.
+                        total -= Offset(d.x, d.y) * step
+                        if (zoom) {
+                            val n = (if (zoomAcross == vertical) total.x else total.y) / step
+                            // Rolling away zooms in, as fingers moving apart.
+                            h().onPinch(1.15f.pow(n))
+                        } else {
+                            h().onDrag(if (vertical) Offset(0f, total.y) else Offset(total.x, 0f))
+                        }
+                        c.consume()
+                    }
+                }
+                event = withTimeoutOrNull(250) { awaitPointerEvent() }
+            }
+            if (zoom) h().onPinchEnd() else h().onDragEnd(if (vertical) Offset(0f, total.y) else Offset(total.x, 0f), Offset.Zero)
+        }
+    }
+}
+
 /** Most motion in buckets starting in `from..<to`; `motion` is sorted by start time. */
 internal fun maxMotionStarting(motion: List<MotionActivity>, from: Double, to: Double): Double {
     var lo = 0
@@ -390,7 +436,8 @@ fun HorizontalTimeline(
             .clipToBounds()
             .onSizeChanged { width = it.width.toFloat() }
             .then(tvScrub)
-            .pointerInput(Unit) { timelineGestures(vertical = false) { handler } },
+            .pointerInput(Unit) { timelineGestures(vertical = false) { handler } }
+            .pointerInput(Unit) { timelineScroll(vertical = false) { handler } },
     ) {
         val now = wallTime()
         val spp = scale / density
@@ -612,7 +659,8 @@ fun PlaybackTimeline(
                 .fillMaxSize()
                 .onSizeChanged { height = it.height.toFloat() }
                 .then(tvScrub)
-                .pointerInput(Unit) { timelineGestures(vertical = true) { handler } },
+                .pointerInput(Unit) { timelineGestures(vertical = true) { handler } }
+                .pointerInput(Unit) { timelineScroll(vertical = true) { handler } },
         ) {
             val now = wallTime()
             val spp = secondsPerRow / (rowHeightDp * density)
