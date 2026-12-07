@@ -6,6 +6,28 @@ import UIKit
 // editor) the key goes on as usual.
 
 final class AppDelegate: UIResponder, UIApplicationDelegate {
+    /// A field or text view is being edited. The screen's keys without a modifier (Space, the
+    /// arrows, M) are then left out of the menu: on the Mac a disabled menu command still takes
+    /// its key, so the field never got it (#27).
+    private var editingText = false
+
+    override init() {
+        super.init()
+        let center = NotificationCenter.default
+        for name in [UITextField.textDidBeginEditingNotification, UITextField.textDidEndEditingNotification,
+                     UITextView.textDidBeginEditingNotification, UITextView.textDidEndEditingNotification] {
+            center.addObserver(self, selector: #selector(textEditingChanged(_:)), name: name, object: nil)
+        }
+    }
+
+    @objc private func textEditingChanged(_ notification: Notification) {
+        let editing = notification.name == UITextField.textDidBeginEditingNotification
+            || notification.name == UITextView.textDidBeginEditingNotification
+        guard editing != editingText else { return }
+        editingText = editing
+        UIMenuSystem.main.setNeedsRebuild()
+    }
+
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         guard builder.system == .main else { return }
@@ -29,7 +51,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         let down = UIKeyCommand(title: L("Back 1 second"), action: #selector(downKey(_:)), input: UIKeyCommand.inputDownArrow)
         let up = UIKeyCommand(title: L("Forward 1 second"), action: #selector(upKey(_:)), input: UIKeyCommand.inputUpArrow)
         let mute = UIKeyCommand(title: L("Mute"), action: #selector(muteKey(_:)), input: "m")
-        let keys = [playPause, left, right, down, up, mute, back]
+        let keys = editingText ? [back] : [playPause, left, right, down, up, mute, back]
         for command in keys { command.wantsPriorityOverSystemBehavior = true }
         builder.insertChild(UIMenu(options: .displayInline, children: keys), atEndOfMenu: .view)
     }
