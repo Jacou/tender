@@ -207,6 +207,7 @@ class PreviewScrubber(private val scope: CoroutineScope) {
     }
 
     fun release() {
+        followRate = 0f
         _player?.release()
         _player = null
         itemSrc = null
