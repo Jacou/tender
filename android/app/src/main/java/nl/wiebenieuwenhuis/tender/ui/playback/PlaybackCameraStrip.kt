@@ -102,6 +102,8 @@ private fun CameraStrip(
     val shown = remember(conn.id) { StripMoment(previews, current) }
 
     LaunchedEffect(conn.id, names, dayStart) {
+        val currentNames = names.toSet()
+        for (removed in previews.keys.filter { it !in currentNames }) previews.remove(removed)?.release()
         for (n in names) if (previews[n] == null) previews[n] = PreviewScrubber(scope)
         val client = conn.client ?: return@LaunchedEffect
         coroutineScope {
@@ -124,7 +126,7 @@ private fun CameraStrip(
     // of the wait left, so the latest moment always shows.
     val isPlaying by remember { derivedStateOf { playing() } }
     val speed by remember { derivedStateOf { rate() } }
-    DisposableEffect(conn.id) { onDispose { previews.values.forEach { it.stopFollowing() } } }
+    DisposableEffect(conn.id) { onDispose { previews.values.forEach { it.release() } } }
     val lastShow = remember { longArrayOf(0L) }
     LaunchedEffect(second, current, isPlaying, speed) {
         shown.follow(current)
