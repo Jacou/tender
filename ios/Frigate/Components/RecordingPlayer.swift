@@ -43,6 +43,7 @@ final class RecordingPlayer {
     private var sizeObserver: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
     private var stallObserver: NSObjectProtocol?
+    private var activeObserver: NSObjectProtocol?
     private(set) var url: URL?
     private(set) var pendingStart: Double?
     /// Seeks still in flight; until they finish the player reports its old position.
@@ -58,6 +59,10 @@ final class RecordingPlayer {
                 self.currentTime = t.seconds.isFinite ? t.seconds : 0
                 if let d = self.player.currentItem?.duration.seconds, d.isFinite { self.duration = d }
             }
+        }
+        // iOS pauses the video while the app is away; back in the app it plays on if it played.
+        activeObserver = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.resumeAfterBackground() }
         }
         statusObserver = player.observe(\.timeControlStatus) { [weak self] p, _ in
             let status = p.timeControlStatus
@@ -261,6 +266,13 @@ final class RecordingPlayer {
     func pause() {
         wantsToPlay = false
         player.pause()
+    }
+
+    private func resumeAfterBackground() {
+        guard wantsToPlay, player.rate == 0, let url, player.currentItem != nil else { return }
+        // After a while away the proxy may listen on another port: then open the recording there.
+        let fresh = HLSProxy.shared.refreshed(url)
+        if fresh != url { replaceItem(fresh, startAt: currentTime, autoplay: true) } else { play() }
     }
 
     /// The session may stop the player right away or a moment later: check both.
