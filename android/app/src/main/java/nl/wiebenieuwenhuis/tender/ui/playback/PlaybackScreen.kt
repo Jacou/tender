@@ -7,6 +7,7 @@ import android.view.OrientationEventListener
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -622,28 +623,31 @@ private fun VideoArea(state: PlaybackState, exporter: ClipExporter, actions: Pla
                 }
             }
             // Out of the way while scrubbing, so the picture and the seek line's time show.
-            FadingControls(state.overlayVisible && state.scrubTime == null, Modifier.align(Alignment.BottomCenter)) {
+            // The phone only: wider screens have the timeline under the video.
+            val seekRange = if (large) null else eventSeekRange(state)
+            // Above the seek line, so a tap on pause does not seek.
+            val lift by animateDpAsState(if (seekRange == null) 0.dp else EVENT_SEEK_HEIGHT - 6.dp, tween(200), label = "lift")
+            FadingControls(state.overlayVisible && state.scrubTime == null, Modifier.align(Alignment.BottomCenter).padding(bottom = lift)) {
                 PlaybackOverlayControls(player, large = large, togglePlay = state::togglePlay, onUse = state::keepOverlay,
                     onMenuOpen = { state.menusOpen++ }, onMenuClose = { state.menusOpen-- })
             }
-            // The phone only: wider screens have the timeline under the video.
-            if (!large) EventSeek(state, Modifier.align(Alignment.BottomCenter))
+            seekRange?.let { (start, end) ->
+                EventSeekLine(start, end, state.wallTime, state.overlayVisible, onScrub = state::scrub,
+                    onScrubEnd = { state.finishScrub(it) }, modifier = Modifier.align(Alignment.BottomCenter), onUse = state::keepOverlay)
+            }
         }
     }
 }
 
 /**
- * The seek line for the event that plays (#61), from its start to its end in the recording.
+ * Start and end of the seek line for the event that plays (#61), in the recording's time.
  * None for an event of over an hour: the timeline suits those better.
  */
-@Composable
-private fun EventSeek(state: PlaybackState, modifier: Modifier) {
-    val r = state.currentReview ?: return
+private fun eventSeekRange(state: PlaybackState): Pair<Double, Double>? {
+    val r = state.currentReview ?: return null
     val start = r.startTime + state.annotationOffset
     val end = (r.endTime ?: (System.currentTimeMillis() / 1000.0)) + state.annotationOffset
-    if (end - start > EVENT_SEEK_MAX_LENGTH) return
-    EventSeekLine(start, end, state.wallTime, state.overlayVisible, onScrub = state::scrub,
-        onScrubEnd = { state.finishScrub(it) }, modifier = modifier, onUse = state::keepOverlay)
+    return if (end - start > EVENT_SEEK_MAX_LENGTH) null else start to end
 }
 
 @Composable

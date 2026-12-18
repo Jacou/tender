@@ -251,16 +251,20 @@ struct PlaybackView: View {
     /// None for an event of over an hour: the timeline suits those better.
     @ViewBuilder
     private var eventSeekLine: some View {
-        if let r = currentReview {
-            let start = r.startTime + annotationOffset
-            let end = (r.endTime ?? Date().timeIntervalSince1970) + annotationOffset
-            if end - start <= EventSeekLine.maxLength {
-                EventSeekLine(start: start, end: end, time: wallTime, active: overlayVisible,
-                              onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
-                              onScrubEnd: { finishScrub(at: $0) },
-                              onUse: keepOverlay)
-            }
+        if let range = eventSeekRange {
+            EventSeekLine(start: range.0, end: range.1, time: wallTime, active: overlayVisible,
+                          onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
+                          onScrubEnd: { finishScrub(at: $0) },
+                          onUse: keepOverlay)
         }
+    }
+
+    /// Start and end of the seek line, in the recording's time; nil when it does not show.
+    private var eventSeekRange: (Double, Double)? {
+        guard !isWide, let r = currentReview else { return nil }
+        let start = r.startTime + annotationOffset
+        let end = (r.endTime ?? Date().timeIntervalSince1970) + annotationOffset
+        return end - start <= EventSeekLine.maxLength ? (start, end) : nil
     }
 
     /// iPhone held sideways: full-screen video with an overlay, like an NVR app.
@@ -809,12 +813,15 @@ struct PlaybackView: View {
         .overlay(alignment: .bottom) {
             if !map.isEmpty && !tabletop {
                 // Out of the way while scrubbing, so the picture and the seek line's time show.
+                // Above the seek line, so a tap on pause does not seek.
                 PlaybackOverlayControls(player: player, large: isWide, togglePlay: togglePlay, onUse: keepOverlay)
+                    .padding(.bottom, eventSeekRange == nil ? 0 : EventSeekLine.height - 6)
+                    .animation(.easeOut(duration: 0.2), value: eventSeekRange == nil)
                     .fadingControls(overlayVisible && scrubTime == nil, pointerOver: $pointerOnControls)
             }
         }
         // The phone only: wider screens have the timeline under the video.
-        .overlay(alignment: .bottom) { if !map.isEmpty && !tabletop && !isWide { eventSeekLine } }
+        .overlay(alignment: .bottom) { if !map.isEmpty && !tabletop { eventSeekLine } }
         // With a mouse (Mac, iPad with trackpad) the controls show while the pointer moves
         // over the video, like any video player; they hide again after a few seconds.
         .onContinuousHover { phase in

@@ -76,7 +76,7 @@ fun EventSeekLine(
     val value = stringResource(R.string.playback_event_position_value, Format.duration(elapsed), Format.duration(length))
 
     BoxWithConstraints(
-        modifier.fillMaxWidth().height(HEIGHT)
+        modifier.fillMaxWidth().height(EVENT_SEEK_HEIGHT)
             .then(
                 if (active || dragging) Modifier.pointerInput(Unit) {
                     fun at(x: Float): Double {
@@ -139,4 +139,5 @@ fun EventSeekLine(
 /** Events longer than this get no seek line; the timeline is better for those (Frigate sometimes closes an event only after a restart, days later). */
 const val EVENT_SEEK_MAX_LENGTH = 3600.0
 
-private val HEIGHT = 32.dp
+/** The seek line's touch area; the controls above it keep clear of it. */
+val EVENT_SEEK_HEIGHT = 32.dp
