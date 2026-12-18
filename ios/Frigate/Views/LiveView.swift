@@ -414,6 +414,7 @@ struct CameraTile: View {
     @Environment(AppModel.self) private var model
     @Environment(\.displayScale) private var displayScale
     @State private var autoLiveOn = false
+    @State private var livePlaying = false
     /// The picture's width in points, to pick a stream sharp enough for it.
     @State private var tileWidth: CGFloat = 0
 
@@ -455,14 +456,15 @@ struct CameraTile: View {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .background(Theme.placeholder)
                         } else {
+                        let liveStream = online && (model.showsLiveGrid || (model.autoLive && autoLiveOn)) ? tileStream : nil
                         ZStack {
                             RemoteImage(url: conn.client?.latestImageURL(camera: camera.name, height: 270),
                                         session: conn.client?.session ?? .shared,
                                         refresh: online ? (objects.isEmpty ? 6 : 2) * (NetworkStatus.shared.isExpensive ? 2.5 : 1) : nil,
-                                        contentMode: fits ? .fit : .fill)
-                            if online && (model.showsLiveGrid || (model.autoLive && autoLiveOn)), let client = conn.client,
-                               let stream = tileStream {
-                                TileLivePlayer(client: client, server: conn.id, camera: camera, stream: stream.name, fill: !fits)
+                                        contentMode: fits ? .fit : .fill,
+                                        paused: liveStream != nil && livePlaying)
+                            if let client = conn.client, let stream = liveStream {
+                                TileLivePlayer(client: client, server: conn.id, camera: camera, stream: stream.name, fill: !fits, playing: $livePlaying)
                                     // A new stream (the tile grew or shrank past the threshold) starts fresh.
                                     .id(stream.name)
                             }
@@ -588,15 +590,19 @@ struct TileLivePlayer: View {
     let stream: String
     /// Cropped to the tile; off to show the whole picture.
     var fill = true
+    /// Reported to the tile so it pauses snapshot refreshes while live video is on screen.
+    @Binding var playing: Bool
     @State private var state: LivePlayerState
     @State private var visible = false
 
-    init(client: FrigateClient, server: UUID, camera: CameraConfig, stream: String, fill: Bool = true) {
+    init(client: FrigateClient, server: UUID, camera: CameraConfig, stream: String, fill: Bool = true,
+         playing: Binding<Bool> = .constant(false)) {
         self.client = client
         self.server = server
         self.camera = camera
         self.stream = stream
         self.fill = fill
+        _playing = playing
         // The stream from the start: set only on appear, the player first tried the camera's
         // name, which on servers whose go2rtc streams are named otherwise ("bar_1") failed and
         // left the tile on the MJPEG fallback.
@@ -627,9 +633,10 @@ struct TileLivePlayer: View {
                 state.suspended = !AppVisibility.shared.isVisible
                 state.setMuted(!sound)
             }
+            .onChange(of: state.playing, initial: true) { _, isPlaying in playing = isPlaying }
             // The stream's connection is shared (LiveConnection): a camera opened from this tile
             // keeps it, so the tile can stop at once. Its sound stops with it.
-            .onDisappear { visible = false; state.suspended = true; state.setMuted(true) }
+            .onDisappear { visible = false; playing = false; state.suspended = true; state.setMuted(true) }
             .onChange(of: sound) { _, on in if visible { state.setMuted(!on) } }
             // Also on the Mac while another app is in front, as long as the window can be seen
             // (a second screen, windows side by side).
