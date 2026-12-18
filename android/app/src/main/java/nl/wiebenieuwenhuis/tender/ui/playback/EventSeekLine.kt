@@ -1,7 +1,9 @@
 package nl.wiebenieuwenhuis.tender.ui.playback
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -71,6 +73,9 @@ fun EventSeekLine(
     val scrubEnd by rememberUpdatedState(onScrubEnd)
     val use by rememberUpdatedState(onUse)
     val line by animateDpAsState(if (dragging) 5.dp else 3.dp, tween(150), label = "line")
+    // The player reports its position ten times a second: glide between those, so the line moves
+    // evenly instead of in steps. Under the finger it follows at once.
+    val shown by animateFloatAsState(progress, if (dragging) snap() else tween(100, easing = LinearEasing), label = "progress")
     val knobAlpha by animateFloatAsState(if (active || dragging) 1f else 0f, tween(250), label = "knob")
     val label = stringResource(R.string.playback_event_position)
     val value = stringResource(R.string.playback_event_position_value, Format.duration(elapsed), Format.duration(length))
@@ -110,11 +115,11 @@ fun EventSeekLine(
     ) {
         val w = maxWidth
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(line).background(Color.White.copy(alpha = 0.3f)))
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(line).background(MaterialTheme.colorScheme.primary))
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(shown).height(line).background(MaterialTheme.colorScheme.primary))
         // Kept on screen at the ends: the video runs to the screen's edges.
         Box(
             Modifier.align(Alignment.BottomStart)
-                .offset(x = (w * progress - 8.dp).coerceIn(0.dp, w - 16.dp), y = 8.dp - line / 2)
+                .offset(x = (w * shown - 8.dp).coerceIn(0.dp, w - 16.dp), y = 8.dp - line / 2)
                 .size(16.dp).alpha(knobAlpha).background(Color.White, CircleShape)
         )
         if (dragging) {
@@ -125,7 +130,7 @@ fun EventSeekLine(
                     // Centred over the knob, kept inside the video.
                     .layout { measurable, constraints ->
                         val p = measurable.measure(constraints.copy(minWidth = 0))
-                        val centre = (w * progress).roundToPx()
+                        val centre = (w * shown).roundToPx()
                         val x = (centre - p.width / 2).coerceIn(0, maxOf(0, constraints.maxWidth - p.width))
                         layout(constraints.maxWidth, p.height) { p.place(x, -p.height / 2) }
                     }

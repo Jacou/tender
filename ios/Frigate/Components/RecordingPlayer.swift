@@ -494,6 +494,9 @@ struct EventSeekLine: View {
                 }
             }
             .animation(.easeOut(duration: 0.15), value: dragging)
+            // The player reports its time four times a second: glide between those, so the line
+            // moves evenly instead of in steps. Under the finger it follows at once.
+            .animation(dragging ? nil : .linear(duration: 0.25), value: progress)
             .animation(.easeOut(duration: 0.25), value: active)
         }
         .frame(height: Self.height)
