@@ -358,12 +358,17 @@ struct CameraView: View {
             Menu {
                 // The stream is picked on the video itself (streamChip). The playback type is
                 // remembered per camera, also for its tile in Live.
-                // MenuCheck, not a Picker: a Picker in a Menu becomes a "Playback ›" submenu on the Mac.
-                ForEach([(LivePlayerState.Mode.auto, L("Automatic")), (.mse, "MSE"), (.webrtc, "WebRTC"), (.mjpeg, "MJPEG")], id: \.0) { mode, title in
-                    MenuCheck(title, isOn: player.preferred == mode) {
+                // Toggles with an icon, not a Picker (a Picker in a Menu becomes a "Playback ›" submenu
+                // on the Mac): the checkmark, icon and name line up with the Frigate switches below.
+                ForEach([(LivePlayerState.Mode.auto, L("Automatic"), "sparkles"), (.mse, "MSE", "play.rectangle"),
+                         (.webrtc, "WebRTC", "antenna.radiowaves.left.and.right"), (.mjpeg, "MJPEG", "photo.stack")], id: \.0) { mode, title, icon in
+                    Toggle(isOn: Binding(get: { player.preferred == mode }, set: { _ in
                         player.preferred = mode
                         LivePlayerState.saveMode(mode, server: route.serverID, camera: route.camera)
+                    })) {
+                        Label(title, systemImage: icon)
                     }
+                    .toggleStyle(.automatic)
                 }
                 Divider()
                 Button { player.reloadToken += 1 } label: { Label("Reload stream", systemImage: "arrow.clockwise") }
