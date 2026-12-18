@@ -88,6 +88,7 @@ object FrameCache {
  * A picture that refreshes every `intervalMs` (a camera's latest frame). A failed load keeps the
  * previous frame, so a flaky connection never shows a broken image; nothing flickers in between.
  * `placeholderUrl`: a smaller frame to show from the cache until the first one arrives.
+ * `paused`: stop refreshing while hidden behind live video, keeping the last frame underneath.
  */
 @Composable
 fun RefreshingImage(
@@ -97,10 +98,12 @@ fun RefreshingImage(
     contentScale: ContentScale = ContentScale.Crop,
     placeholderUrl: String? = null,
     contentDescription: String? = null,
+    paused: Boolean = false,
 ) {
     var bitmap by remember(url) { mutableStateOf(FrameCache.get(url) ?: placeholderUrl?.let { FrameCache.get(it) }) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(url, intervalMs) {
+    LaunchedEffect(url, intervalMs, paused) {
+        if (paused) return@LaunchedEffect
         while (isActive) {
             // Not while the app is out of sight; the next frame loads as soon as it is back.
             lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
