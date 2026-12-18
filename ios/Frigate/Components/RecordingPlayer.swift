@@ -25,7 +25,14 @@ final class RecordingPlayer {
             player.isMuted = muted
             UserDefaults.standard.set(!muted, forKey: Self.soundKey)
             // Other apps' audio pauses only while a recording plays with sound.
-            if muted { AppAudio.soundOff() } else if isPlaying { AppAudio.sound() }
+            if muted {
+                AppAudio.soundOff()
+                // Letting other audio carry on deactivates the audio session, and that pauses
+                // the player: the video plays on, now mixed with that audio.
+                if oldValue != muted { resumeAfterSoundOff() }
+            } else if isPlaying {
+                AppAudio.sound()
+            }
         }
     }
     static let soundKey = "playbackSound"
@@ -254,6 +261,16 @@ final class RecordingPlayer {
     func pause() {
         wantsToPlay = false
         player.pause()
+    }
+
+    /// The session may stop the player right away or a moment later: check both.
+    private func resumeAfterSoundOff() {
+        let resume = { [weak self] in
+            guard let self, self.wantsToPlay, self.player.rate == 0 else { return }
+            self.player.play()
+        }
+        resume()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { MainActor.assumeIsolated { resume() } }
     }
 
     func toggle() { wantsToPlay ? pause() : play() }
