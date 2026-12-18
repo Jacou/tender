@@ -34,6 +34,8 @@ enum PushShared {
         var created: Date = Date()
         /// Camera names as the app shows them (Frigate's friendly name, or the name tidied up).
         var cameraNames: [String: String]? = nil
+        /// Zone names as the app shows them, per camera: Frigate's friendly name, or the name tidied up.
+        var zoneNames: [String: [String: String]]? = nil
         /// Frigate's sign-in cookie, for the review and thumbnail when the server has auth on.
         var authToken: String? = nil
         /// Extra headers for a proxy in front of the server (the app's `ProxyHeaders`).

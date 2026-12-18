@@ -15,6 +15,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import nl.wiebenieuwenhuis.tender.BuildConfig
 import nl.wiebenieuwenhuis.tender.R
+import nl.wiebenieuwenhuis.tender.api.CameraConfig
+import nl.wiebenieuwenhuis.tender.api.Format
 import nl.wiebenieuwenhuis.tender.api.FrigateException
 import nl.wiebenieuwenhuis.tender.api.FrigateJson
 import nl.wiebenieuwenhuis.tender.api.Http
@@ -183,6 +185,7 @@ object PushManager {
                 auth = PushSubscription.encode(keys.auth),
                 token = token,
                 cameraNames = conn.cameras.associate { it.name to it.displayName },
+                zoneNames = zoneNames(conn.cameras),
                 canPause = conn.isAdmin,
             )
             try {
@@ -284,6 +287,7 @@ object PushManager {
                 serverName = server.name,
                 urls = urls(server),
                 cameraNames = if (cameras.isEmpty()) sub.cameraNames else cameras.associate { it.name to it.displayName },
+                zoneNames = if (cameras.isEmpty()) sub.zoneNames else zoneNames(cameras),
                 // The role is known once connected.
                 canPause = if (conn?.isOnline == true) conn.isAdmin else sub.canPause,
             )
@@ -311,6 +315,16 @@ object PushManager {
             enable(conn)
         }
     }
+
+    /** Zone names as the app shows them, per camera: Frigate's friendly name, or the name tidied up. */
+    private fun zoneNames(cameras: List<CameraConfig>): Map<String, Map<String, String>> =
+        cameras.associate { cam ->
+            cam.name to buildMap {
+                for ((name, zone) in cam.raw["zones"].obj().orEmpty()) {
+                    put(name, zone["friendly_name"].str()?.takeIf { it.isNotEmpty() } ?: Format.prettyName(name))
+                }
+            }
+        }
 
     private fun urls(server: ServerConfig): List<String> = listOfNotNull(server.url, server.remoteUrl).filter { it.isNotEmpty() }
 

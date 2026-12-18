@@ -110,7 +110,7 @@ class PushService : FirebaseMessagingService() {
         if (text.isEmpty()) text = getString(if (review["severity"].str() == "detection") R.string.review_detection else R.string.review_alert)
         val subLabels = (data["sub_labels"].strings() ?: emptyList()).filter { it.isNotEmpty() }.distinct()
         if (subLabels.isNotEmpty()) text += " (${subLabels.joinToString(", ")})"
-        val zones = (data["zones"].strings() ?: emptyList()).filter { it.isNotEmpty() }.distinct().map { Format.prettyName(it) }
+        val zones = (data["zones"].strings() ?: emptyList()).filter { it.isNotEmpty() }.distinct().map { sub.zoneNames[camera]?.get(it) ?: Format.prettyName(it) }
         if (zones.isNotEmpty()) text += " · " + zones.joinToString(", ")
         return (sub.cameraNames[camera] ?: Format.prettyName(camera)) to text
     }
