@@ -247,6 +247,7 @@ struct CameraView: View {
                                 today(conn: conn, grid: true).frame(maxHeight: .infinity, alignment: .top)
                             }
                         }
+                        .task(id: overlayToken) { await hideOverlaySoon() }
                     } else if isWide {
                         // Video as large as the window allows with today's events in a row
                         // under it; the controls float over the video.
@@ -287,22 +288,24 @@ struct CameraView: View {
                         }
                         .background(filling ? Color.black.ignoresSafeArea() : nil)
                         // The controls hide after 4 seconds without use, as in playback.
-                        .task(id: overlayToken) {
-                            try? await Task.sleep(for: .seconds(4))
-                            guard !Task.isCancelled, !player.talking, !showPTZ else { return }
-                            if MenuPresence.isShowing { overlayToken += 1; return }
-                            if pointerOnControls { overlayToken += 1; return }
-            withAnimation(.easeOut(duration: 0.25)) { overlayVisible = false }
-                        }
+                        .task(id: overlayToken) { await hideOverlaySoon() }
                     } else {
                         // Video, controls and the Today header stay put; only the events
                         // scroll beneath them.
                         VStack(spacing: 0) {
                             playerView(client: client, camera: camera)
+                                // With a mouse what lies over the video shows while the pointer moves over it.
+                                .onContinuousHover { phase in
+                                    guard case .active = phase else { return }
+                                    if !overlayVisible { withAnimation(.easeOut(duration: 0.25)) { overlayVisible = true } }
+                                    keepOverlay()
+                                }
                             controls(client: client, camera: camera)
                             today(conn: conn)
                                 .frame(maxHeight: .infinity, alignment: .top)
                         }
+                        // What lies over the video hides after 4 seconds, as in playback.
+                        .task(id: overlayToken) { await hideOverlaySoon() }
                     }
                 }
                 .fullScreenCover(isPresented: $fullscreen) {
@@ -362,24 +365,9 @@ struct CameraView: View {
 
     private var moreMenu: some View {
             Menu {
-                // The stream and the playback method each in a submenu, with the choice under
-                // its name; both are remembered per camera, the method also for its tile in Live.
-                // Toggles, not a Picker: a Picker in a Menu becomes a submenu of its own on the Mac.
-                if streams.count > 1 {
-                    Menu {
-                        ForEach(streams, id: \.name) { s in
-                            Toggle(isOn: Binding(get: { s.name == player.stream }, set: { _ in streamChoice.wrappedValue = s.name })) {
-                                Text(s.title)
-                            }
-                            .toggleStyle(.automatic)
-                        }
-                    } label: {
-                        // Title, the choice as its second line, and the icon, as in a menu button.
-                        Text("Stream")
-                        Text(streams.first { $0.name == player.stream }?.title ?? player.stream)
-                        Image(systemName: "square.stack.3d.up")
-                    }
-                }
+                // The stream is picked on the video itself (streamChip). The playback method in a
+                // submenu, with the choice under its name; remembered per camera, also for its tile
+                // in Live. Toggles, not a Picker: a Picker in a Menu becomes a submenu of its own on the Mac.
                 Menu {
                     ForEach(playbackModes, id: \.mode) { m in
                         Toggle(isOn: Binding(get: { player.preferred == m.mode }, set: { _ in
@@ -435,8 +423,8 @@ struct CameraView: View {
                       // Only for a panorama: it redraws the screen on every pinch frame.
                       onViewport: fillsPanorama(camera) ? { panoramaViewport = $0 } : nil,
                       zoomedIn: $pictureZoomed)
-            // Wide screens: a tap shows or hides the controls over the video, as in playback.
-            .onTapGesture { if isWide { toggleOverlay() } }
+            // A tap shows or hides what lies over the video, as in playback.
+            .onTapGesture { toggleOverlay() }
             streamStatus
             offCover(camera: camera)
         }
@@ -457,16 +445,22 @@ struct CameraView: View {
         .overlay(alignment: .topLeading) {
             if cameraOn {
             HStack(spacing: 6) {
-                // A running manual recording always shows: it is the way to see it is on.
                 if model.liveLabels {
-                    clock(size: 12)
-                    recBadge
-                    if let conn { SwitchedOffChips(conn: conn, camera: camera) }
+                    HStack(spacing: 6) {
+                        clock(size: 12)
+                        recBadge
+                        if let conn { SwitchedOffChips(conn: conn, camera: camera) }
+                    }
+                    .fadingControls(overlayVisible, pointerOver: $pointerOnControls)
                 }
+                // A running manual recording always shows: it is the way to see it is on.
                 manualRecordingBadge
                 // Objects being tracked, like the label beside the time in playback.
                 if model.liveLabels {
-                    ForEach(conn?.activeObjects[camera.name] ?? [], id: \.self) { LabelIcon(label: $0, size: VideoChip.height) }
+                    HStack(spacing: 6) {
+                        ForEach(conn?.activeObjects[camera.name] ?? [], id: \.self) { LabelIcon(label: $0, size: VideoChip.height) }
+                    }
+                    .fadingControls(overlayVisible)
                 }
             }
             .padding(10)
@@ -486,6 +480,15 @@ struct CameraView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Picture in picture")
+                .fadingControls(overlayVisible, pointerOver: $pointerOnControls)
+            }
+        }
+        // Which stream plays, top right; like the rest over the video it hides after a while.
+        .overlay(alignment: .topTrailing) {
+            if cameraOn {
+                streamChip.padding(8)
+                    .simultaneousGesture(TapGesture().onEnded { keepOverlay() })
+                    .fadingControls(overlayVisible, pointerOver: $pointerOnControls)
             }
         }
 
@@ -560,6 +563,31 @@ struct CameraView: View {
                     .allowsHitTesting(false)
                 }
             }
+    }
+
+    /// Which stream plays, as a menu on the video; only when there is a choice.
+    @ViewBuilder
+    private var streamChip: some View {
+        if streams.count > 1 {
+            Menu {
+                // MenuCheck, not a Picker: a Picker in a Menu becomes a "Stream ›" submenu on the Mac.
+                ForEach(streams, id: \.name) { s in
+                    MenuCheck(s.title, isOn: s.name == player.stream) { streamChoice.wrappedValue = s.name }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "square.stack.3d.up").font(.system(size: 11, weight: .semibold))
+                    Text(streams.first { $0.name == player.stream }?.title ?? player.stream)
+                        .font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 9).padding(.vertical, 5)
+                .background(.black.opacity(0.6), in: Capsule())
+                .onPicture()
+            }
+            .accessibilityLabel("Stream")
+        }
     }
 
     @ViewBuilder
@@ -637,6 +665,7 @@ struct CameraView: View {
                             recBadge
                             SwitchedOffChips(conn: conn, camera: camera)
                         }
+                        streamChip.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
                         if model.liveLabels { clock(size: 13) }
                         moreMenu.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
                     }
@@ -731,6 +760,16 @@ struct CameraView: View {
     }
 
     private func keepOverlay() { overlayToken += 1 }
+
+    /// Hides what lies over the video after 4 seconds without use, unless a menu is open or the
+    /// pointer rests on it (portrait and wide screens; landscape has its own).
+    private func hideOverlaySoon() async {
+        try? await Task.sleep(for: .seconds(4))
+        guard !Task.isCancelled, !player.talking, !showPTZ else { return }
+        if MenuPresence.isShowing { overlayToken += 1; return }
+        if pointerOnControls { overlayToken += 1; return }
+        withAnimation(.easeOut(duration: 0.25)) { overlayVisible = false }
+    }
 
     // MARK: Controls
 
