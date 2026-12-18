@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -52,9 +53,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
@@ -72,6 +74,7 @@ import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.VideoSettings
 import androidx.compose.material.icons.outlined.VideocamOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -293,6 +296,7 @@ fun CameraScreen(route: CameraRoute) {
     var overlayVisible by remember { mutableStateOf(true) }
     var overlayToken by remember { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
+    var menuPage by remember { mutableStateOf(MenuPage.Main) }
     fun keepOverlay() { overlayVisible = true; overlayToken++ }
 
     fun stopManualRecording() {
@@ -514,7 +518,7 @@ fun CameraScreen(route: CameraRoute) {
     val playerContent = remember(client, camera.name) {
         movableContentOf { modifier: Modifier, chrome: Boolean, panorama: Boolean, onTap: () -> Unit ->
             VideoBox(client, camera, player, conn, modifier, chrome, panorama, onTap, switchingOn, recordingNow, manualEventId != null, manualStarted,
-                streams.map { it.title to it.name }, swipeTargets.value) { s -> pickStream(s) }
+                swipeTargets.value)
         }
     }
 
@@ -554,12 +558,32 @@ fun CameraScreen(route: CameraRoute) {
     @Composable
     fun MoreMenu(tint: Color = MaterialTheme.colorScheme.onSurface) {
         Box {
-            IconButton(onClick = { menuOpen = true; keepOverlay() }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more), tint = tint) }
-            DropdownMenu(menuOpen, { menuOpen = false; keepOverlay() }) {
-                listOf(LiveMode.Auto to stringResource(R.string.automatic), LiveMode.Mse to "MSE", LiveMode.WebRtc to "WebRTC", LiveMode.Mjpeg to "MJPEG").forEach { (m, t) ->
-                    DropdownMenuItem(text = { Text(t) }, leadingIcon = { if (player.preferred == m) Icon(Icons.Filled.Check, null) },
-                        onClick = { menuOpen = false; pickMode(m); keepOverlay() })
-                }
+            IconButton(onClick = { menuPage = MenuPage.Main; menuOpen = true; keepOverlay() }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more), tint = tint) }
+            // A minimum width, so the menu keeps its size when a page of choices opens.
+            DropdownMenu(menuOpen, { menuOpen = false; keepOverlay() }, Modifier.widthIn(min = 220.dp)) {
+                val modes = listOf(LiveMode.Auto to stringResource(R.string.automatic), LiveMode.Mse to "MSE", LiveMode.WebRtc to "WebRTC", LiveMode.Mjpeg to "MJPEG")
+                // The stream and the playback method each open their choices in place, with a row back,
+                // as a submenu does on iOS; a Material menu has no submenus of its own.
+                when (menuPage) {
+                    MenuPage.Stream, MenuPage.Mode -> {
+                        val title = stringResource(if (menuPage == MenuPage.Stream) R.string.stream else R.string.playback_method)
+                        DropdownMenuItem(text = { Text(title, fontWeight = FontWeight.SemiBold) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.back)) },
+                            onClick = { menuPage = MenuPage.Main; keepOverlay() })
+                        HorizontalDivider()
+                        if (menuPage == MenuPage.Stream) for (st in streams) {
+                            DropdownMenuItem(text = { Text(st.title) }, leadingIcon = { if (st.name == player.stream) Icon(Icons.Filled.Check, null) },
+                                onClick = { menuOpen = false; pickStream(st.name); keepOverlay() })
+                        } else modes.forEach { (m, t) ->
+                            DropdownMenuItem(text = { Text(t) }, leadingIcon = { if (player.preferred == m) Icon(Icons.Filled.Check, null) },
+                                onClick = { menuOpen = false; pickMode(m); keepOverlay() })
+                        }
+                    }
+                    MenuPage.Main -> {
+                if (streams.size > 1) SubmenuItem(stringResource(R.string.stream), streams.firstOrNull { it.name == player.stream }?.title ?: player.stream,
+                    Icons.Outlined.Layers) { menuPage = MenuPage.Stream; keepOverlay() }
+                SubmenuItem(stringResource(R.string.playback_method), modes.firstOrNull { it.first == player.preferred }?.second ?: "",
+                    Icons.Outlined.VideoSettings) { menuPage = MenuPage.Mode; keepOverlay() }
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(R.string.reload_stream)) }, leadingIcon = { Icon(Icons.Outlined.Refresh, null) },
                     onClick = { menuOpen = false; player.reloadToken++ })
@@ -571,6 +595,8 @@ fun CameraScreen(route: CameraRoute) {
                 if (cameraOn) DropdownMenuItem(text = { Text(stringResource(R.string.debug)) }, leadingIcon = { Icon(Icons.Outlined.BugReport, null) },
                     onClick = { menuOpen = false; nav.navigate(CameraDebugRoute(route.serverId, route.camera)) })
                 CameraSwitchItems(conn, camera) { menuOpen = false }
+                    }
+                }
             }
         }
     }
@@ -677,10 +703,6 @@ fun CameraScreen(route: CameraRoute) {
                             Text(subtitle, color = Color(0xFF9AA3AF), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         StatusChips(conn, camera, recordingNow, manualEventId != null, manualStarted)
-                        if (streams.size > 1) StreamChip(streams.map { it.title to it.name }, player.stream, Modifier,
-                            onOpen = { menuOpen = true; keepOverlay() }, onClose = { menuOpen = false; keepOverlay() }) { s ->
-                            pickStream(s)
-                        }
                         if (AppModel.liveLabels) Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
                         MoreMenu(Color.White)
                     }
@@ -841,7 +863,7 @@ private fun setSystemBars(hidden: Boolean) {
 private fun VideoBox(
     client: FrigateClient, camera: CameraConfig, player: LivePlayerState, conn: ServerConnection,
     modifier: Modifier, chrome: Boolean, panorama: Boolean, onTap: () -> Unit, switchingOn: Boolean, recordingNow: Boolean?,
-    manualRecording: Boolean, manualStarted: Double, streams: List<Pair<String, String>>, swipe: CameraSwipe?, onPickStream: (String) -> Unit,
+    manualRecording: Boolean, manualStarted: Double, swipe: CameraSwipe?,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -961,7 +983,6 @@ private fun VideoBox(
             StatusChips(conn, camera, recordingNow, manualRecording, manualStarted)
             if (AppModel.liveLabels) (conn.activeObjects[camera.name] ?: emptyList()).forEach { LabelIcon(it, size = 22.dp) }
         }
-        if (chrome && cameraOn && streams.size > 1) StreamChip(streams, player.stream, Modifier.align(Alignment.TopEnd).padding(8.dp), onPick = onPickStream)
     }
 }
 
@@ -1088,25 +1109,22 @@ private fun WarningChip(text: String, switchOnText: String? = null, onSwitchOn: 
     }
 }
 
+private enum class MenuPage { Main, Stream, Mode }
+
+/** A menu row that opens a page of choices: its name, the current choice under it, and an arrow. */
 @Composable
-private fun StreamChip(
-    streams: List<Pair<String, String>>, current: String, modifier: Modifier,
-    onOpen: () -> Unit = {}, onClose: () -> Unit = {}, onPick: (String) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        Row(Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).clickable { open = true; onOpen() }.padding(horizontal = 9.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Layers, stringResource(R.string.stream), Modifier.size(14.dp), tint = Color.White)
-            Spacer(Modifier.width(4.dp))
-            Text(streams.firstOrNull { it.second == current }?.first ?: current, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(16.dp), tint = Color.White)
-        }
-        DropdownMenu(open, { open = false; onClose() }) {
-            for ((title, name) in streams) DropdownMenuItem(text = { Text(title) }, leadingIcon = { if (name == current) Icon(Icons.Filled.Check, null) },
-                onClick = { open = false; onClose(); onPick(name) })
-        }
-    }
+private fun SubmenuItem(title: String, value: String, icon: ImageVector, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(title)
+                Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        leadingIcon = { Icon(icon, null) },
+        trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+        onClick = onClick,
+    )
 }
 
 /** A round control under the video, with its label; a spinner while it waits for the server. */

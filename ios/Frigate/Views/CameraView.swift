@@ -354,21 +354,46 @@ struct CameraView: View {
         .padding(.bottom, 8)
     }
 
+    /// The playback methods, with their names and icons.
+    private var playbackModes: [(mode: LivePlayerState.Mode, title: String, icon: String)] {
+        [(.auto, L("Automatic"), "sparkles"), (.mse, "MSE", "play.rectangle"),
+         (.webrtc, "WebRTC", "antenna.radiowaves.left.and.right"), (.mjpeg, "MJPEG", "photo.stack")]
+    }
+
     private var moreMenu: some View {
             Menu {
-                // The stream is picked on the video itself (streamChip). The playback type is
-                // remembered per camera, also for its tile in Live.
-                // Toggles with an icon, not a Picker (a Picker in a Menu becomes a "Playback ›" submenu
-                // on the Mac): the checkmark, icon and name line up with the Frigate switches below.
-                ForEach([(LivePlayerState.Mode.auto, L("Automatic"), "sparkles"), (.mse, "MSE", "play.rectangle"),
-                         (.webrtc, "WebRTC", "antenna.radiowaves.left.and.right"), (.mjpeg, "MJPEG", "photo.stack")], id: \.0) { mode, title, icon in
-                    Toggle(isOn: Binding(get: { player.preferred == mode }, set: { _ in
-                        player.preferred = mode
-                        LivePlayerState.saveMode(mode, server: route.serverID, camera: route.camera)
-                    })) {
-                        Label(title, systemImage: icon)
+                // The stream and the playback method each in a submenu, with the choice under
+                // its name; both are remembered per camera, the method also for its tile in Live.
+                // Toggles, not a Picker: a Picker in a Menu becomes a submenu of its own on the Mac.
+                if streams.count > 1 {
+                    Menu {
+                        ForEach(streams, id: \.name) { s in
+                            Toggle(isOn: Binding(get: { s.name == player.stream }, set: { _ in streamChoice.wrappedValue = s.name })) {
+                                Text(s.title)
+                            }
+                            .toggleStyle(.automatic)
+                        }
+                    } label: {
+                        // Title, the choice as its second line, and the icon, as in a menu button.
+                        Text("Stream")
+                        Text(streams.first { $0.name == player.stream }?.title ?? player.stream)
+                        Image(systemName: "square.stack.3d.up")
                     }
-                    .toggleStyle(.automatic)
+                }
+                Menu {
+                    ForEach(playbackModes, id: \.mode) { m in
+                        Toggle(isOn: Binding(get: { player.preferred == m.mode }, set: { _ in
+                            player.preferred = m.mode
+                            LivePlayerState.saveMode(m.mode, server: route.serverID, camera: route.camera)
+                        })) {
+                            Label(m.title, systemImage: m.icon)
+                        }
+                        .toggleStyle(.automatic)
+                    }
+                } label: {
+                    Text("Playback method")
+                    Text(playbackModes.first { $0.mode == player.preferred }?.title ?? "")
+                    Image(systemName: "play.rectangle.on.rectangle")
                 }
                 Divider()
                 Button { player.reloadToken += 1 } label: { Label("Reload stream", systemImage: "arrow.clockwise") }
@@ -463,7 +488,6 @@ struct CameraView: View {
                 .accessibilityLabel("Picture in picture")
             }
         }
-        .overlay(alignment: .topTrailing) { if cameraOn { streamChip.padding(8) } }
 
     }
 
@@ -536,31 +560,6 @@ struct CameraView: View {
                     .allowsHitTesting(false)
                 }
             }
-    }
-
-    /// Which stream plays, as a menu on the video; only when there is a choice.
-    @ViewBuilder
-    private var streamChip: some View {
-        if streams.count > 1 {
-            Menu {
-                // MenuCheck, not a Picker: a Picker in a Menu becomes a "Stream ›" submenu on the Mac.
-                ForEach(streams, id: \.name) { s in
-                    MenuCheck(s.title, isOn: s.name == player.stream) { streamChoice.wrappedValue = s.name }
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "square.stack.3d.up").font(.system(size: 11, weight: .semibold))
-                    Text(streams.first { $0.name == player.stream }?.title ?? player.stream)
-                        .font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 9).padding(.vertical, 5)
-                .background(.black.opacity(0.6), in: Capsule())
-                .onPicture()
-            }
-            .accessibilityLabel("Stream")
-        }
     }
 
     @ViewBuilder
@@ -638,7 +637,6 @@ struct CameraView: View {
                             recBadge
                             SwitchedOffChips(conn: conn, camera: camera)
                         }
-                        streamChip.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
                         if model.liveLabels { clock(size: 13) }
                         moreMenu.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
                     }

@@ -52,6 +52,7 @@
     <string name="off">Off</string>
     <string name="stream">Stream</string>
     <string name="automatic">Automatic</string>
+    <string name="playback_method">Playback method</string>
     <string name="main_stream">Main stream</string>
     <string name="sub_stream">Sub stream</string>
     <string name="tile_stream_auto_info">The main stream for large tiles on Wi-Fi, otherwise the lighter sub stream.</string>

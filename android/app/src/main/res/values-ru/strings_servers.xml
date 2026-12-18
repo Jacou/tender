@@ -52,6 +52,7 @@
     <string name="off">Выкл.</string>
     <string name="stream">Поток</string>
     <string name="automatic">Авто</string>
+    <string name="playback_method">Способ воспроизведения</string>
     <string name="main_stream">Основной поток</string>
     <string name="sub_stream">Дополнительный поток</string>
     <string name="tile_stream_auto_info">Основной поток для крупных плиток по Wi-Fi, иначе более лёгкий дополнительный поток.</string>

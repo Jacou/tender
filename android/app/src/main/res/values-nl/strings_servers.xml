@@ -52,6 +52,7 @@
     <string name="off">Uit</string>
     <string name="stream">Stream</string>
     <string name="automatic">Automatisch</string>
+    <string name="playback_method">Afspeelmethode</string>
     <string name="main_stream">Hoofdstream</string>
     <string name="sub_stream">Substream</string>
     <string name="tile_stream_auto_info">De hoofdstream bij grote tegels op wifi, anders de lichtere substream.</string>

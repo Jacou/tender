@@ -52,6 +52,7 @@
     <string name="off">Aus</string>
     <string name="stream">Stream</string>
     <string name="automatic">Automatisch</string>
+    <string name="playback_method">Wiedergabemethode</string>
     <string name="main_stream">Hauptstream</string>
     <string name="sub_stream">Substream</string>
     <string name="tile_stream_auto_info">Der Hauptstream für große Kacheln im WLAN, sonst der leichtere Substream.</string>
