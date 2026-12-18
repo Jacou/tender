@@ -57,8 +57,6 @@ object PushManager {
     /** Servers waiting for the relay or Frigate. */
     val busy = mutableStateMapOf<String, Boolean>()
     val errors = mutableStateMapOf<String, String>()
-    /** Frigate reads its push subscriptions when it starts: a new one works after a restart. */
-    val needsRestart = mutableStateMapOf<String, Boolean>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     /** Subscriptions the relay no longer knows (it answered a token update with 404). */
@@ -68,6 +66,19 @@ object PushManager {
     val available: Boolean get() = BuildConfig.FIREBASE_APP_ID.isNotEmpty()
 
     fun subscription(serverId: String): PushSubscription? = subscriptions.firstOrNull { it.serverId == serverId }
+
+    /**
+     * Frigate reads its push subscriptions when it starts, so a subscription works only after
+     * Frigate has started since this device registered it ([PushSubscription.registeredAt]).
+     * Derived from Frigate's uptime: it survives an app restart, and clears itself once Frigate
+     * has restarted, whether from the app or not.
+     */
+    fun needsRestart(serverId: String): Boolean {
+        val sub = subscription(serverId) ?: return false
+        if (sub.registeredAt <= 0) return false
+        val uptime = AppModel.connection(serverId)?.stats?.uptime ?: return true
+        return uptime >= System.currentTimeMillis() / 1000 - sub.registeredAt
+    }
 
     /** At launch: Firebase, the saved subscriptions, and a fresh token for the relay. */
     fun init(context: Context) {
@@ -157,7 +168,7 @@ object PushManager {
             val created = FrigateJson.parseToJsonElement(
                 relay("POST", "v1/subscriptions", json = mapOf("platform" to "fcm", "token" to token, "vapid" to vapid)))
             val keys = WebPush.newKeys()
-            val sub = PushSubscription(
+            var sub = PushSubscription(
                 id = created["id"].str() ?: throw PushError(L(R.string.push_relay_error, 201, "")),
                 secret = created["secret"].str() ?: "",
                 relay = RELAY_URL,
@@ -181,12 +192,13 @@ object PushManager {
                 delete(sub)
                 throw e
             }
+            // Frigate loads its subscriptions at its next start; note when it was given this one.
+            sub = sub.copy(registeredAt = System.currentTimeMillis() / 1000)
             // One subscription per server: an older one stops at the relay, and Frigate drops it.
             subscription(serverId)?.let { delete(it) }
             subscriptions.removeAll { it.serverId == serverId }
             subscriptions.add(sub)
             save()
-            needsRestart[serverId] = true
         } catch (e: Exception) {
             errors[serverId] = e.message ?: e.toString()
         } finally {
@@ -236,7 +248,6 @@ object PushManager {
         busy[conn.id] = true
         try {
             restartAndWait(conn)
-            needsRestart.remove(conn.id)
         } catch (e: Exception) {
             errors[conn.id] = e.message ?: e.toString()
         } finally {
@@ -252,7 +263,6 @@ object PushManager {
         subscriptions.removeAll { it.id == sub.id }
         save()
         errors.remove(serverId)
-        needsRestart.remove(serverId)
         busy.remove(serverId)
     }
 
