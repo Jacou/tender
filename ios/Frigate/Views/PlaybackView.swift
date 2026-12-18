@@ -1915,9 +1915,13 @@ extension PlaybackView {
 
     private var overlayLiveButton: some View {
         Button {
+            // Turned sideways by the full-screen button: the live camera takes over that turn and
+            // turns back when left. This screen stays behind in its tab, so it cannot.
+            let turned = fullscreen && !isWide
+            if turned { fullscreen = false }
             model.tab = .live
             model.livePath = NavigationPath()
-            model.livePath.append(CameraRoute(serverID: route.serverID, camera: camera))
+            model.livePath.append(CameraRoute(serverID: route.serverID, camera: camera, turned: turned))
         } label: {
             Text("Live").font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Theme.accent)

@@ -291,8 +291,12 @@ fun PlaybackScreen(route: PlaybackRoute) {
         }) else null,
         delete = { deleting = it },
         openLive = {
+            // Turned sideways by the full-screen button: the live camera takes over that turn and
+            // turns back when left. This screen stays behind in its tab, so it cannot.
+            val turned = state.fullscreen && !wide
+            if (turned) state.fullscreen = false
             selectTab(nav, LiveTab)
-            nav.navigate(CameraRoute(route.serverId, state.camera))
+            nav.navigate(CameraRoute(route.serverId, state.camera, turned = turned))
         },
         pickDay = { showCalendar = true },
         setFullscreen = ::setFullscreen,
