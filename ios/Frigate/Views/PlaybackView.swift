@@ -247,6 +247,22 @@ struct PlaybackView: View {
         return reviews.first { t >= $0.startTime - 5 && t <= ($0.endTime ?? .infinity) + 5 }
     }
 
+    /// The seek line for the event that plays (#61), from its start to its end in the recording.
+    /// None for an event of over an hour: the timeline suits those better.
+    @ViewBuilder
+    private var eventSeekLine: some View {
+        if let r = currentReview {
+            let start = r.startTime + annotationOffset
+            let end = (r.endTime ?? Date().timeIntervalSince1970) + annotationOffset
+            if end - start <= EventSeekLine.maxLength {
+                EventSeekLine(start: start, end: end, time: wallTime, active: overlayVisible,
+                              onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
+                              onScrubEnd: { finishScrub(at: $0) },
+                              onUse: keepOverlay)
+            }
+        }
+    }
+
     /// iPhone held sideways: full-screen video with an overlay, like an NVR app.
     private var isLandscape: Bool { verticalSizeClass == .compact && horizontalSizeClass != .regular }
     /// iPad full screen and the Mac: video with a horizontal timeline under it, events beside.
@@ -792,10 +808,13 @@ struct PlaybackView: View {
         }
         .overlay(alignment: .bottom) {
             if !map.isEmpty && !tabletop {
+                // Out of the way while scrubbing, so the picture and the seek line's time show.
                 PlaybackOverlayControls(player: player, large: isWide, togglePlay: togglePlay, onUse: keepOverlay)
-                    .fadingControls(overlayVisible, pointerOver: $pointerOnControls)
+                    .fadingControls(overlayVisible && scrubTime == nil, pointerOver: $pointerOnControls)
             }
         }
+        // The phone only: wider screens have the timeline under the video.
+        .overlay(alignment: .bottom) { if !map.isEmpty && !tabletop && !isWide { eventSeekLine } }
         // With a mouse (Mac, iPad with trackpad) the controls show while the pointer moves
         // over the video, like any video player; they hide again after a few seconds.
         .onContinuousHover { phase in

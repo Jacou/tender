@@ -621,12 +621,29 @@ private fun VideoArea(state: PlaybackState, exporter: ClipExporter, actions: Pla
                     FullscreenButton(false) { actions.setFullscreen(true) }
                 }
             }
-            FadingControls(state.overlayVisible, Modifier.align(Alignment.BottomCenter)) {
+            // Out of the way while scrubbing, so the picture and the seek line's time show.
+            FadingControls(state.overlayVisible && state.scrubTime == null, Modifier.align(Alignment.BottomCenter)) {
                 PlaybackOverlayControls(player, large = large, togglePlay = state::togglePlay, onUse = state::keepOverlay,
                     onMenuOpen = { state.menusOpen++ }, onMenuClose = { state.menusOpen-- })
             }
+            // The phone only: wider screens have the timeline under the video.
+            if (!large) EventSeek(state, Modifier.align(Alignment.BottomCenter))
         }
     }
+}
+
+/**
+ * The seek line for the event that plays (#61), from its start to its end in the recording.
+ * None for an event of over an hour: the timeline suits those better.
+ */
+@Composable
+private fun EventSeek(state: PlaybackState, modifier: Modifier) {
+    val r = state.currentReview ?: return
+    val start = r.startTime + state.annotationOffset
+    val end = (r.endTime ?: (System.currentTimeMillis() / 1000.0)) + state.annotationOffset
+    if (end - start > EVENT_SEEK_MAX_LENGTH) return
+    EventSeekLine(start, end, state.wallTime, state.overlayVisible, onScrub = state::scrub,
+        onScrubEnd = { state.finishScrub(it) }, modifier = modifier, onUse = state::keepOverlay)
 }
 
 @Composable

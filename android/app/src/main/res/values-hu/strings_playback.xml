@@ -18,6 +18,8 @@
 
     <string name="playback_back_10">Vissza 10 másodpercet</string>
     <string name="playback_forward_10">Előre 10 másodpercet</string>
+    <string name="playback_event_position">Pozíció az eseményben</string>
+    <string name="playback_event_position_value">%1$s / %2$s</string>
     <string name="playback_play">Lejátszás</string>
     <string name="playback_pause">Szünet</string>
     <string name="playback_playing">Lejátszás folyamatban</string>

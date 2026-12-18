@@ -17,6 +17,8 @@
 
     <string name="playback_back_10">10 seconden terug</string>
     <string name="playback_forward_10">10 seconden vooruit</string>
+    <string name="playback_event_position">Positie in gebeurtenis</string>
+    <string name="playback_event_position_value">%1$s van %2$s</string>
     <string name="playback_play">Afspelen</string>
     <string name="playback_pause">Pauze</string>
     <string name="playback_playing">Speelt af</string>

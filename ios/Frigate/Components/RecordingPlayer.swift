@@ -436,6 +436,79 @@ struct PlaybackOverlayControls: View {
     }
 }
 
+/// A thin seek line on the bottom edge of a recording for the event that plays, from the
+/// event's start to its end (#61): the day's timeline is too coarse to find a moment in an
+/// event of a few seconds. Always a line, so it takes nothing from the picture; with the
+/// controls up it gets a knob and can be dragged, with the position in the event above it.
+struct EventSeekLine: View {
+    /// Where the event starts and ends in the recording (wall-clock seconds).
+    let start: Double
+    let end: Double
+    /// The playhead (wall-clock seconds).
+    let time: Double
+    /// The controls are up: show the knob and take touches.
+    let active: Bool
+    /// While dragging: the moment under the finger, to show its preview.
+    let onScrub: (Double) -> Void
+    /// Released: play from there.
+    let onScrubEnd: (Double) -> Void
+    var onUse: () -> Void = {}
+
+    @State private var dragging = false
+
+    /// Events longer than this get no seek line; the timeline is better for those (Frigate
+    /// sometimes closes an event only after a restart, days later).
+    static let maxLength: Double = 3600
+    /// The touch area above the line.
+    static let height: CGFloat = 32
+
+    var body: some View {
+        let length = max(end - start, 1)
+        let elapsed = min(length, max(0, time - start))
+        let progress = elapsed / length
+        let line: CGFloat = dragging ? 5 : 3
+        GeometryReader { geo in
+            let w = geo.size.width
+            let at = { (x: CGFloat) in start + Double(max(0, min(1, x / max(w, 1)))) * length }
+            ZStack(alignment: .bottomLeading) {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0)
+                        .onChanged { v in dragging = true; onScrub(at(v.location.x)); onUse() }
+                        .onEnded { v in dragging = false; onScrubEnd(at(v.location.x)); onUse() })
+                    .allowsHitTesting(active || dragging)
+                Rectangle().fill(.white.opacity(0.3)).frame(height: line)
+                Rectangle().fill(Theme.accent).frame(width: progress * w, height: line)
+                // Kept on screen at the ends: the video runs to the screen's edges.
+                Circle().fill(.white).frame(width: 16, height: 16)
+                    .offset(x: min(max(progress * w - 8, 0), w - 16), y: 8 - line / 2)
+                    .opacity(active || dragging ? 1 : 0)
+                if dragging {
+                    Text("\(FrigateFormat.duration(elapsed)) / \(FrigateFormat.duration(length))")
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8).frame(height: 24)
+                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                        .fixedSize()
+                        .position(x: min(max(progress * w, 44), w - 44), y: 0)
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: dragging)
+            .animation(.easeOut(duration: 0.25), value: active)
+        }
+        .frame(height: Self.height)
+        .onPicture()
+        .accessibilityElement()
+        .accessibilityLabel("Position in event")
+        .accessibilityValue(Text("\(FrigateFormat.duration(elapsed)) of \(FrigateFormat.duration(length))"))
+        .accessibilityAdjustableAction { direction in
+            let step = direction == .increment ? 5.0 : -5.0
+            onScrubEnd(min(end, max(start, time + step)))
+            onUse()
+        }
+    }
+}
+
 /// Turns a recording's sound on or off, like the sound button in live view.
 struct PlaybackSoundButton: View {
     let player: RecordingPlayer
