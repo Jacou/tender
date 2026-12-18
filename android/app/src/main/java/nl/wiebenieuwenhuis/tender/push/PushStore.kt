@@ -29,6 +29,8 @@ data class PushSubscription(
     val registeredAt: Long = 0,
     /** Camera names as the app shows them (Frigate's friendly name, or the name tidied up). */
     val cameraNames: Map<String, String> = emptyMap(),
+    /** Zone names as the app shows them, per camera: Frigate's friendly name, or the name tidied up. */
+    val zoneNames: Map<String, Map<String, String>> = emptyMap(),
     /** The app signs in as an admin: Frigate takes the pause command only from admins, so only then does a notification offer it. */
     val canPause: Boolean = false,
 ) {
