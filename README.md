@@ -145,7 +145,7 @@ of them.
 | Exports | Frigate's exports and cases: play, share, save, rename, move between cases, delete |
 | Face Library | Recent recognitions and known faces: train, reclassify, upload, rename, delete |
 | Classification | Frigate's custom classification models: examples, training and the new-model wizard |
-| Notifications | Frigate's own notifications as native push notifications (iPhone, iPad and Android), switched on per server: the camera, what it saw, who and the zones, in your language, with a thumbnail; a newer notification for the same review replaces the earlier one, and tapping one opens it. A sound of your choice tells them apart from other notifications. Frigate's notifications can also be paused and resumed per camera |
+| Notifications | Frigate's own notifications as native push notifications (iPhone, iPad and Android), switched on per server: the camera and its zones (by their friendly names, as in Frigate), what it saw and who, in your language, with a thumbnail; a newer notification for the same review replaces the earlier one, and tapping one opens it. A sound of your choice tells them apart from other notifications. Frigate's notifications can also be paused and resumed per camera |
 | Chat | Ask Frigate's GenAI chat about your cameras and events, with streamed answers (when a server has a GenAI provider with the chat role, Frigate 0.18+) |
 | Settings | Servers (add, edit, remove, reorder; login, a remote address, a client certificate and custom headers), Live settings, and per server Frigate's own settings: cameras, record, detect, objects, motion, review, audio, enrichments, profiles, users, zones and masks (with an editor), streams, camera address, add-camera wizard, system status and logs, config editor, Frigate's web interface, restart |
 | Android TV | Runs on Android TV with the remote: Live as a camera wall that fills the screen when you leave the remote alone, panels instead of menus, hold OK for more on a card, horizontal timelines, and the screen stays on while Live plays |
@@ -228,6 +228,11 @@ process behind a web server ([`relay/server.mjs`](relay/server.mjs)).
 Frigate 0.18 only sends to a public HTTPS address on port 443, needs an email address in its
 notification settings and reads new registrations when it starts; the app sets the email and
 Frigate's notifications up and offers the restart.
+
+A notification names its camera and zones as Frigate does: the `friendly_name` from the config
+(`cameras.<camera>.friendly_name` and `cameras.<camera>.zones.<zone>.friendly_name`), falling
+back to the name tidied up (`side_yard` becomes "Side Yard"). The names are resolved when the app
+makes or refreshes the subscription and stored with it.
 
 ## Not yet implemented
 
