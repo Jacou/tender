@@ -108,6 +108,9 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
     /** go2rtc stream names; null until loaded. */
     var go2rtcStreams by mutableStateOf<Set<String>?>(null)
     var stats by mutableStateOf<FrigateStats?>(null)
+    /** When [stats] came in (epoch seconds, this device's clock): its uptime was measured then. */
+    var statsAt = 0L
+        private set
     var summary by mutableStateOf<DayCounts?>(null)
     /** What Frigate noticed needs attention (Frigate 0.19, admins); null on older servers. */
     var notices by mutableStateOf<List<nl.wiebenieuwenhuis.tender.api.FrigateNotice>?>(null)
@@ -463,7 +466,7 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         status = ConnectionStatus.Online
         lastSeen = Date()
         startActivityFeed()
-        (s as? FrigateStats)?.let { stats = it }
+        (s as? FrigateStats)?.let { statsAt = System.currentTimeMillis() / 1000; stats = it }
         (sum as? DayCounts)?.let { summary = it }
         @Suppress("UNCHECKED_CAST")
         (ntc as? List<nl.wiebenieuwenhuis.tender.api.FrigateNotice>)?.let { if (it != notices) notices = it }

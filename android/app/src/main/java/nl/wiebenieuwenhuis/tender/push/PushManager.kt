@@ -76,8 +76,10 @@ object PushManager {
     fun needsRestart(serverId: String): Boolean {
         val sub = subscription(serverId) ?: return false
         if (sub.registeredAt <= 0) return false
-        val uptime = AppModel.connection(serverId)?.stats?.uptime ?: return true
-        return uptime >= System.currentTimeMillis() / 1000 - sub.registeredAt
+        val conn = AppModel.connection(serverId) ?: return true
+        val uptime = conn.stats?.uptime ?: return true
+        // Measured when the stats came in, not now: Frigate started before the registration.
+        return uptime >= conn.statsAt - sub.registeredAt
     }
 
     /** At launch: Firebase, the saved subscriptions, and a fresh token for the relay. */

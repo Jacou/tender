@@ -64,6 +64,8 @@ final class ServerConnection: Identifiable {
     /// for cameras without a restream. Nil until loaded.
     var go2rtcStreams: Set<String>?
     var stats: FrigateStats?
+    /// When `stats` came in: its uptime was measured then.
+    private(set) var statsAt: Date?
     /// Detection on or off per camera, as the last stats said. Kept apart from `stats` and only set
     /// when it changes: an open tile menu reads it, and every stats refresh would redraw (flash) it.
     private(set) var statsDetect: [String: Bool] = [:]
@@ -638,6 +640,7 @@ final class ServerConnection: Identifiable {
         lastSeen = Date()
         startActivityFeed()
         if let s {
+            statsAt = Date()
             stats = s
             let detect = s.cameras.compactMapValues(\.detectionEnabled)
             if detect != statsDetect { statsDetect = detect }

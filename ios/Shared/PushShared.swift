@@ -47,6 +47,8 @@ enum PushShared {
         /// The app signs in as an admin: Frigate takes the pause command only from admins, so
         /// only then does a notification offer it.
         var canPause: Bool? = nil
+        /// When Frigate was given this subscription: it reads its list only at its next start.
+        var registeredAt: Date? = nil
     }
 
     /// The categories of a review's notification (the app's `NotificationActions`): "Mark
