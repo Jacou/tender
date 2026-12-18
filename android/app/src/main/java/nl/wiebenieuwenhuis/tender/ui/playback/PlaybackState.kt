@@ -84,7 +84,8 @@ class PlaybackState(
      * The playhead's time when another camera was picked: that camera starts at the same moment.
      * It stays the playhead while that camera loads, and after, when it has nothing to play.
      */
-    private var switchTime by mutableStateOf<Double?>(null)
+    var switchTime by mutableStateOf<Double?>(null)
+        private set
     /** The recordings could not be loaded (Frigate did not answer in time): the video says so. */
     var loadFailed by mutableStateOf(false); private set
     /** Raised by "Try again" to load the day once more. */

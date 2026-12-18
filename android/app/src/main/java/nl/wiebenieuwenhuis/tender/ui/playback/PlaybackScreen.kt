@@ -632,8 +632,12 @@ private fun VideoArea(state: PlaybackState, exporter: ClipExporter, actions: Pla
                     onMenuOpen = { state.menusOpen++ }, onMenuClose = { state.menusOpen-- })
             }
             seekRange?.let { (start, end) ->
+                // Runs on the clock only while the time comes from the playing player.
+                val running = player.isPlaying && !player.isBuffering && state.scrubTime == null &&
+                    state.gapTime == null && state.heldTime == null && state.switchTime == null
                 EventSeekLine(start, end, state.wallTime, state.overlayVisible, onScrub = state::scrub,
-                    onScrubEnd = { state.finishScrub(it) }, modifier = Modifier.align(Alignment.BottomCenter), onUse = state::keepOverlay)
+                    onScrubEnd = { state.finishScrub(it) }, modifier = Modifier.align(Alignment.BottomCenter), onUse = state::keepOverlay,
+                    running = running, rate = player.rate.toDouble())
             }
         }
     }

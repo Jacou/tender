@@ -252,10 +252,13 @@ struct PlaybackView: View {
     @ViewBuilder
     private var eventSeekLine: some View {
         if let range = eventSeekRange {
+            // Runs on the clock only while the time comes from the playing player.
+            let running = player.isPlaying && !player.isBuffering
+                && scrubTime == nil && gapTime == nil && heldTime == nil && switchTime == nil
             EventSeekLine(start: range.0, end: range.1, time: wallTime, active: overlayVisible,
                           onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
                           onScrubEnd: { finishScrub(at: $0) },
-                          onUse: keepOverlay)
+                          onUse: keepOverlay, running: running, rate: Double(player.rate))
         }
     }
 

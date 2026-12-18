@@ -462,12 +462,63 @@ struct EventSeekLine: View {
     /// The touch area above the line.
     static let height: CGFloat = 32
 
+    /// The player is playing at `rate`: the line then runs on the screen's clock (#61). The player
+    /// reports its time only four times a second, and not at even moments, so following those
+    /// reports moves the line in uneven steps.
+    var running = false
+    var rate: Double = 1
+
+    /// The clock's starting point: a playhead time and when it held.
+    @State private var anchorTime: Double = 0
+    @State private var anchorDate = Date()
+
     var body: some View {
         let length = max(end - start, 1)
         let elapsed = min(length, max(0, time - start))
-        let progress = elapsed / length
+        TimelineView(.animation(paused: !running || dragging)) { context in
+            let shown = running && !dragging ? clockTime(at: context.date) : time
+            line(length: length, progress: min(1, max(0, shown - start) / length))
+        }
+        .onAppear { anchor(at: time) }
+        .onChange(of: time) { _, t in follow(t) }
+        .onChange(of: running) { anchor(at: time) }
+        .onChange(of: rate) { anchor(at: time) }
+        .frame(height: Self.height)
+        .onPicture()
+        .accessibilityElement()
+        .accessibilityLabel("Position in event")
+        .accessibilityValue(Text("\(FrigateFormat.duration(elapsed)) of \(FrigateFormat.duration(length))"))
+        .accessibilityAdjustableAction { direction in
+            let step = direction == .increment ? 5.0 : -5.0
+            onScrubEnd(min(end, max(start, time + step)))
+            onUse()
+        }
+    }
+
+    private func clockTime(at date: Date) -> Double {
+        // Never far ahead of the player: it may wait for data without saying so yet.
+        min(anchorTime + date.timeIntervalSince(anchorDate) * rate, time + 0.5)
+    }
+
+    private func anchor(at t: Double) {
+        anchorTime = t
+        anchorDate = Date()
+    }
+
+    /// A new report from the player: nudge the clock a little towards it, so the line keeps an
+    /// even pace; a jump (a seek, the next recording) moves it at once.
+    private func follow(_ t: Double) {
+        let now = Date()
+        let predicted = anchorTime + now.timeIntervalSince(anchorDate) * rate
+        guard running, abs(t - predicted) < 0.5 else { return anchor(at: t) }
+        anchorTime = predicted + (t - predicted) * 0.1
+        anchorDate = now
+    }
+
+    private func line(length: Double, progress: Double) -> some View {
+        let elapsed = progress * length
         let line: CGFloat = dragging ? 5 : 3
-        GeometryReader { geo in
+        return GeometryReader { geo in
             let w = geo.size.width
             let at = { (x: CGFloat) in start + Double(max(0, min(1, x / max(w, 1)))) * length }
             ZStack(alignment: .bottomLeading) {
@@ -494,20 +545,7 @@ struct EventSeekLine: View {
                 }
             }
             .animation(.easeOut(duration: 0.15), value: dragging)
-            // The player reports its time four times a second: glide between those, so the line
-            // moves evenly instead of in steps. Under the finger it follows at once.
-            .animation(dragging ? nil : .linear(duration: 0.25), value: progress)
             .animation(.easeOut(duration: 0.25), value: active)
-        }
-        .frame(height: Self.height)
-        .onPicture()
-        .accessibilityElement()
-        .accessibilityLabel("Position in event")
-        .accessibilityValue(Text("\(FrigateFormat.duration(elapsed)) of \(FrigateFormat.duration(length))"))
-        .accessibilityAdjustableAction { direction in
-            let step = direction == .increment ? 5.0 : -5.0
-            onScrubEnd(min(end, max(start, time + step)))
-            onUse()
         }
     }
 }

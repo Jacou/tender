@@ -1,9 +1,7 @@
 package nl.wiebenieuwenhuis.tender.ui.playback
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -20,11 +18,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import nl.wiebenieuwenhuis.tender.R
 import nl.wiebenieuwenhuis.tender.api.Format
 import nl.wiebenieuwenhuis.tender.ui.components.MonoDigits
+import kotlin.math.abs
 
 /**
  * A thin seek line on the bottom edge of a recording for the event that plays, from the
@@ -62,20 +65,36 @@ fun EventSeekLine(
     onScrubEnd: (Double) -> Unit,
     modifier: Modifier = Modifier,
     onUse: () -> Unit = {},
+    running: Boolean = false,
+    rate: Double = 1.0,
 ) {
     var dragging by remember { mutableStateOf(false) }
     val length = maxOf(end - start, 1.0)
     val elapsed = (time - start).coerceIn(0.0, length)
-    val progress = (elapsed / length).toFloat()
     // An event in progress ends "now", which moves on every frame: the gesture reads the latest.
     val range by rememberUpdatedState(start to length)
     val scrub by rememberUpdatedState(onScrub)
     val scrubEnd by rememberUpdatedState(onScrubEnd)
     val use by rememberUpdatedState(onUse)
     val line by animateDpAsState(if (dragging) 5.dp else 3.dp, tween(150), label = "line")
-    // The player reports its position ten times a second: glide between those, so the line moves
-    // evenly instead of in steps. Under the finger it follows at once.
-    val shown by animateFloatAsState(progress, if (dragging) snap() else tween(100, easing = LinearEasing), label = "progress")
+    // While the player plays ([running] at [rate]) the line runs on the screen's clock: the player
+    // reports its position at uneven moments, and following those moves the line in uneven steps.
+    var anchorTime by remember { mutableDoubleStateOf(time) }
+    var anchorAt by remember { mutableLongStateOf(System.nanoTime()) }
+    var now by remember { mutableLongStateOf(System.nanoTime()) }
+    val ticking = running && !dragging
+    LaunchedEffect(ticking) { while (ticking) { withFrameNanos { }; now = System.nanoTime() } }
+    LaunchedEffect(running, rate) { anchorTime = time; anchorAt = System.nanoTime() }
+    // A new report: nudge the clock a little towards it; a jump (a seek) moves it at once.
+    LaunchedEffect(time) {
+        val n = System.nanoTime()
+        val predicted = anchorTime + (n - anchorAt) / 1e9 * rate
+        anchorTime = if (running && abs(time - predicted) < 0.5) predicted + (time - predicted) * 0.1 else time
+        anchorAt = n
+    }
+    // Never far ahead of the player: it may wait for data without saying so yet.
+    val shownTime = if (ticking) minOf(anchorTime + (now - anchorAt) / 1e9 * rate, time + 0.5) else time
+    val shown = ((shownTime - start) / length).coerceIn(0.0, 1.0).toFloat()
     val knobAlpha by animateFloatAsState(if (active || dragging) 1f else 0f, tween(250), label = "knob")
     val label = stringResource(R.string.playback_event_position)
     val value = stringResource(R.string.playback_event_position_value, Format.duration(elapsed), Format.duration(length))
