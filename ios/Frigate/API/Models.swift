@@ -150,7 +150,7 @@ struct CameraConfig: Decodable {
     var audio: Toggle?
     var live: Live?
     var ui: UI?
-    var zones: [String: AnyJSON]?
+    var zones: [String: Zone]?
     var onvif: Onvif?
     var ffmpeg: Ffmpeg?
     /// License plate recognition on this camera.
@@ -210,6 +210,11 @@ struct CameraConfig: Decodable {
         }
     }
     struct Live: Decodable { var streams: [String: String]? }
+    /// Only what the app reads of a zone: its name as Frigate shows it.
+    struct Zone: Decodable {
+        var friendlyName: String?
+        enum CodingKeys: String, CodingKey { case friendlyName = "friendly_name" }
+    }
     struct UI: Decodable { var order: Int?; var dashboard: Bool? }
     struct Onvif: Decodable { var host: String? }
     struct Ffmpeg: Decodable {

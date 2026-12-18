@@ -152,7 +152,7 @@ final class PushManager {
                 serverID: serverID, serverName: conn.server.name, urls: Self.urls(conn.server),
                 privateKey: key.rawRepresentation, auth: auth, token: token, environment: Self.environment,
                 cameraNames: Dictionary(conn.cameras.map { ($0.name, $0.displayName) }) { a, _ in a },
-                zoneNames: Self.zoneNames(config),
+                zoneNames: Self.zoneNames(conn.cameras),
                 authToken: Self.authToken(conn.server),
                 headers: Self.headers(conn.server),
                 canPause: conn.isAdmin)
@@ -266,10 +266,9 @@ final class PushManager {
             updated.urls = Self.urls(server)
             if let conn = model.connections[server.id] {
                 let cameras = conn.cameras
-                if !cameras.isEmpty { updated.cameraNames = Dictionary(cameras.map { ($0.name, $0.displayName) }) { a, _ in a } }
-                if !cameras.isEmpty, let client = conn.client,
-                   let raw = try? await client.rawConfig() {
-                    updated.zoneNames = Self.zoneNames(raw)
+                if !cameras.isEmpty {
+                    updated.cameraNames = Dictionary(cameras.map { ($0.name, $0.displayName) }) { a, _ in a }
+                    updated.zoneNames = Self.zoneNames(cameras)
                 }
                 if let token = Self.authToken(server) { updated.authToken = token }
                 // The role is known once connected.
@@ -347,19 +346,12 @@ final class PushManager {
     }
 
     /// Zone names as the app shows them, per camera: Frigate's friendly name, or the name tidied up.
-    static func zoneNames(_ config: [String: Any]?) -> [String: [String: String]] {
-        var out: [String: [String: String]] = [:]
-        guard let cameras = config?["cameras"] as? [String: Any] else { return out }
-        for (camName, camValue) in cameras {
-            guard let camera = camValue as? [String: Any], let zones = camera["zones"] as? [String: Any] else { continue }
-            var names: [String: String] = [:]
-            for (zoneName, zoneValue) in zones {
-                names[zoneName] = ((zoneValue as? [String: Any])?["friendly_name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-                    ?? FrigateNames.pretty(zoneName)
-            }
-            out[camName] = names
-        }
-        return out
+    static func zoneNames(_ cameras: [CameraConfig]) -> [String: [String: String]] {
+        Dictionary(cameras.map { cam in
+            (cam.name, (cam.zones ?? [:]).reduce(into: [String: String]()) { names, zone in
+                names[zone.key] = zone.value.friendlyName.flatMap { $0.isEmpty ? nil : $0 } ?? FrigateNames.pretty(zone.key)
+            })
+        }) { a, _ in a }
     }
 
     static func urls(_ server: ServerConfig) -> [String] {
